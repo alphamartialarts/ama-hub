@@ -907,28 +907,47 @@ V.reports=()=>{const t=RP.tab;RP.csv=null;
   return ["Reports",bar+R[t](),""]};
 P.rTab=d=>{RP.tab=d.t;render()};P.rYr=d=>{RP.yr+= +d.d;render()};IN.rProg=t=>{RP.prog=t.value;render()};
 const R={};
-R.overview=()=>{const t=today(),k=t.slice(0,7),pk=mShift(k,-1),dd=+t.slice(8),pEnd=pk+"-"+String(Math.min(dd,+mLast(pk).slice(8))).padStart(2,"0");
-  const last12=[...Array(12)].map((_,i)=>mShift(k,i-11));
-  const inM=(arr,f,a,b)=>arr.filter(x=>{const v=f(x);return v>=a&&v<=b}).length;
-  const ci=(a,b)=>inM(D.A,x=>x.ts.slice(0,10),a,b),ld=(a,b)=>inM(D.L,x=>x.created,a,b),nw=(a,b)=>inM(D.S,x=>x.joined||"",a,b),rv=(a,b)=>D.pays.filter(p=>p.date>=a&&p.date<=b).reduce((s,p)=>s+p.amount,0);
-  const actNow=ACT().length,actPrev=D.S.filter(s=>activeAt(s,mLast(pk))).length;
-  const sp=f=>last12.map(m=>f(m+"-01",m===k?t:mLast(m)));
-  const lostM=(a,b)=>D.S.filter(s=>stat(s)==="inactive"&&offDate(s)>=a&&offDate(s)<=b).length;
-  const wk=ACT().length?(ci(addDays(t,-27),t)/4/ACT().length):0;
-  const byProg=D.cfg.programs.map(p=>[p.name,ACT().filter(s=>s.prog===p.name).length,p.color]).filter(r=>r[1]).sort((a,b)=>b[1]-a[1]);
-  const yr=t.slice(0,4),YL=D.L.filter(l=>l.created.slice(0,4)===yr),won=YL.filter(l=>l.status==="Enrolled").length;
+const KP=(()=>{try{return JSON.parse(localStorage.getItem("amaHub.kpi")||"null")||{}}catch(e){return {}}})();RP.per=KP.per||"month";RP.cmp=KP.cmp||"prev";
+const kpKeep=()=>{try{localStorage.setItem("amaHub.kpi",JSON.stringify({per:RP.per,cmp:RP.cmp}))}catch(e){}};
+const PERS=[["week","Week",0],["month","Month",1],["quarter","Quarter",3],["half","6 Months",6],["year","Year",12]];
+const shiftM=(d,n)=>{const [y,m,dd]=d.split("-").map(Number),x=new Date(y,m-1+n,1),last=new Date(x.getFullYear(),x.getMonth()+1,0).getDate();x.setDate(Math.min(dd,last));return ymd(x)};
+function kpRange(per,cmp){const b=today(),d=parseD(b);let a;
+  if(per==="week"){const w=(d.getDay()+6)%7;a=addDays(b,-w)}else{const m=d.getMonth(),sm=per==="month"?m:per==="quarter"?m-m%3:per==="half"?(m<6?0:6):0;a=ymd(new Date(d.getFullYear(),sm,1))}
+  const mo=PERS.find(p=>p[0]===per)[2];let pa,pb;
+  if(cmp==="prev"){if(per==="week"){pa=addDays(a,-7);pb=addDays(b,-7)}else{pa=shiftM(a,-mo);pb=shiftM(b,-mo)}}
+  else{const y=cmp==="y1"?-12:-24;pa=shiftM(a,y);pb=shiftM(b,y)}
+  return {a,b,pa,pb}}
+function kpCalc(a,b){const inR=x=>x&&x>=a&&x<=b;
+  const tri=D.L.filter(l=>inR((l.trial||"").slice(0,10))),past=tri.filter(l=>l.trial.slice(0,10)<=today()),showed=past.filter(l=>["Trial Done","Enrolled"].includes(l.status)||(l.stAt&&l.stAt["Trial Done"])).length;
+  return {act:D.S.filter(s=>!isStaffProg(s.prog)&&activeAt(s,b)).length,nw:D.S.filter(s=>!isStaffProg(s.prog)&&inR(s.joined)).length,drop:D.S.filter(s=>stat(s)==="inactive"&&inR(offDate(s))).length,
+    leads:D.L.filter(l=>inR(l.created)).length,trials:tri.length,showed,rate:past.length?Math.round(showed/past.length*100):null,rev:D.pays.filter(p=>inR(p.date)).reduce((x,p)=>x+p.amount,0)}}
+function kpCard(lbl,cur,prv,o={}){const f=o.fmt||(x=>x==null?"—":x.toLocaleString("en-US"));let ch="";
+  if(cur==null||prv==null)ch=`<em class="mut">No data to compare</em>`;
+  else if(o.pts){const d=cur-prv;ch=d?`<em class="${d>0?"up":"dn"}">${d>0?"▲":"▼"} ${Math.abs(d)} pts</em>`:`<em class="mut">No change</em>`}
+  else if(!prv)ch=cur?`<em class="${o.inv?"dn":"up"}">▲ New</em>`:`<em class="mut">No change</em>`;
+  else{const p=Math.round((cur-prv)/prv*100),good=o.inv?p<0:p>0;ch=p?`<em class="${good?"up":"dn"}">${p>0?"▲":"▼"} ${Math.abs(p)}%</em>`:`<em class="mut">No change</em>`}
+  return `<div class="kp"><span>${lbl}</span><b>${f(cur)}</b><div>${ch}${prv==null?"":`<small>was ${f(prv)}</small>`}</div></div>`}
+R.overview=()=>{const t=today(),{a,b,pa,pb}=kpRange(RP.per,RP.cmp),C=kpCalc(a,b),Pv=kpCalc(pa,pb);
+  const fr=(x,y)=>`${fmtD(x)} – ${fmtD(y,{month:"short",day:"numeric",year:"numeric"})}`;
+  const pl={week:"last week",month:"last month",quarter:"last quarter",half:"previous 6 months",year:"last year"}[RP.per];
+  const byProg=D.cfg.programs.filter(p=>!p.staff).map(p=>[p.name,ACT().filter(s=>s.prog===p.name).length,p.color]).filter(r=>r[1]).sort((x,y)=>y[1]-x[1]);
+  const wk=ACT().length?(D.A.filter(x=>x.ts.slice(0,10)>=addDays(t,-27)).length/4/ACT().length):0,yr=t.slice(0,4),YL=D.L.filter(l=>l.created.slice(0,4)===yr),won=YL.filter(l=>l.status==="Enrolled").length;
   const mia=ACT().filter(isMIA).length,ends=ACT().filter(s=>{const e=memEnd(s);return e&&e>=t&&e<=addDays(t,30)}).length;
-  return `<p class="mut sm rnote">${fmtD(t,{month:"long",year:"numeric"})} so far, compared with the same point last month.</p>
-  <div class="rks rks6">
-    ${rKpi("Active students",actNow,actPrev,{sp:last12.map(m=>D.S.filter(s=>activeAt(s,m===k?t:mLast(m))).length),c:"var(--blue)"})}
-    ${rKpi("New students",nw(k+"-01",t),nw(pk+"-01",pEnd),{sp:sp(nw),c:"var(--ok)"})}
-    ${rKpi("Dropped",lostM(k+"-01",t),lostM(pk+"-01",pEnd),{inv:1,sp:sp(lostM),c:"var(--red)"})}
-    ${rKpi("Check-ins",ci(k+"-01",t),ci(pk+"-01",pEnd),{sp:sp(ci),c:"var(--blue)"})}
-    ${rKpi("New leads",ld(k+"-01",t),ld(pk+"-01",pEnd),{sp:sp(ld),c:"#c77700"})}
-    ${rKpi("Revenue recorded",rv(k+"-01",t),rv(pk+"-01",pEnd),{fmt:money,sp:sp(rv),c:"var(--ok)",note:"Payments entered in AMA Hub"})}
-  </div>
-  <div class="rgrid">
-    <div class="card"><div class="ch"><h2>Students by program</h2><span class="mut sm">${actNow} active</span></div>${hbars(byProg)}</div>
+  return `<div class="card kpwrap"><div class="kphead"><h2>KPIs</h2><div class="kpctl"><div class="seg">${PERS.map(([k,l])=>`<button data-a="kpPer" data-p="${k}" aria-pressed="${RP.per===k}">${l}</button>`).join("")}</div>
+    <select class="rsel" data-ch="kpCmp" aria-label="Compare with">${[["prev","vs "+pl],["y1","vs same time last year"],["y2","vs 2 years ago"]].map(([k,l])=>`<option value="${k}" ${RP.cmp===k?"selected":""}>${l}</option>`).join("")}</select></div></div>
+    <p class="mut sm" style="margin:2px 0 12px">${fr(a,b)} compared with ${fr(pa,pb)}</p>
+    <div class="kps">
+      ${kpCard("Total active students",C.act,Pv.act)}
+      ${kpCard("New students enrolled",C.nw,Pv.nw)}
+      ${kpCard("Cancels / drops",C.drop,Pv.drop,{inv:1})}
+      ${kpCard("Total leads generated",C.leads,Pv.leads)}
+      ${kpCard("Intro trials booked",C.trials,Pv.trials)}
+      ${kpCard("Trials showed up",C.showed,Pv.showed)}
+      ${kpCard("Show-up rate",C.rate,Pv.rate,{pts:1,fmt:x=>x==null?"—":x+"%"})}
+      ${kpCard("Total gross revenue",C.rev,Pv.rev,{fmt:money})}
+    </div><p class="mut sm" style="margin:10px 0 0">Revenue counts payments entered in AMA Hub. Staff programs aren’t counted as students.</p></div>
+  <div class="rgrid" style="margin-top:16px">
+    <div class="card"><div class="ch"><h2>Students by program</h2><span class="mut sm">${ACT().filter(s=>!isStaffProg(s.prog)).length} active</span></div>${hbars(byProg)}</div>
     <div class="card"><div class="ch"><h2>At a glance</h2></div><div class="rglance">
       <button data-a="rTab" data-t="retention"><b>${wk.toFixed(1)}</b><span>Classes / student / week</span></button>
       <button data-a="rTab" data-t="leads"><b>${pct(won,YL.length)}%</b><span>Leads enrolled in ${yr}</span></button>
@@ -936,6 +955,7 @@ R.overview=()=>{const t=today(),k=t.slice(0,7),pk=mShift(k,-1),dd=+t.slice(8),pE
       <button data-a="rTab" data-t="retention"><b>${ends}</b><span>Memberships ending in 30 days</span></button>
     </div></div>
   </div>`};
+P.kpPer=d=>{RP.per=d.p;kpKeep();render()};IN.kpCmp=t=>{RP.cmp=t.value;kpKeep();render()};
 R.attendance=()=>{const ks=mKeys(RP.yr),pk=mKeys(RP.yr-1);const A=D.A.filter(a=>rProgOk(a.prog));
   const cnt=k=>A.filter(a=>a.ts.startsWith(k)).length,uniq=k=>new Set(A.filter(a=>a.ts.startsWith(k)).map(a=>a.sid)).size;
   const cur=ks.map(k=>isFut(k)?null:cnt(k)),prev=pk.map(cnt);const S=[{n:String(RP.yr-1),c:"var(--line)",v:prev},{n:String(RP.yr),c:"var(--blue)",v:cur}];
