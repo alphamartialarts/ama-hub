@@ -486,3 +486,5 @@ details.fx[open]{padding-bottom:12px}
 .crop{position:relative;overflow:hidden;border-radius:50%;margin:4px auto;background:var(--soft);touch-action:none;cursor:grab;box-shadow:0 0 0 1px var(--line)}.crop:active{cursor:grabbing}
 .crop img{position:absolute;left:0;top:0;max-width:none;user-select:none;-webkit-user-drag:none;transform-origin:0 0}
 .cropz{display:flex;align-items:center;gap:10px}.cropz input{flex:1;accent-color:var(--red)}.cropz .btn{width:44px;padding:0;font-size:20px}
+.pchk{border:0;padding:0;margin:0;display:grid;gap:6px}.pchk legend{font-weight:600;font-size:14px;margin-bottom:2px;padding:0}.pchk .chk{min-height:36px}
+.pstf{width:22px;height:22px;accent-color:var(--red)}
