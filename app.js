@@ -96,7 +96,7 @@ const classesOn=day=>D.cfg.classes.filter(c=>c.day===parseD(day).getDay()).sort(
 function classFor(s,ts){const day=ts.slice(0,10),hm=ts.slice(11,16);const cs=classesOn(day);const mine=cs.filter(c=>c.prog===s.prog);const pool=mine.length?mine:cs;if(!pool.length)return null;
   const mins=x=>{const [h,m]=x.split(":").map(Number);return h*60+m};return pool.slice().sort((a,b)=>Math.abs(mins(a.start)-mins(hm))-Math.abs(mins(b.start)-mins(hm)))[0]}
 const CK={why:null,over:false,used:0,lim:0,per:"week",alerts:[]};
-const RULES=[["balance","Balance due this month","allow"],["expired","Expired membership","msg"],["unsigned","Unsigned agreement(s)","msg"],["limit","Over membership check-in limit","msg"]];
+const RULES=[["balance","Balance due this month","allow"],["expired","Expired membership","msg"],["unsigned","Unsigned agreement(s)","msg"],["limit","Over check-in limit (membership or weekly)","msg"]];
 const ruleOf=k=>(D.cfg.rules||{})[k]||RULES.find(r=>r[0]===k)[2];
 const memEnd=s=>{const m=memOf(s);return s.mEnd||(m&&+m.len?addMonths(s.mStart||s.joined,+m.len):"")};
 function alertsFor(s,ts,u){const out=[],day=ts.slice(0,10),m=memOf(s);u=u||usage(s,ts);
@@ -104,7 +104,7 @@ function alertsFor(s,ts,u){const out=[],day=ts.slice(0,10),m=memOf(s);u=u||usage
   const e=memEnd(s);if(e&&e<day)out.push({k:"expired",t:"Membership expired "+fmtD(e)});
   if((s.agr||[]).some(x=>!x.signed))out.push({k:"unsigned",t:"Unsigned agreement"});
   if(u.lim&&u.used>=u.lim)out.push({k:"limit",t:`Over ${u.lim}-a-${u.per} limit`});return out}
-function usage(s,ts){const m=memOf(s),lim=m?+m.cpw||0:0,per=m&&m.per==="month"?"month":"week";if(!lim)return {lim:0,used:0,per};
+function usage(s,ts){const m=memOf(s),mlim=m?+m.cpw||0:0,lim=mlim||+D.cfg.perWeek||0,per=mlim&&m.per==="month"?"month":"week";if(!lim)return {lim:0,used:0,per};
   const d=parseD(ts.slice(0,10));let st,en;if(per==="month"){d.setDate(1);st=ymd(d);d.setMonth(d.getMonth()+1);en=ymd(d)}else{d.setDate(d.getDate()-((d.getDay()+6)%7));st=ymd(d);en=addDays(st,7)}
   return {lim,per,used:D.A.filter(a=>a.sid===s.id&&a.ts.slice(0,10)>=st&&a.ts.slice(0,10)<en).length}}
 function checkIn(id,ts,force){ts=ts||nowTs();const s=byId(id);CK.why=null;CK.over=false;CK.used=0;CK.lim=0;if(!s)return false;const day=ts.slice(0,10);
@@ -821,7 +821,7 @@ V.settings=()=>{const cnt=(k,v)=>k==="programs"?D.S.filter(s=>s.prog===v).length
   <div class="card"><div class="ch"><h2>Check-in rules</h2></div><p class="mut sm" style="margin:0 0 10px">What the kiosk does when a student checks in with one of these. Check-ins added by staff are never blocked.</p>
     <div class="form">${RULES.map(([k,l])=>`<label>${l}<select data-ch="cfgRule" data-k="${k}">${[["allow","Allow check-in"],["msg","Allow check-in and show message"],["block","Block check-in and show message"]].map(([v,t])=>`<option value="${v}" ${ruleOf(k)===v?"selected":""}>${t}</option>`).join("")}</select></label>`).join("")}
     <label>Alert message<input maxlength="160" value="${esc(D.cfg.ruleMsg||"Please see the front desk to clear an alert on your account.")}" data-ch="cfgText" data-k="ruleMsg"></label>
-    <label>Check-ins allowed per day (per student)<input type="number" min="1" max="5" value="${D.cfg.perDay||1}" data-ch="cfgNum" data-k="perDay"></label>
+    <div class="two"><label>Check-ins per day (per student)<input type="number" min="1" max="5" value="${D.cfg.perDay||1}" data-ch="cfgNum" data-k="perDay"></label><label>Check-ins per week (per student)<input type="number" min="0" max="14" value="${+D.cfg.perWeek||""}" placeholder="No limit" data-ch="cfgNum0" data-k="perWeek"></label></div><p class="mut sm" style="margin:-4px 0 0">The weekly limit applies to everyone without a membership limit. A membership’s own limit (Memberships → Edit) always wins. Weeks run Monday–Sunday.</p>
     <label>PIN length for new students<select data-ch="cfgSel" data-k="pinLen">${[4,5,6,7,8].map(n=>`<option value="${n}" ${(+D.cfg.pinLen||4)===n?"selected":""}>${n} digits</option>`).join("")}</select></label>
     <label class="chk"><input type="checkbox" data-ch="cfgBool" data-k="showClassesAtRank" ${D.cfg.showClassesAtRank!==false?"checked":""}> Show “classes until belt testing” on the kiosk</label>
     <label class="chk"><input type="checkbox" data-ch="cfgBool" data-k="showDaysAtRank" ${D.cfg.showDaysAtRank?"checked":""}> Show “days at current belt” on the kiosk</label></div>
@@ -846,6 +846,7 @@ IN.mPrice=t=>{D.cfg.mems[+t.dataset.i].price=Math.max(0,+t.value||0);save();toas
 IN.cfgRule=t=>{(D.cfg.rules||(D.cfg.rules={}))[t.dataset.k]=t.value;save();toast("Saved.")};
 IN.cfgText=t=>{D.cfg[t.dataset.k]=t.value.trim();save();toast("Saved.")};
 IN.cfgBool=t=>{D.cfg[t.dataset.k]=t.checked;save();toast("Saved.")};
+IN.cfgNum0=t=>{D.cfg[t.dataset.k]=Math.max(0,parseInt(t.value)||0);save();toast("Saved.")};
 IN.cfgSel=t=>{D.cfg[t.dataset.k]=t.value;save();toast("Saved.")};
 IN.cfgNum=t=>{const n=Math.max(1,parseInt(t.value)||1);D.cfg[t.dataset.k]=n;save();toast("Saved.")};
 IN.upload=t=>{[...t.files].forEach(f=>{if(f.size>(CLOUD?6.5e5:1e6))return toast(f.name+" is over 1 MB.");const r=new FileReader();r.onload=()=>{D.media.unshift({id:uid("f"),name:f.name,type:f.type||"",size:f.size,data:r.result,added:today()});save();render()};r.readAsDataURL(f)})};
