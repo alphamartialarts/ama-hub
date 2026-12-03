@@ -145,9 +145,9 @@ addEventListener("keydown",e=>{if(e.key==="Escape"){closePanel();closeSheet();$(
 /* ================= navigation ================= */
 const I={home:'<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>',checkin:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 12l2 2 4-4"/>',people:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14.6c2.6.2 4.4 2 5 5.4"/>',attendance:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',belts:'<path d="M2 10h20v4H2z"/><path d="M10 14l-2 7M14 14l2 7"/>',calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',events:'<path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/>',messages:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',money:'<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',forms:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/>',more:'<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>'};
 I.memberships='<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2.2"/><path d="M5.8 16.5c.6-1.7 1.8-2.5 3.2-2.5s2.6.8 3.2 2.5M14 10h4M14 13.5h4"/>';I.programs='<path d="M4 6h16M4 12h16M4 18h10"/><circle cx="18" cy="18" r="2"/>';
-I.team='<circle cx="12" cy="8" r="3.5"/><path d="M5 20c.9-3.8 3.7-5.8 7-5.8s6.1 2 7 5.8"/><path d="M4 11.5h3M17 11.5h3"/>';I.out='<path d="M15 4h4v16h-4"/><path d="M10 8l-4 4 4 4M6 12h10"/>';
+I.reports='<path d="M4 20V4M4 20h16"/><path d="M8 15l4-4 3 3 5-6"/>';I.team='<circle cx="12" cy="8" r="3.5"/><path d="M5 20c.9-3.8 3.7-5.8 7-5.8s6.1 2 7 5.8"/><path d="M4 11.5h3M17 11.5h3"/>';I.out='<path d="M15 4h4v16h-4"/><path d="M10 8l-4 4 4 4M6 12h10"/>';
 const ico=k=>`<svg viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>`;
-const VIEWS=[["home","Dashboard"],["checkin","Check-in"],["people","Students"],["attendance","Attendance"],["belts","Belts"],["calendar","Calendar"],["events","Events"],["messages","Messages"],["forms","Lead Capture"],["memberships","Memberships"],["programs","Programs"],["money","Money"],["team","Team"],["settings","Settings"],["account","My account"]];
+const VIEWS=[["home","Dashboard"],["checkin","Check-in"],["people","Students"],["attendance","Attendance"],["belts","Belts"],["calendar","Calendar"],["events","Events"],["messages","Messages"],["forms","Lead Capture"],["memberships","Memberships"],["programs","Programs"],["reports","Reports"],["money","Money"],["team","Team"],["settings","Settings"],["account","My account"]];
 const TABS=["home","checkin","people","calendar"];
 document.addEventListener("click",e=>{if(e.target.closest("#moreBtn"))$("#more").classList.add("on")});
 $("#more").addEventListener("click",e=>{if(e.target.id==="more"||e.target.closest("a"))$("#more").classList.remove("on")});
@@ -257,7 +257,7 @@ P.kCode=()=>kSetCode();
 
 /* ================= TEAM & LOGIN ================= */
 const ME="alphaDesk.me";
-const ALLV=["home","checkin","people","attendance","belts","calendar","events","messages","forms","memberships","programs","money","team","settings"];
+const ALLV=["home","checkin","people","attendance","belts","calendar","events","messages","forms","memberships","programs","reports","money","team","settings"];
 const ROLES={owner:{l:"Owner",d:"Everything, including team, money and settings.",v:ALLV},
   manager:{l:"Manager",d:"Everything except Settings. Can invite staff.",v:ALLV.filter(v=>v!=="settings")},
   instructor:{l:"Instructor",d:"Check-in, students, attendance, belts, calendar and events.",v:["home","checkin","people","attendance","belts","calendar","events"]},
@@ -507,13 +507,14 @@ P.saveStudent=f=>{const v=k=>f[k].value.trim(),err=m=>{$("#fErr").textContent=m}
   const id=f.dataset.id;
   if(!id){if(D.S.some(x=>name(x).toLowerCase()===(data.first+" "+data.last).toLowerCase())&&!f.dataset.ok){f.dataset.ok=1;return err("A student with this name already exists. Tap Add again to add anyway.")}
     const s=Object.assign({id:uid("s"),since:data.joined,hist:[{belt:data.belt,date:data.joined}]},data);logH(s,"Profile created");D.S.push(s);
-    if(f.dataset.lead){const l=lead(f.dataset.lead);if(l)l.status="Enrolled"}
+    if(f.dataset.lead){const l=lead(f.dataset.lead);if(l){l.status="Enrolled";(l.stAt||(l.stAt={})).Enrolled=today()}}
     save();render();studentPanel(s.id);const sib=D.S.filter(x=>x.phone===phone&&x.id!==s.id).length;
     toast(name(s)+" added."+(sib?" Siblings will check in together.":""),()=>{D.S.splice(D.S.indexOf(s),1);closePanel()})}
   else{const s=byId(id),old=JSON.parse(JSON.stringify(s));if(data.belt!==s.belt){s.hist.push({belt:data.belt,date:today()});s.since=today()}
     const LBL={pin:"PIN",first:"First name",last:"Last name",parent:"Guardian",phone:"Phone",email:"Email",prog:"Program",belt:"Belt",mem:"Membership",status:"Status",dob:"Birthday",addr:"Address",instr:"Instructor",notes:"Alert",src:"Lead source"};
     const ch=Object.keys(LBL).filter(k=>String(old[k]??"")!==String(data[k]??"")).map(k=>k==="belt"?`Belt changed to ${bOf(data.belt).name}`:k==="pin"?`PIN changed to ${data.pin}`:k==="mem"?`Membership changed to ${data.mem||"none"}`:k==="status"?`Status changed to ${data.status}`:`${LBL[k]} updated`);
     const nz=x=>Array.isArray(x)?(x.length?x:""):(x||"");const other=Object.keys(data).some(k=>!LBL[k]&&JSON.stringify(nz(old[k]))!==JSON.stringify(nz(data[k])));
+    if(stat(old)!==data.status)data.offAt=data.status==="active"?"":today();
     Object.assign(s,data);if(ch.length||other)logH(s,ch.length?ch.join(" · ")+(other?" · other details":""):"Details updated");save();render();studentPanel(id);toast("Saved.",()=>{Object.assign(s,old)})}};
 P.delStudent=d=>{const s=byId(d.id);sheet(`<h3 style="font-size:22px">Delete ${esc(name(s))}?</h3><p class="mut" style="margin:0">This removes the student and their attendance. To keep their history, set them to <b>Inactive</b> instead.</p><div class="row"><button class="btn sp" data-sx>Cancel</button><button class="btn pri" data-a="delStudentGo" data-id="${s.id}" data-go>Delete</button></div>`)};
 P.delStudentGo=d=>{const i=D.S.findIndex(x=>x.id===d.id);if(i<0)return;const [s]=D.S.splice(i,1);const att=D.A.filter(a=>a.sid===d.id);D.A=D.A.filter(a=>a.sid!==d.id);save();closeSheet();closePanel();render();toast(name(s)+" deleted.",()=>{D.S.splice(i,0,s);D.A.push(...att)})};
@@ -538,7 +539,7 @@ P.saveLead=f=>{const v=k=>f[k].value.trim();if(!v("first"))return $("#fErr").tex
   const data={first:v("first"),last:v("last"),parent:v("parent"),phone,email:v("email"),source:f.source.value,trial:f.trial.value,notes:v("notes")};
   if(!f.dataset.id){const l=Object.assign({id:uid("l"),status:data.trial?"Trial Booked":"New Lead",created:today()},data);D.L.unshift(l);save();PE.tab="leads";if(view!=="people")location.hash="people";else render();leadPanel(l.id);toast("Lead added.",()=>{D.L.splice(D.L.indexOf(l),1);closePanel()})}
   else{const l=lead(f.dataset.id);Object.assign(l,data);if(data.trial&&l.status==="New Lead")l.status="Trial Booked";save();render();leadPanel(l.id);toast("Saved.")}};
-P.leadStat=d=>{const l=lead(d.id),old=l.status;l.status=d.s;save();render();leadPanel(l.id);toast(name(l)+" → "+d.s,()=>{l.status=old})};
+P.leadStat=d=>{const l=lead(d.id),old=l.status;l.status=d.s;(l.stAt||(l.stAt={}))[d.s]=today();save();render();leadPanel(l.id);toast(name(l)+" → "+d.s,()=>{l.status=old})};
 P.enroll=d=>{const l=lead(d.id);studentForm({first:l.first,last:l.last,parent:l.parent,phone:l.phone,email:l.email,notes:l.notes},l.id)};
 
 /* ================= ATTENDANCE ================= */
@@ -807,6 +808,162 @@ P.memSave=f=>{const v=k=>f[k].value.trim(),num=k=>Math.max(0,+f[k].value||0),i=f
   const m=D.cfg.mems[i],old=JSON.parse(JSON.stringify(m));if(old.name!==name)lRename("mems",old.name,name);Object.assign(m,data);save();closePanel();render();toast("Membership saved.",()=>{if(old.name!==name)lRename("mems",name,old.name);Object.keys(m).forEach(k=>delete m[k]);Object.assign(m,old)})};
 
 /* ---- Memberships & Programs pages ---- */
+/* ================= REPORTS ================= */
+const RP={tab:"overview",yr:+today().slice(0,4),prog:""};
+const MN=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const mKeys=y=>MN.map((_,i)=>y+"-"+String(i+1).padStart(2,"0"));
+const mLast=k=>{const d=parseD(k+"-01");d.setMonth(d.getMonth()+1);d.setDate(0);return ymd(d)};
+const mShift=(k,n)=>{const d=parseD(k+"-01");d.setMonth(d.getMonth()+n);return ymd(d).slice(0,7)};
+const PAL=["#1656b0","#d6262d","#137a3e","#c77700","#7a3fb0","#0f8a8a","#b0166e","#646a78"];
+const pct=(a,b)=>b?Math.round(a/b*100):0;
+function offDate(s){if(stat(s)==="active")return "";if(s.offAt)return s.offAt;const g=(s.log||[]).filter(x=>/Status changed to/.test(x.ev)).pop();if(g)return g.at.slice(0,10);return (lastVisit(s)||s.since||s.joined||"").slice(0,10)}
+const activeAt=(s,day)=>(s.joined||"")<=day&&(stat(s)==="active"||offDate(s)>day);
+const rProgOk=p=>!RP.prog||p===RP.prog;
+const rStu=()=>D.S.filter(s=>rProgOk(s.prog));
+const cutDay=k=>{const e=mLast(k),t=today();return e<t?e:t};
+const isFut=k=>k>today().slice(0,7);
+function grow(k){const st=k+"-01",L=rStu();
+  return {k,fut:isFut(k),
+    nw:L.filter(s=>(s.joined||"").slice(0,7)===k),
+    lost:L.filter(s=>stat(s)==="inactive"&&offDate(s).slice(0,7)===k),
+    prom:L.filter(s=>(s.hist||[]).slice(1).some(h=>(h.date||"").slice(0,7)===k)),
+    act:isFut(k)?null:L.filter(s=>activeAt(s,cutDay(k))).length,
+    start:L.filter(s=>activeAt(s,addDays(st,-1))).length}}
+const rLeadStage=l=>({trial:!!l.trial||["Trial Booked","Trial Done","Enrolled"].includes(l.status),won:l.status==="Enrolled"});
+/* charts */
+function rBars(keys,series,o={}){const vals=series.flatMap(s=>s.v.map(x=>o.stack?0:x||0));
+  const tot=keys.map((_,i)=>series.reduce((a,s)=>a+(s.v[i]||0),0));const mx=Math.max(1,...(o.stack?tot:vals));const fmt=o.fmt||(x=>x.toLocaleString("en-US"));const lab=o.lab??series.length-1;
+  return `<div class="rch" role="img" aria-label="${esc(o.aria||"Chart")}">${keys.map((k,i)=>{const fut=series.every(s=>s.v[i]==null);
+    const ttl=`${esc(o.lbl?o.lbl[i]:k)}: `+series.map(s=>`${esc(s.n)} ${s.v[i]==null?"—":fmt(s.v[i])}`).join(", ");
+    const inner=o.stack?`<div class="rstk" style="height:${tot[i]/mx*100}%">${tot[i]?`<i>${fmt(tot[i])}</i>`:""}${series.map(s=>s.v[i]?`<span style="background:${s.c};flex:${s.v[i]}"></span>`:"").join("")}</div>`
+      :series.map((s,j)=>s.v[i]==null?"":`<span class="rb" style="height:${s.v[i]?`max(3px,${s.v[i]/mx*100}%)`:"0"};background:${s.c}">${j===lab&&s.v[i]?`<i>${fmt(s.v[i])}</i>`:""}</span>`).join("");
+    return `<div class="rcol${fut?" fut":""}" title="${ttl}"><div class="rgrp">${inner}</div><small>${esc(o.lbl?o.lbl[i]:k)}</small></div>`}).join("")}</div>`}
+const rLeg=series=>`<div class="rleg">${series.map(s=>`<span><i style="background:${s.c}"></i>${esc(s.n)}</span>`).join("")}</div>`;
+function hbars(rows,o={}){const mx=Math.max(1,...rows.map(r=>r[1]));const fmt=o.fmt||(x=>x.toLocaleString("en-US"));
+  return rows.length?`<div class="hb">${rows.map(([l,v,c])=>`<div class="hbr"><span>${esc(l)}</span><div><i style="width:${v/mx*100}%;background:${c||"var(--blue)"}"></i></div><b>${fmt(v)}</b></div>`).join("")}</div>`:'<p class="empty">Nothing yet.</p>'}
+function spark(v,c){const n=v.length,mx=Math.max(1,...v),mn=Math.min(...v),r=mx-mn||1;const pts=v.map((x,i)=>`${(i/(n-1)*100).toFixed(1)},${(26-(x-mn)/r*22).toFixed(1)}`).join(" ");
+  return `<svg class="spk" viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="${c||"currentColor"}" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>`}
+function rKpi(lbl,val,prev,o={}){const d=prev==null?null:val-prev;const good=o.inv?d<0:d>0;
+  return `<div class="rk"><span>${esc(lbl)}</span><b>${o.fmt?o.fmt(val):val.toLocaleString("en-US")}</b><div class="rkf">${d==null||!d?`<em class="mut">${d===0?"No change":"&nbsp;"}</em>`:`<em class="${good?"up":"dn"}">${d>0?"▲":"▼"} ${o.fmt?o.fmt(Math.abs(d)):Math.abs(d).toLocaleString("en-US")}</em>`}${o.sp?spark(o.sp,o.c):""}</div>${o.note?`<small>${o.note}</small>`:""}</div>`}
+function rTable(head,rows,foot,csv){RP.csv={head,rows:csv||rows};return `<div class="card rtbl"><div class="ch"><h2>Details</h2><button class="btn sm" data-a="rCsv">Export CSV</button></div><div class="tscroll"><table><thead><tr>${head.map((h,i)=>`<th${i?' class="n"':""}>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map((c,i)=>`<td${i?' class="n"':""}>${c}</td>`).join("")}</tr>`).join("")}</tbody>${foot?`<tfoot><tr>${foot.map((c,i)=>`<td${i?' class="n"':""}><b>${c}</b></td>`).join("")}</tr></tfoot>`:""}</table></div></div>`}
+const yrNav=()=>`<div class="ryr"><button data-a="rYr" data-d="-1" aria-label="Previous year">‹</button><b>${RP.yr}</b><button data-a="rYr" data-d="1" aria-label="Next year" ${RP.yr>=+today().slice(0,4)?"disabled":""}>›</button></div>`;
+const progSel=()=>`<select class="rsel" data-ch="rProg" aria-label="Program"><option value="">All programs</option>${D.cfg.programs.map(p=>`<option ${RP.prog===p.name?"selected":""}>${esc(p.name)}</option>`).join("")}</select>`;
+const RT=[["overview","Overview"],["attendance","Attendance"],["growth","Growth"],["retention","Retention"],["leads","Leads"],["revenue","Revenue"]];
+V.reports=()=>{const t=RP.tab;RP.csv=null;
+  const bar=`<div class="rtop"><div class="seg rtabs">${RT.map(([k,l])=>`<button data-a="rTab" data-t="${k}" aria-pressed="${t===k}">${l}</button>`).join("")}</div>${t==="overview"||t==="retention"?"":`<div class="rfil">${yrNav()}${t==="leads"?"":progSel()}</div>`}</div>`;
+  return ["Reports",bar+R[t](),""]};
+P.rTab=d=>{RP.tab=d.t;render()};P.rYr=d=>{RP.yr+= +d.d;render()};IN.rProg=t=>{RP.prog=t.value;render()};
+const R={};
+R.overview=()=>{const t=today(),k=t.slice(0,7),pk=mShift(k,-1),dd=+t.slice(8),pEnd=pk+"-"+String(Math.min(dd,+mLast(pk).slice(8))).padStart(2,"0");
+  const last12=[...Array(12)].map((_,i)=>mShift(k,i-11));
+  const inM=(arr,f,a,b)=>arr.filter(x=>{const v=f(x);return v>=a&&v<=b}).length;
+  const ci=(a,b)=>inM(D.A,x=>x.ts.slice(0,10),a,b),ld=(a,b)=>inM(D.L,x=>x.created,a,b),nw=(a,b)=>inM(D.S,x=>x.joined||"",a,b),rv=(a,b)=>D.pays.filter(p=>p.date>=a&&p.date<=b).reduce((s,p)=>s+p.amount,0);
+  const actNow=ACT().length,actPrev=D.S.filter(s=>activeAt(s,mLast(pk))).length;
+  const sp=f=>last12.map(m=>f(m+"-01",m===k?t:mLast(m)));
+  const lostM=(a,b)=>D.S.filter(s=>stat(s)==="inactive"&&offDate(s)>=a&&offDate(s)<=b).length;
+  const wk=ACT().length?(ci(addDays(t,-27),t)/4/ACT().length):0;
+  const byProg=D.cfg.programs.map(p=>[p.name,ACT().filter(s=>s.prog===p.name).length,p.color]).filter(r=>r[1]).sort((a,b)=>b[1]-a[1]);
+  const yr=t.slice(0,4),YL=D.L.filter(l=>l.created.slice(0,4)===yr),won=YL.filter(l=>l.status==="Enrolled").length;
+  const mia=ACT().filter(isMIA).length,ends=ACT().filter(s=>{const e=memEnd(s);return e&&e>=t&&e<=addDays(t,30)}).length;
+  return `<p class="mut sm rnote">${fmtD(t,{month:"long",year:"numeric"})} so far, compared with the same point last month.</p>
+  <div class="rks rks6">
+    ${rKpi("Active students",actNow,actPrev,{sp:last12.map(m=>D.S.filter(s=>activeAt(s,m===k?t:mLast(m))).length),c:"var(--blue)"})}
+    ${rKpi("New students",nw(k+"-01",t),nw(pk+"-01",pEnd),{sp:sp(nw),c:"var(--ok)"})}
+    ${rKpi("Dropped",lostM(k+"-01",t),lostM(pk+"-01",pEnd),{inv:1,sp:sp(lostM),c:"var(--red)"})}
+    ${rKpi("Check-ins",ci(k+"-01",t),ci(pk+"-01",pEnd),{sp:sp(ci),c:"var(--blue)"})}
+    ${rKpi("New leads",ld(k+"-01",t),ld(pk+"-01",pEnd),{sp:sp(ld),c:"#c77700"})}
+    ${rKpi("Revenue recorded",rv(k+"-01",t),rv(pk+"-01",pEnd),{fmt:money,sp:sp(rv),c:"var(--ok)",note:"Payments entered in AMA Hub"})}
+  </div>
+  <div class="rgrid">
+    <div class="card"><div class="ch"><h2>Students by program</h2><span class="mut sm">${actNow} active</span></div>${hbars(byProg)}</div>
+    <div class="card"><div class="ch"><h2>At a glance</h2></div><div class="rglance">
+      <button data-a="rTab" data-t="retention"><b>${wk.toFixed(1)}</b><span>Classes / student / week</span></button>
+      <button data-a="rTab" data-t="leads"><b>${pct(won,YL.length)}%</b><span>Leads enrolled in ${yr}</span></button>
+      <button data-a="rTab" data-t="retention"><b class="${mia?"red":""}">${mia}</b><span>MIA ${D.cfg.mia}+ days</span></button>
+      <button data-a="rTab" data-t="retention"><b>${ends}</b><span>Memberships ending in 30 days</span></button>
+    </div></div>
+  </div>`};
+R.attendance=()=>{const ks=mKeys(RP.yr),pk=mKeys(RP.yr-1);const A=D.A.filter(a=>rProgOk(a.prog));
+  const cnt=k=>A.filter(a=>a.ts.startsWith(k)).length,uniq=k=>new Set(A.filter(a=>a.ts.startsWith(k)).map(a=>a.sid)).size;
+  const cur=ks.map(k=>isFut(k)?null:cnt(k)),prev=pk.map(cnt);const S=[{n:String(RP.yr-1),c:"var(--line)",v:prev},{n:String(RP.yr),c:"var(--blue)",v:cur}];
+  const YA=A.filter(a=>a.ts.startsWith(String(RP.yr)));
+  const wd=[1,2,3,4,5,6,0].map(d=>[["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][d],YA.filter(a=>parseD(a.ts).getDay()===d).length]);
+  const cls=D.cfg.classes.filter(c=>rProgOk(c.prog)).map(c=>{const L=YA.filter(a=>a.cid===c.id),days=new Set(L.map(a=>a.ts.slice(0,10))).size;return [`${["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][c.day]} ${t12(c.start)} · ${c.prog}`,days?Math.round(L.length/days*10)/10:0,prog(c.prog).color]}).filter(r=>r[1]).sort((a,b)=>b[1]-a[1]).slice(0,8);
+  const rows=ks.filter(k=>!isFut(k)).map((k,i)=>{const c=cnt(k),u=uniq(k),p=prev[i];return [MN[i],c.toLocaleString(),u,u?(c/u).toFixed(1):"—",p?((c-p)/p*100>0?"+":"")+Math.round((c-p)/p*100)+"%":"—"]});
+  const tot=YA.length;
+  return `<div class="card"><div class="ch"><h2>Check-ins by month</h2>${rLeg(S)}</div>${rBars(MN,S,{aria:"Check-ins by month"})}</div>
+  <div class="rgrid" style="margin-top:16px"><div class="card"><div class="ch"><h2>Busiest days</h2><span class="mut sm">${RP.yr}</span></div>${hbars(wd)}</div>
+  <div class="card"><div class="ch"><h2>Avg students per class</h2><span class="mut sm">${RP.yr}</span></div>${hbars(cls)}</div></div>
+  ${rTable(["Month","Check-ins","Students","Visits / student","vs "+(RP.yr-1)],rows,["Total",tot.toLocaleString(),new Set(YA.map(a=>a.sid)).size,"",""])}`};
+R.growth=()=>{const ks=mKeys(RP.yr),G=ks.map(grow);
+  const S=[{n:"New",c:"var(--ok)",v:G.map(g=>g.fut?null:g.nw.length)},{n:"Dropped",c:"var(--red)",v:G.map(g=>g.fut?null:g.lost.length)},{n:"Promoted",c:"#c77700",v:G.map(g=>g.fut?null:g.prom.length)}];
+  const past=G.filter(g=>!g.fut),f=past[0],l=past[past.length-1];
+  const sum=k=>past.reduce((a,g)=>a+g[k].length,0);
+  const dl=(g,k,n)=>n?`<button class="lnk" data-a="rDrill" data-k="${k}" data-m="${g.k}">${n}</button>`:"0";
+  const rows=past.map(g=>{const gr=g.start?Math.round((g.act-g.start)/g.start*1000)/10:0;return [MN[+g.k.slice(5)-1],dl(g,"nw",g.nw.length),dl(g,"lost",g.lost.length),dl(g,"prom",g.prom.length),g.act,`<span class="${gr>0?"okc":gr<0?"redc":""}">${gr>0?"+":""}${gr}%</span>`]});
+  const csv=past.map(g=>[MN[+g.k.slice(5)-1],g.nw.length,g.lost.length,g.prom.length,g.act,g.start?Math.round((g.act-g.start)/g.start*1000)/10+"%":"0%"]);
+  const net=f?l.act-f.start:0;
+  return `<div class="rks rks4">
+    <div class="rk"><span>Active now</span><b>${l?l.act:0}</b><small>Started ${RP.yr} with ${f?f.start:0}</small></div>
+    <div class="rk"><span>Net growth</span><b class="${net>0?"okc":net<0?"redc":""}">${net>0?"+":""}${net}</b><small>${f&&f.start?(net>=0?"+":"")+Math.round(net/f.start*100)+"%":"&nbsp;"} this year</small></div>
+    <div class="rk"><span>New students</span><b>${sum("nw")}</b><small>${RP.yr}</small></div>
+    <div class="rk"><span>Dropped</span><b>${sum("lost")}</b><small>Set to Inactive</small></div></div>
+  <div class="card"><div class="ch"><h2>New, dropped & promoted</h2>${rLeg(S)}</div>${rBars(MN,S,{aria:"Growth by month",lab:-1})}</div>
+  ${rTable(["Month","New","Dropped","Promoted","Active","Growth"],rows,["Total",sum("nw"),sum("lost"),sum("prom"),"",""],csv)}
+  <p class="mut sm">Tap a number to see who. Frozen students aren’t counted as dropped.</p>`};
+P.rDrill=d=>{const g=grow(d.m),L=g[d.k],T={nw:"New students",lost:"Dropped",prom:"Promoted"}[d.k];
+  sheet(`<h3 style="font-size:22px">${T} · ${fmtD(d.m+"-01",{month:"long",year:"numeric"})}</h3><div class="list">${L.map(s=>`<div class="li rowb" data-a="rOpen" data-id="${s.id}" tabindex="0">${sw(s.belt)}<div class="t"><b>${esc(name(s))}</b><small>${esc(s.prog)} · ${esc(bOf(s.belt).name)}${d.k==="nw"?" · joined "+fmtD(s.joined):d.k==="lost"?" · "+fmtD(offDate(s)):""}</small></div></div>`).join("")}</div><button class="btn" data-sx>Close</button>`)};
+P.rOpen=d=>{closeSheet();studentPanel(d.id)};
+R.retention=()=>{const t=today(),A30=addDays(t,-29),P30=addDays(t,-59);
+  const ret=n=>{const day=addDays(t,-n),base=D.S.filter(s=>activeAt(s,day));return [pct(base.filter(s=>stat(s)==="active").length,base.length),base.length]};
+  const [r3,b3]=ret(90),[r6,b6]=ret(182),[r12,b12]=ret(365);
+  const mo=s=>{const e=stat(s)==="active"?t:offDate(s);return Math.max(0,(parseD(e)-parseD(s.joined||e))/2629800000)};
+  const act=ACT(),ten=act.length?act.reduce((a,s)=>a+mo(s),0)/act.length:0,gone=D.S.filter(s=>stat(s)==="inactive"&&s.joined),tenG=gone.length?gone.reduce((a,s)=>a+mo(s),0)/gone.length:0;
+  const risk=act.map(s=>{const a=D.A.filter(x=>x.sid===s.id),now=a.filter(x=>x.ts.slice(0,10)>=A30).length,bef=a.filter(x=>{const d=x.ts.slice(0,10);return d>=P30&&d<A30}).length,lv=lastVisit(s);
+    const mia=isMIA(s),drop=bef>=4&&now<=bef/2;return {s,now,bef,lv,mia,drop}}).filter(x=>x.mia||x.drop).sort((a,b)=>(b.mia-a.mia)||((a.lv||"").localeCompare(b.lv||"")));
+  const ends=act.map(s=>({s,e:memEnd(s)})).filter(x=>x.e&&x.e>=t&&x.e<=addDays(t,45)).sort((a,b)=>a.e.localeCompare(b.e));
+  return `<div class="rks rks4">
+    <div class="rk"><span>Still here after 3 months</span><b>${r3}%</b><small>of ${b3} students active 3 months ago</small></div>
+    <div class="rk"><span>After 6 months</span><b>${r6}%</b><small>of ${b6} students</small></div>
+    <div class="rk"><span>After 12 months</span><b>${r12}%</b><small>of ${b12} students</small></div>
+    <div class="rk"><span>Avg time training</span><b>${ten.toFixed(1)} <em class="u">mo</em></b><small>${gone.length?`Students who left stayed ${tenG.toFixed(1)} mo`:"Active students"}</small></div></div>
+  <div class="rgrid"><div class="card"><div class="ch"><h2>At risk · ${risk.length}</h2></div><p class="mut sm" style="margin:-4px 0 6px">MIA, or coming half as often as the month before. A quick call helps.</p><div class="list">${risk.length?risk.slice(0,30).map(x=>`<div class="li rowb" data-a="rOpen" data-id="${x.s.id}" tabindex="0">${sw(x.s.belt)}<div class="t"><b>${esc(name(x.s))}</b><small>${x.lv?"Last class "+(daysAgo(x.lv)===0?"today":daysAgo(x.lv)+" days ago"):"No classes yet"} · ${esc(x.s.phone||"")}</small></div>${x.mia?'<span class="tag r">MIA</span>':`<span class="tag n">${x.bef} → ${x.now}</span>`}</div>`).join(""):'<p class="empty">No one at risk. 🎉</p>'}</div></div>
+  <div class="card"><div class="ch"><h2>Memberships ending · ${ends.length}</h2></div><p class="mut sm" style="margin:-4px 0 6px">Next 45 days — time to talk renewal.</p><div class="list">${ends.length?ends.map(x=>`<div class="li rowb" data-a="rOpen" data-id="${x.s.id}" tabindex="0">${sw(x.s.belt)}<div class="t"><b>${esc(name(x.s))}</b><small>${esc(x.s.mem||"")}</small></div><span class="tag ${daysAgo(x.e)>-14?"r":"n"}">${fmtD(x.e)}</span></div>`).join(""):'<p class="empty">None in the next 45 days.</p>'}</div></div></div>`};
+R.leads=()=>{const ks=mKeys(RP.yr),YL=D.L.filter(l=>l.created.slice(0,4)===String(RP.yr));const src=SRC().concat([...new Set(D.L.map(l=>l.source).filter(x=>x&&!SRC().includes(x)))]);
+  const S=src.map((n,i)=>({n,c:PAL[i%PAL.length],v:ks.map(k=>isFut(k)?null:YL.filter(l=>l.source===n&&l.created.startsWith(k)).length)})).filter(s=>s.v.some(Boolean));
+  const st=YL.map(rLeadStage),tr=st.filter(x=>x.trial).length,won=st.filter(x=>x.won).length;
+  const rows=src.map(n=>{const L=YL.filter(l=>l.source===n),s=L.map(rLeadStage),w=s.filter(x=>x.won).length;return [esc(n),L.length,s.filter(x=>x.trial).length,w,L.length?pct(w,L.length)+"%":"—"]}).filter(r=>r[1]);
+  const fn=[["Leads",YL.length,"#c77700"],["Booked a trial",tr,"var(--blue)"],["Enrolled",won,"var(--ok)"]];
+  return `<div class="rks rks4">
+    <div class="rk"><span>Leads</span><b>${YL.length}</b><small>${RP.yr}</small></div>
+    <div class="rk"><span>Trial rate</span><b>${pct(tr,YL.length)}%</b><small>${tr} booked a trial</small></div>
+    <div class="rk"><span>Enroll rate</span><b>${pct(won,YL.length)}%</b><small>${won} enrolled</small></div>
+    <div class="rk"><span>Trial → enrolled</span><b>${pct(won,tr)}%</b><small>How well trials close</small></div></div>
+  <div class="card"><div class="ch"><h2>Leads by source</h2>${rLeg(S)}</div>${rBars(MN,S,{stack:1,aria:"Leads by month and source"})}</div>
+  <div class="card" style="margin-top:16px"><div class="ch"><h2>Funnel</h2><span class="mut sm">${RP.yr}</span></div><div class="rfun">${fn.map(([l,v,c],i)=>`<div><div class="rfb" style="width:${Math.max(4,pct(v,YL.length||1))}%;background:${c}"></div><span><b>${v}</b> ${l}${i?` <em class="mut">${pct(v,fn[i-1][1])}%</em>`:""}</span></div>`).join("")}</div></div>
+  ${rTable(["Source","Leads","Trials","Enrolled","Enroll rate"],rows,["Total",YL.length,tr,won,pct(won,YL.length)+"%"])}`};
+R.revenue=()=>{const ks=mKeys(RP.yr),pk=mKeys(RP.yr-1);const PY=D.pays.filter(p=>rProgOk(byId(p.sid)?.prog));
+  const sm=k=>PY.filter(p=>(p.date||"").startsWith(k)).reduce((a,p)=>a+p.amount,0);
+  const cur=ks.map(k=>isFut(k)?null:sm(k)),prev=pk.map(sm);const S=[{n:String(RP.yr-1),c:"var(--line)",v:prev},{n:String(RP.yr),c:"var(--ok)",v:cur}];
+  const Y=PY.filter(p=>(p.date||"").startsWith(String(RP.yr))),tot=Y.reduce((a,p)=>a+p.amount,0),ptot=prev.reduce((a,b)=>a+b,0);
+  const grp=f=>{const m={};Y.forEach(p=>{const k=f(p)||"Other";m[k]=(m[k]||0)+p.amount});return Object.entries(m).sort((a,b)=>b[1]-a[1])};
+  const byMem=grp(p=>byId(p.sid)?.mem).map(([n,v],i)=>[n,v,PAL[i%PAL.length]]),byHow=grp(p=>p.method).map(([n,v],i)=>[n,v,PAL[(i+2)%PAL.length]]);
+  const past=ks.filter(k=>!isFut(k)),avg=past.length?tot/past.length:0;
+  const rows=past.map((k,i)=>{const c=cur[i],p=prev[i];return [MN[i],money(c),money(p),p?((c-p)/p*100>0?"+":"")+Math.round((c-p)/p*100)+"%":"—"]});
+  return `<div class="rinfo">Counts payments entered in AMA Hub only. Card payments and autopay still in Kicksite aren’t included yet.</div>
+  <div class="rks rks4">
+    <div class="rk"><span>${RP.yr} total</span><b>${money(tot)}</b><small>${ptot?(tot>=ptot?"▲ ":"▼ ")+money(Math.abs(tot-ptot))+" vs "+(RP.yr-1)+" total":"&nbsp;"}</small></div>
+    <div class="rk"><span>Monthly average</span><b>${money(avg)}</b><small>${past.length} months</small></div>
+    <div class="rk"><span>This month</span><b>${money(cur[+today().slice(5,7)-1]||0)}</b><small>${RP.yr===+today().slice(0,4)?"So far":"&nbsp;"}</small></div>
+    <div class="rk"><span>Per active student</span><b>${money(ACT().length?avg/ACT().length:0)}</b><small>Avg per month</small></div></div>
+  <div class="card"><div class="ch"><h2>Revenue by month</h2>${rLeg(S)}</div>${rBars(MN,S,{fmt:x=>x>=1000?"$"+(x/1000).toFixed(x>=10000?0:1)+"k":"$"+x,aria:"Revenue by month"})}</div>
+  <div class="rgrid" style="margin-top:16px"><div class="card"><div class="ch"><h2>By membership</h2></div>${hbars(byMem,{fmt:money})}</div><div class="card"><div class="ch"><h2>By payment method</h2></div>${hbars(byHow,{fmt:money})}</div></div>
+  ${rTable(["Month",String(RP.yr),String(RP.yr-1),"Change"],rows,["Total",money(tot),money(ptot),ptot?Math.round((tot-ptot)/ptot*100)+"%":"—"])}`};
+P.rCsv=()=>{const c=RP.csv;if(!c)return;const strip=x=>String(x).replace(/<[^>]*>/g,"").replace(/&amp;/g,"&").replace(/&nbsp;/g," ");const q=x=>{x=strip(x);return /[",\n]/.test(x)?'"'+x.replace(/"/g,'""')+'"':x};
+  const txt=[c.head,...c.rows].map(r=>r.map(q).join(",")).join("\n"),fn=`AMA-Hub-${RP.tab}-${RP.yr}.csv`;
+  try{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt],{type:"text/csv"}));a.download=fn;document.body.appendChild(a);a.click();a.remove()}catch(e){}
+  sheet(`<h3 style="font-size:22px">Export CSV</h3><p class="mut sm" style="margin:0">If the download didn’t start, copy this and paste into Google Sheets or Excel.</p><textarea id="csvT" readonly style="width:100%;min-height:180px;font:13px/1.4 ui-monospace,monospace;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--soft)">${esc(txt)}</textarea><div class="row"><button class="btn sp" data-sx>Close</button><button class="btn pri" data-a="csvCopy" data-go>Copy</button></div>`)};
+P.csvCopy=()=>{const t=$("#csvT");t.select();try{navigator.clipboard.writeText(t.value).then(()=>toast("Copied."),()=>{document.execCommand("copy");toast("Copied.")})}catch(e){document.execCommand("copy");toast("Copied.")}};
 V.memberships=()=>["Memberships",`<p class="mut sm" style="margin:0 0 12px">What families can sign up for. Changes here also show in Settings, student profiles and the Money page.</p><div style="max-width:760px">${listCard("mems")}</div>`,`<button class="btn pri" data-a="memNew">+ Membership</button>`];
 V.programs=()=>["Programs",`<p class="mut sm" style="margin:0 0 12px">Your class programs. Renaming one updates the schedule, students and attendance everywhere.</p><div style="max-width:760px">${listCard("programs")}</div>`];
 /* ---- editable lists: programs, memberships, groups, lead sources ---- */
