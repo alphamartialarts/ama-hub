@@ -1,0 +1,105 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function staffPath() { return /databases/$(database)/documents/staff/$(request.auth.uid); }
+    function isStaff() { return signedIn() && exists(staffPath()) && get(staffPath()).data.status == "active"; }
+    function role() { return get(staffPath()).data.role; }
+    function isOwner() { return isStaff() && role() == "owner"; }
+    function isBoss() { return isStaff() && (role() == "owner" || role() == "manager"); }
+    function okRecord() {
+      return request.resource.data.keys().hasOnly(["j", "by", "at"])
+        && request.resource.data.j is string
+        && request.resource.data.j.size() < 1000000;
+    }
+    function invitePath(id) { return /databases/$(database)/documents/invites/$(id); }
+
+    // First-time setup: who the owner is (public can only see that one exists)
+    match /meta/owner {
+      allow get: if true;
+      allow create: if signedIn()
+        && !exists(/databases/$(database)/documents/meta/owner)
+        && request.resource.data.keys().hasOnly(["uid"])
+        && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    // Staff profiles
+    match /staff/{uid} {
+      allow read: if isStaff() || (signedIn() && request.auth.uid == uid);
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.status == "active"
+        && request.resource.data.email == request.auth.token.email
+        && (
+          (request.resource.data.role == "owner"
+            && getAfter(/databases/$(database)/documents/meta/owner).data.uid == uid)
+          ||
+          (exists(invitePath(request.resource.data.invite))
+            && get(invitePath(request.resource.data.invite)).data.email == request.auth.token.email
+            && get(invitePath(request.resource.data.invite)).data.role == request.resource.data.role)
+        );
+      allow update: if
+        (isStaff() && request.auth.uid == uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["name", "vault", "vsalt"]))
+        || (isOwner() && request.auth.uid != uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["role", "status"]))
+        || (isBoss() && request.auth.uid != uid
+          && resource.data.role != "owner" && request.resource.data.role != "owner"
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["role", "status"]));
+      allow delete: if request.auth.uid != uid
+        && (isOwner() || (isBoss() && resource.data.role != "owner"));
+    }
+
+    // Invites: opened by link (long random code), managed by owner/manager
+    match /invites/{id} {
+      allow get: if true;
+      allow list: if isBoss();
+      allow create: if isBoss()
+        && request.resource.data.email is string
+        && (request.resource.data.role != "owner" || isOwner());
+      allow delete: if isBoss() || (signedIn() && resource.data.email == request.auth.token.email);
+    }
+
+    // Settings (belts, programs, memberships, schedule)
+    match /config/{d} {
+      allow read: if isStaff();
+      allow create, update: if isBoss() && okRecord();
+      allow delete: if false;
+    }
+
+    // Money: owner and manager only
+    match /payments/{id} {
+      allow read, delete: if isBoss();
+      allow create, update: if isBoss() && okRecord();
+    }
+
+    // Lead Capture: public can read forms/pages, staff edit them
+    match /forms/{id} {
+      allow read: if true;
+      allow create, update: if isStaff() && okRecord();
+      allow delete: if isStaff();
+    }
+    match /pages/{id} {
+      allow read: if true;
+      allow create, update: if isStaff() && okRecord();
+      allow delete: if isStaff();
+    }
+
+    // Form answers: anyone can send one, only staff can see them
+    match /submissions/{id} {
+      allow create: if request.resource.data.keys().hasOnly(["j", "by", "at"])
+        && request.resource.data.j is string
+        && request.resource.data.j.size() < 20000;
+      allow read, delete: if isStaff();
+      allow update: if isStaff() && okRecord();
+    }
+
+    // Everything else staff work with
+    match /{col}/{id} {
+      allow read, delete: if isStaff()
+        && col in ["students", "attendance", "leads", "events", "promotions", "mail", "media", "appointments"];
+      allow create, update: if isStaff() && okRecord()
+        && col in ["students", "attendance", "leads", "events", "promotions", "mail", "media", "appointments"];
+    }
+  }
+}

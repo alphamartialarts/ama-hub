@@ -1,0 +1,1179 @@
+{
+/* ================= basics ================= */
+const KEY="alphaDesk.v3";
+const CLOUD=!!window.AMA_FB;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pad=n=>String(n).padStart(2,"0");
+const ymd=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+const today=()=>ymd(new Date());
+const parseD=s=>{const [y,m,d]=String(s).slice(0,10).split("-").map(Number);return new Date(y,(m||1)-1,d||1)};
+const addDays=(s,n)=>{const d=parseD(s);d.setDate(d.getDate()+n);return ymd(d)};
+const daysAgo=s=>Math.round((parseD(today())-parseD(s))/864e5);
+const nowTs=()=>{const d=new Date();return ymd(d)+"T"+pad(d.getHours())+":"+pad(d.getMinutes())};
+const t12=hm=>{if(!hm)return"";const [h,m]=hm.split(":").map(Number);return (h%12||12)+":"+pad(m)+(h<12?" AM":" PM")};
+const tsTime=ts=>t12(ts.slice(11,16));
+const fmtD=(s,o={month:"short",day:"numeric"})=>parseD(s).toLocaleDateString("en-US",o);
+const money=n=>"$"+Math.round(n).toLocaleString("en-US");
+const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+const DAYS=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+const DEF_BELTS=[["White","#ffffff"],["Yellow","#f6d32d"],["Orange","#f08a24"],["Green","#2f9e44"],["Purple","#7b3fb8"],["Blue","#1c5fd1"],["Brown","#7a4a24"],["Red","#d6262d"],["Red-Black","#d6262d","#111111"],["Black","#111111"]];
+const BL=()=>D.cfg.belts;
+const bOf=id=>BL().find(b=>b.id===id)||{id,name:"(removed belt)",color:"#cccccc"};
+const bIx=id=>BL().findIndex(b=>b.id===id);
+const bBg=id=>{const b=bOf(id);return b.color2?`linear-gradient(90deg,${b.color} 50%,${b.color2} 50%)`:b.color};
+const bName=id=>esc(bOf(id).name);
+const bNext=id=>{const i=bIx(id);return i>=0&&i<BL().length-1?BL()[i+1]:null};
+const reqOf=s=>{const b=bOf(s.belt);return b.req>0?b.req:D.cfg.req};
+const canTest=s=>!!bNext(s.belt);
+const sw=b=>`<span class="bsw" style="background:${bBg(b)}"></span>`;
+const S_STAT=[["active","Active"],["inactive","Inactive"],["frozen","Frozen"]];
+const L_STAT=["New Lead","Trial Booked","Trial Done","Follow Up","Enrolled","Lost"];
+const SOURCES=["Walk-in","Website","Google","Instagram","Referral","Event"];const SRC=()=>D.cfg.sources||SOURCES;
+
+/* ================= sample data (made-up people) ================= */
+function seed(){
+  let r=11;const rnd=()=>(r=(r*9301+49297)%233280)/233280;const pick=a=>a[Math.floor(rnd()*a.length)];
+  const t=today();
+  const cfg={
+    programs:[{name:"Little Tigers",color:"#f08a24"},{name:"Basics",color:"#2f9e44"},{name:"Intermediate",color:"#1c5fd1"},{name:"Advanced",color:"#7b3fb8"},{name:"Black Belt",color:"#111111"},{name:"Beast Leadership",color:"#d6262d"}],
+    groups:["Demo Team","Competition Team","Leadership Team","Testing Candidates"],
+    mems:[{name:"Monthly",price:169},{name:"6 Month",price:159},{name:"1 Year",price:149}],
+    req:20,mia:10,
+    classes:[]};
+  const wk=[["15:30","16:05","Little Tigers"],["16:10","16:50","Basics"],["16:55","17:40","Intermediate"],["17:45","18:30","Advanced"],["18:35","19:25","Black Belt"]];
+  for(let d=1;d<=5;d++)wk.forEach(([s,e,p])=>cfg.classes.push({id:"c"+d+s.replace(":",""),day:d,start:s,end:e,prog:p}));
+  [["10:00","10:40","Little Tigers"],["10:45","11:30","Basics"],["11:30","12:30","Beast Leadership"]].forEach(([s,e,p])=>cfg.classes.push({id:"c6"+s.replace(":",""),day:6,start:s,end:e,prog:p}));
+  const first=["Mia","Ethan","Chloe","Lucas","Ava","Noah","Sofia","Liam","Emma","Aiden","Isla","Leo","Grace","Owen","Hana","Jayden","Zoe","Caleb","Ruby","Daniel","Nora","Ryan","Ella","Mason","Lily","Henry","Aria","Jude","Maya","Theo","Ivy","Jack","Luna","Eli"];
+  const last=["Park","Rivera","Nguyen","Kim","Patel","Lee","Garcia","Chen","Johnson","Choi","Martin","Lopez","Shah","Brooks"];
+  const parents=["Jenny","David","Sarah","Mike","Grace","Daniel","Amy","Chris","Hannah","James"];
+  const S=[],A=[],pays=[];
+  first.forEach((f,i)=>{
+    const fam=Math.floor(i/1.4),ln=last[fam%last.length];
+    const belt=Math.min(9,Math.floor(rnd()*9.8));
+    const prog=belt>=9?"Black Belt":belt>=6?"Advanced":belt>=3?"Intermediate":rnd()<.45?"Little Tigers":"Basics";
+    const since=addDays(t,-(14+Math.floor(rnd()*60)));
+    const age=prog==="Little Tigers"?4+Math.floor(rnd()*2):6+Math.floor(rnd()*9);
+    const dob=addDays(t,-(age*365+Math.floor(rnd()*365)));
+    const joined=addDays(t,-(60+Math.floor(rnd()*700)));
+    const s={id:"s"+i,first:f,last:ln,parent:parents[fam%parents.length]+" "+ln,phone:"925-555-"+String(1000+fam*37).slice(-4),email:i===11?"":ln.toLowerCase()+fam+"@example.com",dob,joined,belt,prog:i%7===3?"Beast Leadership":prog,since,hist:[{belt,date:since}],status:i%13===6?"frozen":i===20?"inactive":"active",mem:cfg.mems[i%3].name,groups:[i%5===0?"Demo Team":"",belt>=6&&i%3===0?"Competition Team":"",i%7===3?"Leadership Team":""].filter(Boolean),notes:i===4?"Peanut allergy":""};
+    S.push(s);
+    if(s.status==="inactive")return;
+    const mia=i%9===4,freq=rnd()<.5?3:2;
+    for(let d=0;d<90;d++){const day=addDays(t,-d),dw=parseD(day).getDay();if(dw===0)continue;if(mia&&d<11+Math.floor(rnd()*8))continue;if(d===0&&rnd()<.55)continue;
+      if(rnd()<freq/6){const c=cfg.classes.filter(c=>c.day===dw&&c.prog===s.prog)[0]||cfg.classes.filter(c=>c.day===dw)[0];A.push({sid:s.id,ts:day+"T"+c.start,cid:c.id,prog:s.prog})}}
+    for(let m=1;m<=3;m++){const d=parseD(t);d.setDate(1);d.setMonth(d.getMonth()-m);pays.push({id:uid("p"),sid:s.id,month:ymd(d).slice(0,7),amount:cfg.mems[i%3].price,date:ymd(d),method:"Autopay"})}
+    if(s.status==="active"&&rnd()<.7)pays.push({id:uid("p"),sid:s.id,month:t.slice(0,7),amount:cfg.mems[i%3].price,date:t.slice(0,8)+"01",method:"Autopay"});
+  });
+  const L=[["Kevin","Ortiz","New Lead","Website"],["Lena","Brooks","Trial Booked","Google"],["Sam","Reyes","Trial Booked","Referral"],["Ivy","Tran","Trial Done","Walk-in"],["Max","Hughes","Follow Up","Instagram"],["Ella","Ward","Follow Up","Event"],["Ben","Cole","Lost","Google"],["Nina","Fox","New Lead","Instagram"],["Omar","Hale","Enrolled","Referral"]].map((p,i)=>({id:"l"+i,first:p[0],last:p[1],status:p[2],source:p[3],parent:["Laura","Tom","Rachel","Kevin","Mina"][i%5]+" "+p[1],phone:"925-555-2"+pad(i)+"0",email:p[1].toLowerCase()+"@example.com",trial:p[2]==="Trial Booked"?addDays(t,1+i):"",created:addDays(t,-i*3),notes:""}));
+  const nextSat=n=>{const d=parseD(t);d.setDate(d.getDate()+((6-d.getDay()+7)%7||7)+7*n);return ymd(d)};
+  const E=[{id:"e1",title:"Parents’ Night Out PLUS",date:nextSat(0),start:"18:00",end:"21:00",place:"Alpha dojang",fee:45,cap:30,rsvp:[]},{id:"e2",title:"Belt Testing",date:nextSat(1),start:"10:00",end:"13:00",place:"Alpha dojang",fee:0,cap:0,rsvp:[]},{id:"e3",title:"Beast Outing",date:addDays(t,37),start:"10:00",end:"11:30",place:"Activate Dublin",fee:20,cap:25,rsvp:[]}];
+  S.filter(s=>s.status==="active").slice(0,14).forEach((s,i)=>E[0].rsvp.push({sid:s.id,paid:i%3!==0}));
+  S.filter(s=>s.prog==="Beast Leadership").forEach((s,i)=>E[2].rsvp.push({sid:s.id,paid:i%2===0}));
+  return Object.assign({v:3,cfg,S,A,L,E,pays,promo:[],mail:[],media:[]},seedForms(t));
+}
+let D;
+function load(){if(CLOUD){D=seed();return}try{D=JSON.parse(localStorage.getItem(KEY))}catch(e){D=null}if(!D||D.v!==3)D=seed();migrate()}
+const newPin=()=>{const used=new Set(D.S.map(x=>x.pin));for(let i=0;i<2000;i++){const p=String(1000+Math.floor(Math.random()*9000));if(!used.has(p))return p}return String(Date.now()).slice(-6)};
+function migrate(){let ch=false;if(!D.cfg.agreements){D.cfg.agreements=["Membership agreement","Liability waiver","Photo & media release"];ch=true}D.cfg.mems.forEach(m=>{if(m.len==null){m.len=/1 year/i.test(m.name)?12:/6 month/i.test(m.name)?6:0;ch=true}});if(!D.cfg.sources){D.cfg.sources=SOURCES.slice();ch=true}if(!D.team){D.team=[];ch=true}D.S.forEach(s=>{if(!s.pin){s.pin=newPin();ch=true}});if(ch)save();if(D.cfg.belts)return;D.cfg.belts=DEF_BELTS.map((b,i)=>Object.assign({id:"b"+i,name:b[0],color:b[1],req:0},b[2]?{color2:b[2]}:{}));const f=x=>typeof x==="number"?"b"+x:x;D.S.forEach(s=>{s.belt=f(s.belt);(s.hist||[]).forEach(h=>h.belt=f(h.belt))});(D.promo||[]).forEach(p=>p.belt=f(p.belt));save()}
+function save(){if(CLOUD)return cloudSave();try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){toast("This device is out of storage space. Remove some files in Settings → Library.")}}
+load();
+
+/* ================= helpers on data ================= */
+const byId=id=>D.S.find(s=>s.id===id);
+const lead=id=>D.L.find(l=>l.id===id);
+const name=s=>s?s.first+" "+s.last:"(removed)";
+const stat=s=>s.status||"active";
+const ACT=()=>D.S.filter(s=>stat(s)==="active");
+const prog=n=>D.cfg.programs.find(p=>p.name===n)||{name:n,color:"#888"};
+const memOf=s=>D.cfg.mems.find(m=>m.name===s.mem);
+const sinceCount=s=>D.A.filter(a=>a.sid===s.id&&a.ts.slice(0,10)>=s.since).length;
+const lastVisit=s=>{let m="";for(const a of D.A)if(a.sid===s.id&&a.ts>m)m=a.ts;return m};
+const isMIA=s=>stat(s)==="active"&&daysAgo(lastVisit(s)||s.joined||s.since)>=D.cfg.mia;
+const isReady=s=>stat(s)==="active"&&canTest(s)&&sinceCount(s)>=reqOf(s);
+const checkedOn=(id,day)=>D.A.some(a=>a.sid===id&&a.ts.slice(0,10)===day);
+const classesOn=day=>D.cfg.classes.filter(c=>c.day===parseD(day).getDay()).sort((a,b)=>a.start.localeCompare(b.start));
+function classFor(s,ts){const day=ts.slice(0,10),hm=ts.slice(11,16);const cs=classesOn(day);const mine=cs.filter(c=>c.prog===s.prog);const pool=mine.length?mine:cs;if(!pool.length)return null;
+  const mins=x=>{const [h,m]=x.split(":").map(Number);return h*60+m};return pool.slice().sort((a,b)=>Math.abs(mins(a.start)-mins(hm))-Math.abs(mins(b.start)-mins(hm)))[0]}
+function checkIn(id,ts){ts=ts||nowTs();const s=byId(id);if(!s||checkedOn(id,ts.slice(0,10)))return false;const c=classFor(s,ts);D.A.push({sid:id,ts,cid:c?c.id:"",prog:c?c.prog:s.prog});save();return true}
+const bday=s=>{if(!s.dob)return null;const d=parseD(s.dob),t=parseD(today());let n=new Date(t.getFullYear(),d.getMonth(),d.getDate());if(n<t)n=new Date(t.getFullYear()+1,d.getMonth(),d.getDate());return {date:ymd(n),age:n.getFullYear()-d.getFullYear(),inDays:Math.round((n-t)/864e5)}};
+const paidFor=(sid,month)=>D.pays.filter(p=>p.sid===sid&&p.month===month).reduce((a,p)=>a+p.amount,0);
+
+/* ================= toast / panel / sheet ================= */
+let undoFn=null,tt;
+function toast(msg,undo){$("#toastMsg").textContent=msg;undoFn=undo||null;$("#toastUndo").hidden=!undo;$("#toast").classList.add("on");clearTimeout(tt);tt=setTimeout(()=>$("#toast").classList.remove("on"),6000)}
+$("#toastUndo").addEventListener("click",()=>{if(undoFn){undoFn();save();render()}$("#toast").classList.remove("on")});
+function panel(html){$("#pan").innerHTML=html;$("#ov").classList.add("on");const f=$("#pan").querySelector("input,select,textarea,button");if(f)f.focus()}
+function closePanel(){$("#ov").classList.remove("on");eCamStop()}
+function sheet(html){$("#sbox").innerHTML=html;$("#sheet").classList.add("on");const f=$("#sbox").querySelector("[data-go]")||$("#sbox").querySelector("button");if(f)f.focus()}
+function closeSheet(){$("#sheet").classList.remove("on")}
+$("#ov").addEventListener("click",e=>{if(e.target.id==="ov"||e.target.closest("[data-close]"))closePanel()});
+$("#sheet").addEventListener("click",e=>{if(e.target.id==="sheet"||e.target.closest("[data-sx]"))closeSheet()});
+addEventListener("keydown",e=>{if(e.key==="Escape"){closePanel();closeSheet();$("#more").classList.remove("on")}});
+
+/* ================= navigation ================= */
+const I={home:'<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>',checkin:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 12l2 2 4-4"/>',people:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14.6c2.6.2 4.4 2 5 5.4"/>',attendance:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',belts:'<path d="M2 10h20v4H2z"/><path d="M10 14l-2 7M14 14l2 7"/>',calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',events:'<path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/>',messages:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',money:'<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',forms:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/>',more:'<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>'};
+I.memberships='<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2.2"/><path d="M5.8 16.5c.6-1.7 1.8-2.5 3.2-2.5s2.6.8 3.2 2.5M14 10h4M14 13.5h4"/>';I.programs='<path d="M4 6h16M4 12h16M4 18h10"/><circle cx="18" cy="18" r="2"/>';
+I.team='<circle cx="12" cy="8" r="3.5"/><path d="M5 20c.9-3.8 3.7-5.8 7-5.8s6.1 2 7 5.8"/><path d="M4 11.5h3M17 11.5h3"/>';I.out='<path d="M15 4h4v16h-4"/><path d="M10 8l-4 4 4 4M6 12h10"/>';
+const ico=k=>`<svg viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>`;
+const VIEWS=[["home","Dashboard"],["checkin","Check-in"],["people","Students"],["attendance","Attendance"],["belts","Belts"],["calendar","Calendar"],["events","Events"],["messages","Messages"],["forms","Lead Capture"],["memberships","Memberships"],["programs","Programs"],["money","Money"],["team","Team"],["settings","Settings"],["account","My account"]];
+const TABS=["home","checkin","people","calendar"];
+document.addEventListener("click",e=>{if(e.target.closest("#moreBtn"))$("#more").classList.add("on")});
+$("#more").addEventListener("click",e=>{if(e.target.id==="more"||e.target.closest("a"))$("#more").classList.remove("on")});
+let view="home";
+const KIO="alphaDesk.kiosk";
+const isKiosk=()=>{try{return localStorage.getItem(KIO)==="1"}catch(e){return false}};
+function route(){const h=location.hash.slice(1);
+  if(/^join-/.test(h))return joinRender(h.slice(5));
+  if(CLOUD&&/^[fpk]-/.test(h)&&!CS.loaded.has("forms")){fbInit().then(loadPublic);return gateScreen(`<h1>Loading…</h1>`)}
+  if(CLOUD&&!/^[fpk]-/.test(h)&&!CS.ready)return gateScreen(`<h1>AMA Hub</h1><p class="mut">Connecting…</p>`);
+  if(isKiosk()&&(!CLOUD||me())){document.body.classList.add("kmode");document.body.classList.remove("pub");if(h!=="checkin")history.replaceState(null,"","#checkin");view="checkin";closePanel();closeSheet();$("#more").classList.remove("on");render();scrollTo(0,0);return}
+  document.body.classList.remove("kmode");
+  if(!/^[fpk]-/.test(h)&&hasAccounts()&&!me())return loginRender();
+  document.body.classList.remove("gate");buildNav();if(/^[fpk]-/.test(h)){closePanel();closeSheet();pubRender();return}document.body.classList.remove("pub");const pv=view;view=VIEWS.some(v=>v[0]===h)?h:"home";if(!can(view))view=VIEWS.map(v=>v[0]).find(can)||"checkin";if(view==="forms"&&pv!=="forms"&&typeof FO!=="undefined"){FO.open=null;FO.edit=null}if(view==="people"&&pv!=="people"&&!PE.keep)PE.open=null;PE.keep=false;document.querySelectorAll("[data-v]").forEach(a=>a.toggleAttribute("aria-current",a.dataset.v===view)||true);document.querySelectorAll("[data-v][aria-current]").forEach(a=>a.setAttribute("aria-current","page"));
+  const more=!TABS.includes(view);$("#moreBtn").toggleAttribute("aria-current",more);if(more)$("#moreBtn").setAttribute("aria-current","page");
+  closePanel();render();scrollTo(0,0)}
+addEventListener("hashchange",route);
+
+/* ================= render dispatcher ================= */
+const V={};
+function render(){kCamStop();const [title,html,act]=V[view]();$("#title").textContent=title;$("#topAct").innerHTML=act||"";$("#page").innerHTML=html;if(view==="checkin")kRender();if(view==="messages")mInit();if(view==="account")vRender()}
+const P={};/* page click handlers: data-a="name" */
+document.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(!b)return;const f=P[b.dataset.a];if(f){e.preventDefault();f(b.dataset,b,e)}});
+document.addEventListener("submit",e=>{const f=e.target.closest("[data-form]");if(!f)return;e.preventDefault();const h=P[f.dataset.form];if(h)h(f)});
+const IN={};/* input/change handlers: data-in="name" */
+document.addEventListener("input",e=>{const t=e.target.closest("[data-in]");if(t&&IN[t.dataset.in])IN[t.dataset.in](t,e)});
+document.addEventListener("change",e=>{const t=e.target.closest("[data-ch]");if(t&&IN[t.dataset.ch])IN[t.dataset.ch](t,e)});
+P.goLeads=()=>{PE.tab="leads";if(view==="people")render();else location.hash="people"};
+
+/* ================= HOME ================= */
+V.home=()=>{
+  const t=today(),act=ACT(),here=D.A.filter(a=>a.ts.slice(0,10)===t).length;
+  const mon=t.slice(0,7),newLeads=D.L.filter(l=>l.created.slice(0,7)===mon).length;
+  const due=act.reduce((a,s)=>a+(memOf(s)?.price||0),0),got=act.reduce((a,s)=>a+paidFor(s.id,mon),0);
+  const cls=classesOn(t);
+  const ev=D.E.filter(e=>e.date>=t&&e.date<=addDays(t,21)).sort((a,b)=>a.date.localeCompare(b.date));
+  const bd=act.map(s=>[s,bday(s)]).filter(([,b])=>b&&b.inDays<=7).sort((a,b)=>a[1].inDays-b[1].inDays);
+  const trials=D.L.filter(l=>l.status==="Trial Booked"&&l.trial&&l.trial>=t&&l.trial<=addDays(t,7)).sort((a,b)=>a.trial.localeCompare(b.trial));
+  const hr=new Date().getHours(),hi=hr<12?"Good morning":hr<17?"Good afternoon":"Good evening";
+  return ["Dashboard",`
+  <p class="mut" style="margin:0 0 14px">${hi}! Here’s ${fmtD(t,{weekday:"long",month:"long",day:"numeric"})}. ${CLOUD?"":`<span class="sm">· Sample data</span>`}</p>
+  <div class="kpis">
+    <a class="kpi" href="#people"><b>${act.length}</b><span>Active students</span></a>
+    <a class="kpi b" href="#attendance"><b>${here}</b><span>Checked in today</span></a>
+    <a class="kpi" href="#people" data-a="goLeads"><b>${newLeads}</b><span>New leads this month</span></a>
+    <a class="kpi r" href="#people"><b>${act.filter(isMIA).length}</b><span>MIA ${D.cfg.mia}+ days</span></a>
+    <a class="kpi" href="#belts"><b>${act.filter(isReady).length}</b><span>Ready for testing</span></a>
+    <a class="kpi g" href="#money"><b>${due?Math.round(got/due*100):0}%</b><span>Dues collected (${money(got)})</span></a>
+  </div>
+  <div class="grid2">
+    <div class="card"><div class="ch"><h2>Today’s classes</h2><a class="btn sm" href="#calendar">Schedule</a></div>
+      <div class="list">${cls.length?cls.map(c=>{const n=D.A.filter(a=>a.cid===c.id&&a.ts.slice(0,10)===t).length;return `<div class="li"><span class="dot" style="background:${prog(c.prog).color}"></span><div class="t"><b>${esc(c.prog)}</b><small>${t12(c.start)} – ${t12(c.end)}</small></div><span class="tag ${n?"b":"n"}">${n} here</span></div>`}).join(""):'<p class="empty">No classes today.</p>'}</div></div>
+    <div class="col">
+      <div class="card"><div class="ch"><h2>Quick actions</h2></div><div class="row">
+        <a class="btn pri" href="#checkin">Open check-in</a><button class="btn" data-a="newStudent">+ Student</button><button class="btn" data-a="newLead">+ Lead</button><a class="btn" href="#messages">Send email</a><a class="btn" href="#belts">Belt testing</a></div></div>
+      <div class="card"><div class="ch"><h2>Coming up</h2></div><div class="list">
+        ${ev.map(e=>`<div class="li lib" data-a="openEvent" data-id="${e.id}"><span class="tag r">${fmtD(e.date)}</span><div class="t"><b>${esc(e.title)}</b><small>${t12(e.start)}${e.cap?` · ${e.rsvp.length}/${e.cap} signed up`:""}</small></div></div>`).join("")}
+        ${trials.map(l=>`<div class="li lib" data-a="openLead" data-id="${l.id}"><span class="tag b">${fmtD(l.trial)}</span><div class="t"><b>Trial: ${esc(name(l))}</b><small>${esc(l.source)} lead</small></div></div>`).join("")}
+        ${bd.map(([s,b])=>`<div class="li lib" data-a="openStudent" data-id="${s.id}"><span class="tag g">${b.inDays?fmtD(b.date):"Today"}</span><div class="t"><b>🎂 ${esc(name(s))} turns ${b.age}</b><small>${esc(s.prog)}</small></div></div>`).join("")}
+        ${ev.length+trials.length+bd.length?"":'<p class="empty">Nothing in the next few weeks.</p>'}</div></div>
+    </div>
+  </div>`]};
+
+/* ================= CHECK-IN (kiosk) ================= */
+const K={step:"pad",q:"",done:[],cam:false,conf:null};let kt;
+V.checkin=()=>["Check-in",`<div class="kiosk"><div class="khero"><img src="logo.png" alt=""><h1>Welcome<br>to Alpha!</h1><p>Check in with your face, or search for your name or PIN.</p></div><div class="kpad" id="kpad"></div><button class="kexit" data-a="kExit" aria-label="Staff: exit kiosk mode">Staff</button></div>
+  <p class="mut sm ktip" style="margin-top:10px">Tip: put a tablet at the front desk on this screen. Each student’s PIN is on their profile. Parents can also type the last 4 digits of their phone to check in the whole family.</p>`,`<button class="btn pri" data-a="kStart">Start kiosk mode</button>`];
+const famOf=code=>ACT().filter(s=>s.phone.replace(/\D/g,"").slice(-4)===code);
+function kFind(q){q=q.trim();if(!q)return{L:[],fam:[]};
+  if(/^\d+$/.test(q)){if(q.length<4)return{L:[],fam:[],short:true};const byPin=ACT().filter(s=>s.pin===q),fam=q.length===4?famOf(q):[];return{L:[...byPin,...fam.filter(s=>!byPin.includes(s))],fam}}
+  if(q.length<2)return{L:[],fam:[],short:true};const w=q.toLowerCase();return{L:ACT().filter(s=>name(s).toLowerCase().includes(w)).sort((a,b)=>name(a).localeCompare(name(b))).slice(0,8),fam:[]}}
+function kList(){const box=$("#kRes");if(!box)return;const t=today(),r=kFind(K.q),open=r.fam.filter(s=>!checkedOn(s.id,t));
+  box.innerHTML=!K.q.trim()?"":r.L.length?`<div class="kpick">${r.L.map(s=>`<button data-a="kOne" data-id="${s.id}"><span class="bdot" style="background:${bBg(s.belt)}"></span><span class="kn">${esc(name(s))}<small>${esc(bOf(s.belt).name)} · ${esc(s.prog)}</small></span>${checkedOn(s.id,t)?'<small class="kin">already in ✓</small>':""}</button>`).join("")}</div>${open.length>1?`<button class="btn pri" data-a="kFam" style="width:100%;min-height:56px;font-size:18px">Check in all ${open.length}</button>`:""}`
+  :r.short?`<p class="klabel" style="font-weight:500">Keep typing…</p>`:`<p class="klabel">No match. Try your first name, last name or PIN.</p>`}
+function kRender(){const el=$("#kpad");if(!el)return;const t=today();
+  if(K.step==="pad"){
+    K.cam=CLOUD?pref("kCam")==="1":!!D.cfg.kCam;kCamStop();
+    el.innerHTML=`<div class="ktabs" role="tablist"><button role="tab" data-a="kTab" data-t="face" aria-selected="${K.cam}">Face</button><button role="tab" data-a="kTab" data-t="pin" aria-selected="${!K.cam}">Name / PIN</button></div>
+    ${K.cam?kCamHTML():`<input class="kname" id="kName" data-in="kName" value="${esc(K.q)}" autocomplete="off" spellcheck="false" placeholder="Enter name or PIN" aria-label="Name or PIN"><div id="kRes"></div>`}`;
+    if(K.cam)kCamStart();else{kList();const i=$("#kName");i.focus();i.setSelectionRange(i.value.length,i.value.length)}
+  }else{
+    el.innerHTML=`<div class="kwel${K.done.length>1?" multi":""}">${K.done.map(({s,ok})=>{const n=sinceCount(s),left=Math.max(0,reqOf(s)-n);const a=D.A.filter(x=>x.sid===s.id&&x.ts.slice(0,10)===t)[0];const c=a&&D.cfg.classes.find(c=>c.id===a.cid);
+      return `<div class="big">${ok?"Welcome":"Hi"}, ${esc(s.first)}!</div><div class="belt" style="background:${bBg(s.belt)}"></div><div class="msg">${ok?`You’re checked in${c?" for "+esc(c.prog)+" at "+t12(c.start):""}.`:"You’re already checked in today."}</div>${canTest(s)?(left?`<div class="msg">${left} more class${left>1?"es":""} until belt testing 💪</div>`:`<span class="ready">Ready for belt testing!</span>`):""}`}).join('<hr style="width:60%;border-color:#333">')}<button class="btn" data-a="kReset" style="margin-top:10px">Done</button></div>`;
+    clearTimeout(kt);kt=setTimeout(()=>{if(view==="checkin")kReset()},6000);
+  }}
+function kReset(){clearTimeout(kt);Object.assign(K,{step:"pad",q:"",done:[],conf:null});kRender()}
+P.kReset=kReset;
+P.kFam=()=>{kCamStop();const t=today(),fam=kFind(K.q).fam.filter(s=>!checkedOn(s.id,t));if(!fam.length)return;K.done=fam.map(s=>({s,ok:checkIn(s.id)}));K.step="wel";kRender()};
+IN.kName=t=>{K.q=t.value;kList()};
+P.kOne=d=>{kCamStop();K.conf=null;K.done=[{s:byId(d.id),ok:checkIn(d.id)}];K.step="wel";kRender()};
+
+
+/* ---- kiosk lock ---- */
+let KX={bad:0,until:0};
+function kSetCode(after){sheet(`<h3 style="font-size:22px">Set a staff passcode</h3><p class="mut" style="margin:0">Staff type this to leave kiosk mode. Students and parents won’t know it.</p>
+  <form class="form" data-form="kCodeSave" data-after="${after||""}"><label>New passcode (4–6 digits)<input name="a" type="password" inputmode="numeric" autocomplete="off" maxlength="6"></label><label>Type it again<input name="b" type="password" inputmode="numeric" autocomplete="off" maxlength="6"></label><p class="err" id="kcErr"></p>
+  <div class="row"><button type="button" class="btn sp" data-sx>Cancel</button><button class="btn pri">Save</button></div></form>`)}
+P.kCodeSave=f=>{const a=f.a.value.trim(),b=f.b.value.trim();if(!/^\d{4,6}$/.test(a))return $("#kcErr").textContent="Use 4 to 6 digits.";if(a!==b)return $("#kcErr").textContent="The two passcodes don’t match.";D.cfg.kioskCode=a;save();closeSheet();if(f.dataset.after==="start")kGoKiosk();else{render();toast("Staff passcode saved.")}};
+function kGoKiosk(){try{localStorage.setItem(KIO,"1")}catch(e){return toast("This device can’t stay in kiosk mode (storage is blocked).")}try{const r=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();if(r&&r.catch)r.catch(()=>{})}catch(e){}kReset&&Object.assign(K,{step:"pad",q:"",done:[],conf:null});route()}
+P.kStart=()=>{if(!D.cfg.kioskCode)return kSetCode("start");sheet(`<h3 style="font-size:22px">Start kiosk mode?</h3><p class="mut" style="margin:0">This device will show only the check-in screen. Menus, student info and settings are hidden until staff enter the passcode (tap <b>Staff</b> in the corner).</p><div class="row"><button class="btn sp" data-sx>Cancel</button><button class="btn pri" data-a="kStartGo" data-go>Start</button></div>`)};
+P.kStartGo=()=>{closeSheet();kGoKiosk()};
+P.kExit=()=>{sheet(`<h3 style="font-size:22px">Staff only</h3><form class="form" data-form="kExitGo"><label>Enter the staff passcode<input name="c" type="password" inputmode="numeric" autocomplete="off" maxlength="6" style="font-size:24px;letter-spacing:.3em;text-align:center"></label><p class="err" id="kxErr"></p><div class="row"><button type="button" class="btn sp" data-sx>Cancel</button><button class="btn pri">Unlock</button></div></form>`)};
+P.kExitGo=f=>{const now=Date.now();if(KX.until>now)return $("#kxErr").textContent=`Too many tries. Wait ${Math.ceil((KX.until-now)/1000)} seconds.`;
+  if(f.c.value.trim()!==D.cfg.kioskCode){KX.bad++;f.c.value="";if(KX.bad>=5){KX.until=now+60000;KX.bad=0}return $("#kxErr").textContent="Wrong passcode."}
+  KX.bad=0;try{localStorage.removeItem(KIO)}catch(e){}try{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})}catch(e){}closeSheet();route();toast("Kiosk mode is off.")};
+P.kCode=()=>kSetCode();
+
+/* ================= TEAM & LOGIN ================= */
+const ME="alphaDesk.me";
+const ALLV=["home","checkin","people","attendance","belts","calendar","events","messages","forms","memberships","programs","money","team","settings"];
+const ROLES={owner:{l:"Owner",d:"Everything, including team, money and settings.",v:ALLV},
+  manager:{l:"Manager",d:"Everything except Settings. Can invite staff.",v:ALLV.filter(v=>v!=="settings")},
+  instructor:{l:"Instructor",d:"Check-in, students, attendance, belts, calendar and events.",v:["home","checkin","people","attendance","belts","calendar","events"]},
+  desk:{l:"Front desk",d:"Check-in, students & leads, attendance, calendar, events, emails and Lead Capture.",v:["home","checkin","people","attendance","calendar","events","messages","forms"]}};
+const TEAM=()=>D.team||(D.team=[]);
+const hasAccounts=()=>CLOUD||TEAM().some(m=>m.status==="active"&&m.hash);
+const meId=()=>{if(CLOUD)return CS.user?.uid||null;try{return localStorage.getItem(ME)}catch(e){return null}};
+const me=()=>TEAM().find(m=>m.id===meId()&&m.status==="active")||null;
+const can=v=>{if(v==="account")return !!me();if(!hasAccounts())return true;const m=me();return !!m&&ROLES[m.role].v.includes(v)};
+const isBoss=()=>!hasAccounts()||["owner","manager"].includes(me()?.role);
+const tok=()=>{const a=new Uint8Array(16);crypto.getRandomValues(a);return Array.from(a,b=>b.toString(16).padStart(2,"0")).join("")};
+async function hashPw(pw,salt){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(salt+"|"+pw));return Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,"0")).join("")}
+const joinLink=m=>location.href.split("#")[0]+"#join-"+m.token;
+const roleOpts=(sel,owner)=>Object.entries(ROLES).filter(([k])=>owner||k!=="owner").map(([k,r])=>`<option value="${k}" ${k===sel?"selected":""}>${r.l}</option>`).join("");
+function signIn(id){try{localStorage.setItem(ME,id)}catch(e){}}
+function buildNav(){const ok=v=>can(v),V2=VIEWS.filter(v=>v[0]!=="account"&&ok(v[0])),tabs=TABS.filter(ok);
+  $("#nav").innerHTML=V2.map(([k,l])=>(k==="calendar"||k==="team"?'<div class="gap"></div>':"")+`<a href="#${k}" data-v="${k}">${ico(k)}${l}</a>`).join("");
+  $("#tabbar").innerHTML=tabs.map(k=>`<a href="#${k}" data-v="${k}">${ico(k)}${VIEWS.find(v=>v[0]===k)[1]}</a>`).join("")+`<button id="moreBtn" aria-haspopup="true">${ico("more")}More</button>`;
+  const m=me();$("#moreNav").innerHTML=V2.filter(v=>!tabs.includes(v[0])).map(([k,l])=>`<a href="#${k}">${ico(k)}${l}</a>`).join("")+(m?`<a href="#account">${ico("team")}My account</a><a href="#" data-a="logout">${ico("out")}Log out</a>`:"");
+  $(".navfoot").innerHTML=m?`<a class="who" href="#account" title="My account"><b>${esc(m.name)}</b><small>${ROLES[m.role].l} · My account</small></a><button class="lo" data-a="logout">Log out</button>`:(CLOUD?"Alpha Martial Arts":"Prototype · sample data")}
+P.logout=()=>{for(const k in VK)delete VK[k];try{localStorage.removeItem(ME)}catch(e){}$("#more").classList.remove("on");location.hash="home";route()};
+
+/* full-screen screens (login / join) */
+function gateScreen(html){document.body.classList.add("pub","gate");closePanel();closeSheet();$("#page").innerHTML=`<div class="gbox"><img src="logo.png" alt="Alpha Martial Arts"><div class="gcard">${html}</div><p class="mut sm" style="text-align:center">${CLOUD?"AMA Hub · Alpha Martial Arts":"AMA Hub · Prototype — accounts are saved on this device only."}</p></div>`;const f=$("#page input:not([readonly])");if(f)f.focus()}
+function loginRender(){gateScreen(`<h1>Staff sign in</h1><form class="form" data-form="login"><label>Email<input name="e" type="email" inputmode="email" autocomplete="username"></label><label>Password<input name="p" type="password" autocomplete="current-password"></label><p class="err" id="gErr"></p><button class="btn pri">Sign in</button></form><p class="mut sm" style="margin:0">Forgot your password? Ask the owner or a manager to send you a reset link.</p>`)}
+P.login=async f=>{const e=f.e.value.trim().toLowerCase(),m=TEAM().find(x=>x.email.toLowerCase()===e);const err=t=>$("#gErr").textContent=t;
+  if(!m||!m.hash)return err("We couldn’t find an account with that email.");if(m.status==="disabled")return err("This account is turned off. Ask the owner.");
+  if(!(await checkPw(m,f.p.value)))return err("Wrong password.");await unlockKey(m,f.p.value);signIn(m.id);document.body.classList.remove("gate");location.hash="home";route();toast("Welcome, "+m.name.split(" ")[0]+"!")};
+function joinRender(t){const m=TEAM().find(x=>x.token===t&&x.status!=="disabled");
+  if(!m)return gateScreen(`<h1>Link expired</h1><p>This invite link isn’t valid anymore. Ask the owner or a manager to send a new one.</p><a class="btn" href="#home">Go to sign in</a>`);
+  const reset=m.status==="active";
+  gateScreen(`<h1>${reset?"Set a new password":"Join AMA Hub"}</h1><p class="mut" style="margin:0">${reset?"Choose a new password. For your safety, your locked private info (phone, address…) will be cleared and you can add it again.":`${esc(m.by||"Alpha Martial Arts")} invited you as <b>${ROLES[m.role].l}</b>.`}</p>
+  <form class="form" data-form="join" data-t="${esc(t)}"><label>Your name<input name="n" value="${esc(m.name)}" autocomplete="name"></label><label>Email<input value="${esc(m.email)}" readonly></label>
+  <label>Password (8+ characters)<input name="p" type="password" autocomplete="new-password"></label><label>Type it again<input name="p2" type="password" autocomplete="new-password"></label><p class="err" id="gErr"></p><button class="btn pri">${reset?"Save password":"Create my account"}</button></form>`)}
+P.join=async f=>{const m=TEAM().find(x=>x.token===f.dataset.t);const err=t=>$("#gErr").textContent=t;if(!m)return err("This link isn’t valid anymore.");
+  const n=f.n.value.trim(),p=f.p.value;if(!n)return err("Please enter your name.");if(p.length<8)return err("Use at least 8 characters.");if(p!==f.p2.value)return err("The two passwords don’t match.");
+  const wasReset=m.status==="active"&&!!m.vault;m.name=n;await setPw(m,p);delete m.vault;await unlockKey(m,p);if(m.status!=="active"){m.status="active";m.joined=today()}m.token=null;save();signIn(m.id);document.body.classList.remove("gate");location.hash="home";route();toast(wasReset?"Password saved. Your private info was cleared for safety — please add it again in My account.":"You’re all set, "+n.split(" ")[0]+"!")};
+
+/* Team page */
+V.team=()=>{const T=TEAM(),m=me(),own=!hasAccounts()||m?.role==="owner";
+  if(!hasAccounts())return ["Team",`<div class="card" style="max-width:560px"><div class="ch"><h2>Create your owner account</h2></div><p class="mut sm" style="margin:0 0 12px">Do this first. Then you can invite staff by email, and everyone signs in with their own account.</p>
+    <form class="form" data-form="ownerGo"><label>Your name<input name="n" placeholder="e.g. Master Woo" autocomplete="name"></label><label>Email<input name="e" type="email" inputmode="email" placeholder="info@amatkdo.com" autocomplete="username"></label><label>Password (8+ characters)<input name="p" type="password" autocomplete="new-password"></label><label>Type it again<input name="p2" type="password" autocomplete="new-password"></label><p class="err" id="fErr"></p><button class="btn pri">Create owner account</button></form></div>`];
+  const st={active:["Active","g"],invited:["Invited","b"],disabled:["Off","n"]};
+  return ["Team",`<div class="card"><div class="ch"><h2>Staff · ${T.filter(x=>x.status==="active").length} active</h2></div><div class="list">${T.map(x=>`<div class="li tm">
+    <span class="av">${esc((x.name||x.email)[0].toUpperCase())}</span><div class="t"><b>${esc(x.name||x.email)}${x.id===m?.id?' <span class="mut" style="font-weight:500">(you)</span>':""}</b><small>${x.id===m?.id||x.status==="invited"?esc(x.email):esc(maskEmail(x.email))}${x.status==="invited"?" · invited "+fmtD(x.invited,{month:"short",day:"numeric"}):" · 🔒 private info"}</small></div>
+    <span class="tag ${st[x.status][1]}">${st[x.status][0]}</span>
+    ${x.id===m?.id||(!own&&x.role==="owner")?`<span class="mut sm">${ROLES[x.role].l}</span>`:`<select data-ch="tmRole" data-id="${x.id}" aria-label="Role for ${esc(x.name)}">${roleOpts(x.role,own)}</select>`}
+    ${x.id===m?.id||(!own&&x.role==="owner")?"":`<button class="btn sm" data-a="tmMenu" data-id="${x.id}">More</button>`}</div>`).join("")}</div></div>
+  <div class="card"><div class="ch"><h2>🔒 Privacy</h2></div><p class="mut sm" style="margin:0">Passwords are never stored — only a scrambled code that can’t be turned back into the password, so nobody (owner included) can see them. Each person’s phone, address, birthday and emergency contact are locked with their own password and only they can open them in <b>My account</b>. If someone forgets their password, a reset link lets them set a new one, but their locked private info is cleared.</p></div>
+  <div class="card"><div class="ch"><h2>What each role can see</h2></div><dl class="dl">${Object.values(ROLES).map(r=>`<dt>${r.l}</dt><dd style="font-weight:500">${r.d}</dd>`).join("")}</dl></div>`,
+  `<button class="btn pri" data-a="tmInvite">+ Invite staff</button>`]};
+P.ownerGo=async f=>{const n=f.n.value.trim(),e=f.e.value.trim(),p=f.p.value,err=t=>$("#fErr").textContent=t;
+  if(!n)return err("Please enter your name.");if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e))return err("Please enter a valid email.");if(p.length<8)return err("Use at least 8 characters.");if(p!==f.p2.value)return err("The two passwords don’t match.");
+  const x={id:uid("u"),name:n,email:e,role:"owner",status:"active",invited:today(),joined:today()};await setPw(x,p);await unlockKey(x,p);TEAM().push(x);save();signIn(x.id);route();toast("Owner account created. You can invite staff now.")};
+P.tmInvite=()=>{const own=me()?.role==="owner";panel(`<div class="ch"><h2>Invite staff</h2><button class="btn sm" data-close>Close</button></div>
+  <form class="form" data-form="tmInviteGo"><label>Name<input name="n" placeholder="e.g. Yul Kim" autocomplete="off"></label><label>Email <span class="req">*</span><input name="e" type="email" inputmode="email" autocomplete="off"></label>
+  <label>Role<select name="r">${roleOpts("instructor",own)}</select></label><p class="mut sm" style="margin:0" id="rDesc">${ROLES.instructor.d}</p><p class="err" id="fErr"></p><button class="btn pri">Create invite</button></form>`)};
+document.addEventListener("change",e=>{if(e.target.matches('form[data-form=tmInviteGo] select[name=r]'))$("#rDesc").textContent=ROLES[e.target.value].d});
+P.tmInviteGo=f=>{const n=f.n.value.trim(),e=f.e.value.trim(),err=t=>$("#fErr").textContent=t;if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e))return err("Please enter a valid email.");
+  if(TEAM().some(x=>x.email.toLowerCase()===e.toLowerCase()))return err("Someone with this email is already on the team.");
+  const x={id:uid("u"),name:n,email:e,role:f.r.value,status:"invited",token:tok(),invited:today(),by:me()?.name||"Alpha Martial Arts"};TEAM().push(x);save();closePanel();render();inviteSheet(x,false)};
+function inviteSheet(x,reset){const link=joinLink(x),first=(x.name||"there").split(" ")[0];
+  const body=reset?`Hi ${first},\n\nHere is a link to set a new password for AMA Hub:\n${link}\n\n— ${me()?.name||"Alpha Martial Arts"}`:`Hi ${first},\n\nYou’re invited to join AMA Hub, Alpha Martial Arts’ staff app, as ${ROLES[x.role].l}.\n\nCreate your account here:\n${link}\n\nSee you at the dojang!\n— ${x.by}`;
+  sheet(`<div class="ch"><h2>${reset?"Password reset link":"Invite ready"}</h2><button class="btn sm" data-sx>Close</button></div>
+  <p class="mut sm" style="margin:0">To: <b>${esc(x.email)}</b></p><textarea id="invTx" readonly rows="9" style="width:100%;font:14px/1.5 Inter,sans-serif;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)">${esc(body)}</textarea>
+  <div class="row"><button class="btn" data-a="copy" data-t="invLk">Copy link only</button><button class="btn pri sp" data-a="copy" data-t="invTx">Copy message</button></div><input id="invLk" value="${esc(link)}" readonly style="position:absolute;left:-9999px" aria-hidden="true" tabindex="-1">
+  <p class="mut sm" style="margin:0">Prototype: the email isn’t sent yet — copy the message and send it by text or email. When Brevo is connected, this goes out automatically from info@amatkdo.com.</p>`)}
+IN.tmRole=t=>{const x=TEAM().find(y=>y.id===t.dataset.id),old=x.role;if(old==="owner"&&TEAM().filter(y=>y.role==="owner"&&y.status==="active").length<2&&t.value!=="owner"){t.value=old;return toast("Keep at least one owner.")}x.role=t.value;save();render();toast(`${x.name||x.email} is now ${ROLES[x.role].l}.`,()=>{x.role=old})};
+P.tmMenu=d=>{const x=TEAM().find(y=>y.id===d.id);sheet(`<div class="ch"><h2>${esc(x.name||x.email)}</h2><button class="btn sm" data-sx>Close</button></div><div class="list">
+  ${x.status==="invited"?`<button class="btn" data-a="tmLink" data-id="${x.id}">Show invite link again</button>`:""}
+  ${x.status==="active"?`<button class="btn" data-a="tmReset" data-id="${x.id}">Send password reset link</button>`:""}
+  ${x.status!=="invited"?`<button class="btn" data-a="tmOff" data-id="${x.id}">${x.status==="disabled"?"Turn account back on":"Turn off account (can’t sign in)"}</button>`:""}
+  <button class="btn" data-a="tmDel" data-id="${x.id}" style="color:var(--red)">${x.status==="invited"?"Cancel invite":"Remove from team"}</button></div>`)};
+P.tmLink=d=>inviteSheet(TEAM().find(y=>y.id===d.id),false);
+P.tmReset=d=>{const x=TEAM().find(y=>y.id===d.id);x.token=tok();save();inviteSheet(x,true)};
+P.tmOff=d=>{const x=TEAM().find(y=>y.id===d.id);if(x.role==="owner"&&x.status==="active"&&TEAM().filter(y=>y.role==="owner"&&y.status==="active").length<2)return toast("Keep at least one owner.");x.status=x.status==="disabled"?"active":"disabled";save();closeSheet();render();toast(x.status==="disabled"?"Account turned off.":"Account turned back on.")};
+P.tmDel=d=>{const T=TEAM(),i=T.findIndex(y=>y.id===d.id),x=T[i];if(x.role==="owner"&&T.filter(y=>y.role==="owner"&&y.status==="active").length<2&&x.status==="active")return toast("Keep at least one owner.");T.splice(i,1);save();closeSheet();render();toast(x.status==="invited"?"Invite canceled.":"Removed from team.",()=>T.splice(i,0,x))};
+
+/* ---- privacy: strong password hashing + private info only the staff member can open ---- */
+const KDF_IT=210000;
+const b64e=u=>btoa(String.fromCharCode(...new Uint8Array(u)));const b64d=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function pbk(pw,salt,usage){const base=await crypto.subtle.importKey("raw",new TextEncoder().encode(pw),"PBKDF2",false,["deriveBits","deriveKey"]);
+  const p={name:"PBKDF2",salt:new TextEncoder().encode(salt),iterations:KDF_IT,hash:"SHA-256"};
+  return usage==="key"?crypto.subtle.deriveKey(p,base,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]):crypto.subtle.deriveBits(p,base,256).then(b=>b64e(b))}
+async function setPw(m,pw){m.salt=tok();m.hash=await pbk(pw,m.salt+"|auth");m.kdf="pbkdf2";m.vsalt=tok()}
+async function checkPw(m,pw){if(m.kdf==="pbkdf2")return (await pbk(pw,m.salt+"|auth"))===m.hash;const ok=(await hashPw(pw,m.salt))===m.hash;if(ok){await setPw(m,pw);delete m.vault;save()}return ok}
+const VK={};/* unlocked vault keys live only in memory, never saved */
+async function unlockKey(m,pw){if(!m.vsalt){m.vsalt=tok();save()}VK[m.id]=await pbk(pw,m.vsalt+"|vault","key")}
+async function vaultRead(m){if(!m.vault)return {};const k=VK[m.id];if(!k)throw new Error("locked");const pt=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64d(m.vault.iv)},k,b64d(m.vault.ct));return JSON.parse(new TextDecoder().decode(pt))}
+async function vaultWrite(m,obj){const k=VK[m.id];if(!k)throw new Error("locked");const iv=crypto.getRandomValues(new Uint8Array(12));const ct=await crypto.subtle.encrypt({name:"AES-GCM",iv},k,new TextEncoder().encode(JSON.stringify(obj)));m.vault={iv:b64e(iv),ct:b64e(ct)};save()}
+const maskEmail=e=>{const [u,d]=String(e).split("@");return d?u.slice(0,1)+"•••@"+d:"•••"};
+const PF=[["phone","Phone","tel"],["addr","Home address","text"],["dob","Birthday","date"],["ecName","Emergency contact name","text"],["ecPhone","Emergency contact phone","tel"],["note","Anything else (sizes, allergies…)","text"]];
+V.account=()=>{const m=me();if(!m)return ["My account",'<p class="empty">Sign in first.</p>'];
+  return ["My account",`<div class="grid2"><div class="col">
+  <div class="card"><div class="ch"><h2>${esc(m.name)}</h2><span class="tag n">${ROLES[m.role].l}</span></div><dl class="dl"><dt>Email</dt><dd>${esc(m.email)}</dd><dt>Joined</dt><dd>${m.joined?fmtD(m.joined,{month:"short",day:"numeric",year:"numeric"}):"—"}</dd></dl></div>
+  <div class="card"><div class="ch"><h2>Change password</h2></div><form class="form" data-form="pwChange"><label>Current password<input name="o" type="password" autocomplete="current-password"></label><label>New password (8+ characters)<input name="n" type="password" autocomplete="new-password"></label><label>Type it again<input name="n2" type="password" autocomplete="new-password"></label><p class="err" id="pwErr"></p><button class="btn pri">Save new password</button></form></div>
+  </div><div class="col"><div class="card"><div class="ch"><h2>🔒 Private info</h2></div><p class="mut sm" style="margin:0 0 12px">Only you can see this. It’s locked with your password, so the owner, managers and other staff can’t open it — not even in the app’s saved data.</p><div id="vBox"><p class="mut">Opening…</p></div></div></div></div>`]};
+async function vRender(){const box=$("#vBox"),m=me();if(!box||!m)return;
+  if(!VK[m.id])return box.innerHTML=`<form class="form" data-form="vUnlock"><label>Enter your password to open<input name="p" type="password" autocomplete="current-password"></label><p class="err" id="vErr"></p><button class="btn blu">Open</button></form>`;
+  let v;try{v=await vaultRead(m)}catch(e){return box.innerHTML=`<p class="err" style="margin:0 0 10px">This info was locked with an older password, so it can’t be opened.</p><button class="btn" data-a="vClear">Clear it and start fresh</button>`}
+  box.innerHTML=`<form class="form" data-form="vSave">${PF.map(([k,l,t])=>`<label>${l}<input name="${k}" type="${t}" value="${esc(v[k]||"")}" autocomplete="off"></label>`).join("")}<div class="row"><button type="button" class="btn" data-a="vLock">Lock</button><button class="btn pri sp">Save</button></div></form>`}
+P.vUnlock=async f=>{const m=me();if(!(await checkPw(m,f.p.value)))return $("#vErr").textContent="Wrong password.";await unlockKey(m,f.p.value);vRender()};
+P.vSave=async f=>{const m=me(),o={};PF.forEach(([k])=>o[k]=f[k].value.trim());try{await vaultWrite(m,o);toast("Private info saved and locked to your password.")}catch(e){vRender()}};
+P.vClear=async()=>{const m=me();m.vault=null;if(CLOUD){try{await FB.fs.updateDoc(fdoc("staff",m.id),{vault:null})}catch(e){}}else save();vRender()};
+P.vLock=()=>{delete VK[me().id];vRender()};
+P.pwChange=async f=>{const m=me(),err=t=>$("#pwErr").textContent=t;if(!(await checkPw(m,f.o.value)))return err("Current password is wrong.");const n=f.n.value;if(n.length<8)return err("Use at least 8 characters.");if(n!==f.n2.value)return err("The two new passwords don’t match.");
+  let v=null;try{if(!VK[m.id])await unlockKey(m,f.o.value);v=await vaultRead(m)}catch(e){}
+  await setPw(m,n);await unlockKey(m,n);if(v&&Object.keys(v).length)await vaultWrite(m,v);else save();f.reset();toast("Password changed.")};
+
+/* ================= STUDENT PROFILE PAGE ================= */
+const PTABS=[["overview","Overview"],["attendance","Attendance"],["belts","Belts"],["billing","Membership & billing"],["agreements","Agreements"],["notes","Notes"],["tasks","Tasks"],["contacts","Family & contacts"],["history","History"]];
+const who=()=>me()?.name||"Staff";
+function logH(s,ev){(s.log||(s.log=[])).push({at:nowTs(),by:who(),ev})}
+const dLong=d=>d?fmtD(d,{month:"short",day:"numeric",year:"numeric"}):"—";
+const kv=(rows)=>`<dl class="dl">${rows.filter(r=>r).map(([k,v])=>`<dt>${k}</dt><dd>${v||'<span class="mut" style="font-weight:500">—</span>'}</dd>`).join("")}</dl>`;
+const sibsOf=s=>D.S.filter(x=>x.id!==s.id&&x.phone&&x.phone===s.phone);
+const pinned=s=>(s.cmt||[]).filter(c=>c.pin);
+const openTasks=s=>(s.tasks||[]).filter(t=>!t.done).sort((a,b)=>(a.date||"9").localeCompare(b.date||"9"));
+function studentPanel(id){if(!byId(id))return;closePanel();if(PE.open!==id)PE.ptab="overview";PE.open=id;if(view!=="people"){PE.keep=true;location.hash="people"}else{render();scrollTo(0,0)}}
+P.pBack=()=>{PE.open=null;render()};P.pTab=d=>{PE.ptab=d.t;render()};
+function profileView(s){const t=PE.ptab||"overview",m=memOf(s),a=D.A.filter(x=>x.sid===s.id).sort((x,y)=>y.ts.localeCompare(x.ts)),mon=today().slice(0,7),lv=lastVisit(s),b=bday(s);
+  const dueNow=m?m.price:0,paidNow=paidFor(s.id,mon);
+  const head=`<div class="card phead"><div class="pav" style="--bc:${bBg(s.belt)}"><span>${esc(s.first[0]||"?")}${esc(s.last[0]||"")}</span></div>
+    <div class="pinfo"><h2>${esc(name(s))}</h2><div class="row" style="gap:6px">${stat(s)!=="active"?`<span class="tag n">${stat(s)}</span>`:'<span class="tag g">Active</span>'}${isMIA(s)?'<span class="tag r">MIA</span>':""}${isReady(s)?'<span class="tag b">Ready to test</span>':""}${s.notes?`<span class="tag r">⚠ ${esc(s.notes)}</span>`:""}</div>
+    <p class="mut sm" style="margin:6px 0 0">PIN <b style="color:var(--ink);letter-spacing:.06em">${esc(s.pin||"—")}</b> · ${esc(s.prog)} · ${bName(s.belt)} belt${m?` · ${esc(m.name)}`:""}${s.instr?` · Instructor ${esc(s.instr)}`:""}</p></div>
+    <div class="pact"><button class="btn blu" data-a="pCheckIn" data-id="${s.id}" ${checkedOn(s.id,today())||stat(s)!=="active"?"disabled":""}>${checkedOn(s.id,today())?"Checked in ✓":"Check in"}</button><button class="btn" data-a="editStudent" data-id="${s.id}">Edit</button></div>
+    <div class="pcont">${s.phone?`<a class="btn sm" href="tel:${esc(s.phone.replace(/\D/g,""))}">Call ${esc(s.phone)}</a><a class="btn sm" href="sms:${esc(s.phone.replace(/\D/g,""))}">Text</a>`:""}${s.email?`<a class="btn sm" href="mailto:${esc(s.email)}">Email</a>`:""}</div></div>
+  <div class="pkpis"><div><b>${a.filter(x=>x.ts.startsWith(mon)).length}</b><span>Classes this month</span></div><div><b>${canTest(s)?`${sinceCount(s)}/${reqOf(s)}`:"Top"}</b><span>Toward next belt</span></div><div><b>${lv?(daysAgo(lv)===0?"Today":daysAgo(lv)+"d"):"—"}</b><span>Last class</span></div><div><b class="${m&&paidNow<dueNow?"r":""}">${m?(paidNow>=dueNow?"Paid":money(dueNow-paidNow)):"—"}</b><span>${m?"Due this month":"No membership"}</span></div></div>
+  <div class="ptabs" role="tablist">${PTABS.map(([k,l])=>`<button role="tab" data-a="pTab" data-t="${k}" aria-selected="${k===t}">${l}${k==="notes"&&(s.cmt||[]).length?` <small>${s.cmt.length}</small>`:""}${k==="tasks"&&openTasks(s).length?` <small>${openTasks(s).length}</small>`:""}${k==="agreements"&&(s.agr||[]).some(x=>!x.signed)?' <small class="r">!</small>':""}</button>`).join("")}</div>`;
+  let body="";
+  if(t==="overview")body=`<div class="grid2"><div class="col">
+    <div class="card"><div class="ch"><h2>Bio</h2><button class="btn sm" data-a="editStudent" data-id="${s.id}">Edit</button></div>${kv([["Birthday",s.dob?`${dLong(s.dob)}${b?` · turns ${b.age} in ${b.inDays} days`:""}`:""],["Gender",esc(s.gender||"")],["Address",esc(s.addr||"")],["Email",s.email?esc(s.email):'<span style="color:var(--red)">Missing</span>'],["Phone",esc(s.phone)],["Text messages",s.sms?"Opted in":"Not opted in"],["Belt / uniform size",esc([s.bsize,s.usize].filter(Boolean).join(" · "))],["Joined",dLong(s.joined)],["Lead source",esc(s.src||"")],["Groups",(s.groups||[]).map(esc).join(", ")]])}</div>
+    <div class="card"><div class="ch"><h2>Contacts</h2><button class="btn sm" data-a="pTab" data-t="contacts">All</button></div>${kv([["Guardian",esc([s.parent,s.g1rel&&`(${s.g1rel})`].filter(Boolean).join(" "))],["Emergency",esc([s.e1n,s.e1p].filter(Boolean).join(" · "))],["Siblings",sibsOf(s).map(x=>`<a href="#" data-a="openStudent" data-id="${x.id}">${esc(name(x))}</a>`).join(", ")]])}</div>
+    ${faceCard(s)}</div><div class="col">
+    <div class="card"><div class="ch"><h2>📌 Pinned notes</h2><button class="btn sm" data-a="pTab" data-t="notes">Add</button></div>${pinned(s).length?`<div class="list">${pinned(s).map(c=>`<div class="li"><div class="t"><b style="font-weight:500">${esc(c.text)}</b><small>${esc(c.by)} · ${fmtD(c.at)}</small></div></div>`).join("")}</div>`:'<p class="mut sm" style="margin:0">Nothing pinned. Pin notes staff should always see (allergies, goals, pickup rules).</p>'}</div>
+    <div class="card"><div class="ch"><h2>Upcoming tasks</h2><button class="btn sm" data-a="pTab" data-t="tasks">Add</button></div>${openTasks(s).length?`<div class="list">${openTasks(s).slice(0,4).map(taskRow(s)).join("")}</div>`:'<p class="mut sm" style="margin:0">No open tasks.</p>'}</div>
+    <div class="card"><div class="ch"><h2>Recent classes</h2><button class="btn sm" data-a="pTab" data-t="attendance">All</button></div>${a.length?`<div class="list">${a.slice(0,5).map(x=>`<div class="li"><div class="t"><b>${esc(x.prog)}</b></div><span class="mut sm">${fmtD(x.ts,{weekday:"short",month:"short",day:"numeric"})} · ${tsTime(x.ts)}</span></div>`).join("")}</div>`:'<p class="mut sm" style="margin:0">No classes yet.</p>'}</div></div></div>`;
+  if(t==="attendance"){const by={};a.forEach(x=>{const k=x.ts.slice(0,7);(by[k]||(by[k]=[])).push(x)});
+    body=`<div class="card"><div class="ch"><h2>Attendance · ${a.length} classes</h2><button class="btn sm blu" data-a="pCheckIn" data-id="${s.id}" ${checkedOn(s.id,today())?"disabled":""}>Check in today</button></div>${Object.keys(by).length?Object.entries(by).map(([k,L])=>`<h3 class="pmon">${fmtD(k+"-01",{month:"long",year:"numeric"})} <span class="mut">· ${L.length}</span></h3><div class="list">${L.map(x=>`<div class="li"><div class="t"><b>${esc(x.prog)}</b></div><span class="mut sm">${fmtD(x.ts,{weekday:"short",month:"short",day:"numeric"})} · ${tsTime(x.ts)}</span><button class="btn sm ghost" data-a="pRmAtt" data-id="${s.id}" data-ts="${x.ts}" aria-label="Remove">✕</button></div>`).join("")}</div>`).join(""):'<p class="empty">No classes yet.</p>'}</div>`}
+  if(t==="belts")body=`<div class="card"><div class="ch"><h2>Belt progress</h2>${canTest(s)?`<button class="btn sm ${isReady(s)?"pri":""}" data-a="pPass" data-id="${s.id}">Pass to ${esc(bNext(s.belt).name)}</button>`:""}</div>
+    ${canTest(s)?`<div class="tprog" style="margin-bottom:14px"><div class="bar"><i class="${sinceCount(s)>=reqOf(s)?"full":""}" style="width:${Math.min(100,sinceCount(s)/reqOf(s)*100)}%"></i></div><span>${sinceCount(s)} / ${reqOf(s)} classes since ${dLong(s.since)}</span></div>`:'<p class="mut">Top belt reached.</p>'}
+    <div class="bpath">${BL().map(x=>{const done=s.hist.some(h=>h.belt===x.id),cur=x.id===s.belt;return `<span class="${cur?"cur":done?"done":""}" title="${esc(x.name)}"><i style="background:${bBg(x.id)}"></i>${esc(x.name)}</span>`}).join("")}</div>
+    <h3 class="pmon">History</h3><div class="list">${s.hist.slice().reverse().map(h=>`<div class="li">${sw(h.belt)}<div class="t"><b>${bName(h.belt)}</b></div><span class="mut sm">${dLong(h.date)}</span></div>`).join("")}</div></div>`;
+  if(t==="billing"){const months=[...Array(6)].map((_,i)=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-i);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")}).filter(k=>!s.joined||k>=s.joined.slice(0,7));const pays=D.pays.filter(p=>p.sid===s.id).sort((x,y)=>y.date.localeCompare(x.date));
+    body=`<div class="grid2"><div class="col"><div class="card"><div class="ch"><h2>Membership</h2><button class="btn sm" data-a="editStudent" data-id="${s.id}">Change</button></div>${m?kv([["Plan",`${esc(m.name)}<br><small class="mut" style="font-weight:500">${memSum(m)}</small>`],["Terms",`${dLong(s.mStart||s.joined)} – ${s.mEnd?dLong(s.mEnd):(+m.len?dLong(addMonths(s.mStart||s.joined,+m.len)):"Month-to-month")}`],["Status",stat(s)==="active"?'<span class="tag g">Active</span>':`<span class="tag n">${stat(s)}</span>`],["Expires",(()=>{const e=s.mEnd||(+m.len?addMonths(s.mStart||s.joined,+m.len):"");if(!e)return"No end date";const d=-daysAgo(e);return d<0?`<span style="color:var(--red)">Expired ${-d} days ago</span>`:d<=30?`<span style="color:var(--red)">In ${d} days</span>`:`In ${d} days`})()],["What’s included",esc(m.desc||"")]]):'<p class="mut">No membership yet.</p>'}<p class="mut sm" style="margin:10px 0 0">Card payments and autopay stay in Kicksite for now.</p></div></div>
+    <div class="col"><div class="card"><div class="ch"><h2>Monthly dues</h2></div><div class="list">${months.map(k=>{const p=paidFor(s.id,k),due=m?m.price:0;return `<div class="li"><div class="t"><b>${fmtD(k+"-01",{month:"long",year:"numeric"})}</b><small>${money(p)} paid of ${money(due)}</small></div>${!due?"":p>=due?'<span class="tag g">Paid</span>':`<button class="btn sm pri" data-a="markPaid" data-id="${s.id}" data-m="${k}">Record payment</button>`}</div>`}).join("")}</div></div>
+    <div class="card"><div class="ch"><h2>Payments</h2></div>${pays.length?`<div class="list">${pays.map(p=>`<div class="li"><div class="t"><b>${money(p.amount)}</b><small>${esc(p.method||"")} · for ${fmtD(p.month+"-01",{month:"short",year:"numeric"})}</small></div><span class="mut sm">${dLong(p.date)}</span></div>`).join("")}</div>`:'<p class="mut sm" style="margin:0">No payments recorded.</p>'}</div></div></div>`}
+  if(t==="agreements")body=`<div class="card"><div class="ch"><h2>Agreements & waivers</h2></div><form class="row" data-form="agrSend" data-id="${s.id}" style="margin-bottom:10px"><select name="t" style="flex:1">${(D.cfg.agreements||[]).map(x=>`<option>${esc(x)}</option>`).join("")}</select><button class="btn blu">Send</button></form>
+    ${(s.agr||[]).length?`<div class="list">${s.agr.slice().reverse().map(x=>`<div class="li"><div class="t"><b>${esc(x.title)}</b><small>Sent ${dLong(x.sent)}${x.signed?" · signed "+dLong(x.signed):""}</small></div>${x.signed?'<span class="tag g">Signed</span>':`<span class="tag r">Unsigned</span><button class="btn sm" data-a="agrSign" data-id="${s.id}" data-x="${x.id}">Mark signed</button>`}<button class="btn sm ghost" data-a="agrRm" data-id="${s.id}" data-x="${x.id}" aria-label="Remove">✕</button></div>`).join("")}</div>`:'<p class="mut sm" style="margin:0">No agreements yet.</p>'}
+    <p class="mut sm" style="margin:10px 0 0">Prototype: “Send” records it here. Real e-signing comes with email (Brevo). Edit the list of agreements in Settings.</p></div>`;
+  if(t==="notes")body=`<div class="card"><div class="ch"><h2>Notes</h2></div><form class="form" data-form="cmtAdd" data-id="${s.id}"><textarea name="t" rows="2" placeholder="Add a note for staff…"></textarea><div class="row"><label class="chk"><input type="checkbox" name="pin"> Pin to top</label><button class="btn blu sp">Add note</button></div></form>
+    <div class="list" style="margin-top:8px">${(s.cmt||[]).slice().sort((x,y)=>(y.pin?1:0)-(x.pin?1:0)||y.at.localeCompare(x.at)).map(c=>`<div class="li"><button class="btn sm ghost" data-a="cmtPin" data-id="${s.id}" data-x="${c.id}" aria-label="${c.pin?"Unpin":"Pin"}" title="${c.pin?"Unpin":"Pin"}">${c.pin?"📌":"📍"}</button><div class="t"><b style="font-weight:500;white-space:pre-wrap">${esc(c.text)}</b><small>${esc(c.by)} · ${fmtD(c.at,{month:"short",day:"numeric",year:"numeric"})}</small></div><button class="btn sm ghost" data-a="cmtRm" data-id="${s.id}" data-x="${c.id}" aria-label="Delete">✕</button></div>`).join("")||'<p class="mut sm">No notes yet.</p>'}</div></div>`;
+  if(t==="tasks")body=`<div class="card"><div class="ch"><h2>Appointments & tasks</h2></div><form class="form" data-form="taskAdd" data-id="${s.id}"><input name="t" placeholder="e.g. 2nd trial class, call about renewal"><div class="two"><label>Date<input name="d" type="date" value="${today()}"></label><label>Time<input name="h" type="time"></label></div><label>With / assigned to<input name="w" list="staffDl" placeholder="e.g. Master Woo" value="${esc(who()==="Staff"?"":who())}"></label><datalist id="staffDl">${TEAM().filter(x=>x.status==="active").map(x=>`<option value="${esc(x.name)}">`).join("")}</datalist><button class="btn blu">Add</button></form>
+    <h3 class="pmon">Open</h3><div class="list">${openTasks(s).map(taskRow(s)).join("")||'<p class="mut sm">Nothing open.</p>'}</div>
+    ${(s.tasks||[]).some(x=>x.done)?`<h3 class="pmon">Done</h3><div class="list">${s.tasks.filter(x=>x.done).map(taskRow(s)).join("")}</div>`:""}</div>`;
+  if(t==="contacts")body=`<div class="grid2"><div class="col"><div class="card"><div class="ch"><h2>Guardians</h2><button class="btn sm" data-a="editStudent" data-id="${s.id}">Edit</button></div><h3 class="pmon">Guardian 1</h3>${kv([["Name",esc(s.parent||"")],["Relationship",esc(s.g1rel||"")],["Phone",esc(s.phone)],["Email",esc(s.email||"")]])}<h3 class="pmon">Guardian 2</h3>${kv([["Name",esc(s.g2n||"")],["Relationship",esc(s.g2rel||"")],["Phone",esc(s.g2p||"")],["Email",esc(s.g2e||"")]])}</div></div>
+    <div class="col"><div class="card"><div class="ch"><h2>Emergency contacts</h2></div>${kv([["Contact 1",esc([s.e1n,s.e1p].filter(Boolean).join(" · "))],["Contact 2",esc([s.e2n,s.e2p].filter(Boolean).join(" · "))]])}</div>
+    <div class="card"><div class="ch"><h2>Family</h2></div>${sibsOf(s).length?`<div class="list">${sibsOf(s).map(x=>`<div class="li rowb" data-a="openStudent" data-id="${x.id}" tabindex="0">${sw(x.belt)}<div class="t"><b>${esc(name(x))}</b><small>${esc(x.prog)}</small></div></div>`).join("")}</div>`:'<p class="mut sm" style="margin:0">No siblings found. Students with the same parent phone are grouped as a family.</p>'}</div></div></div>`;
+  if(t==="history"){const L=[...(s.log||[]).map((x,i)=>Object.assign({i},x)).reverse(),{at:(s.joined||"")+"T00:00",by:"",ev:"Joined Alpha"},...s.hist.slice(1).map(h=>({at:h.date+"T00:00",by:"",ev:`Promoted to ${bOf(h.belt).name}`}))].filter((x,i,arr)=>!(x.ev.startsWith("Promoted to")&&!x.by&&arr.some(y=>y.by&&y.ev===x.ev))).sort((x,y)=>y.at.localeCompare(x.at)||(y.i??-1)-(x.i??-1));
+    body=`<div class="card"><div class="ch"><h2>History</h2></div><div class="list">${L.map(x=>`<div class="li"><div class="t"><b style="font-weight:500">${esc(x.ev)}</b><small>${x.by?esc(x.by)+" · ":""}${fmtD(x.at,{month:"short",day:"numeric",year:"numeric"})}${x.at.slice(11,16)!=="00:00"?" · "+tsTime(x.at):""}</small></div></div>`).join("")}</div></div>`}
+  return ["Student",`<button class="pback" data-a="pBack">‹ All students</button>${head}${body}`,`<button class="btn" data-a="pBack">Back</button>`]}
+const addMonths=(d,n)=>{const x=parseD(d);x.setMonth(x.getMonth()+n);return x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")+"-"+String(x.getDate()).padStart(2,"0")};
+const taskRow=s=>x=>{const late=!x.done&&x.date&&x.date<today();return `<div class="li"><input type="checkbox" class="tchk" data-ch="taskDone" data-id="${s.id}" data-x="${x.id}" ${x.done?"checked":""} aria-label="Done"><div class="t"><b style="${x.done?"text-decoration:line-through;color:var(--mut)":""}">${esc(x.title)}</b><small style="${late?"color:var(--red)":""}">${x.date?fmtD(x.date,{weekday:"short",month:"short",day:"numeric"}):"No date"}${x.time?" · "+t12(x.time):""}${x.with?" · with "+esc(x.with):""}${late?" · overdue":""}</small></div><button class="btn sm ghost" data-a="taskRm" data-id="${s.id}" data-x="${x.id}" aria-label="Delete">✕</button></div>`};
+function faceCard(s){return `<div class="card"><div class="ch"><h2>Face check-in</h2></div>${hasFace(s)?`<div class="li" style="border:0;padding:0"><div class="t"><b>On ✓</b><small>Set up ${dLong(s.face.at)} · parent permission noted</small></div><button class="btn sm" data-a="faceSetup" data-id="${s.id}">Redo</button><button class="btn sm ghost" data-a="faceRm" data-id="${s.id}" style="color:var(--red)">Remove</button></div>`:`<div class="li" style="border:0;padding:0"><div class="t"><b>Off</b><small>Let ${esc(s.first)} check in by looking at the camera.</small></div><button class="btn sm blu" data-a="faceSetup" data-id="${s.id}">Set up</button></div>`}</div>`}
+P.pPass=d=>{const s=byId(d.id),u=promote(s);save();render();toast(`🎉 ${name(s)} is now ${bOf(s.belt).name} Belt!`,u)};
+P.pRmAtt=d=>{const i=D.A.findIndex(a=>a.sid===d.id&&a.ts===d.ts);if(i<0)return;const [g]=D.A.splice(i,1);save();render();toast("Removed.",()=>D.A.push(g))};
+P.cmtAdd=f=>{const s=byId(f.dataset.id),t=f.t.value.trim();if(!t)return;(s.cmt||(s.cmt=[])).push({id:uid("c"),text:t,pin:f.pin.checked,at:nowTs(),by:who()});logH(s,"Note added");save();render();toast("Note added.")};
+P.cmtPin=d=>{const c=byId(d.id).cmt.find(x=>x.id===d.x);c.pin=!c.pin;save();render()};
+P.cmtRm=d=>{const s=byId(d.id),i=s.cmt.findIndex(x=>x.id===d.x),[c]=s.cmt.splice(i,1);save();render();toast("Note deleted.",()=>s.cmt.splice(i,0,c))};
+P.taskAdd=f=>{const s=byId(f.dataset.id),t=f.t.value.trim();if(!t)return;(s.tasks||(s.tasks=[])).push({id:uid("t"),title:t,date:f.d.value,time:f.h.value,with:f.w.value.trim(),done:false});logH(s,`Task added: ${t}`);save();render();toast("Task added.")};
+IN.taskDone=t=>{const s=byId(t.dataset.id),x=s.tasks.find(y=>y.id===t.dataset.x);x.done=t.checked;if(x.done)logH(s,`Task done: ${x.title}`);save();render()};
+P.taskRm=d=>{const s=byId(d.id),i=s.tasks.findIndex(x=>x.id===d.x),[x]=s.tasks.splice(i,1);save();render();toast("Task deleted.",()=>s.tasks.splice(i,0,x))};
+P.agrSend=f=>{const s=byId(f.dataset.id),t=f.t.value;if(!t)return toast("Add agreements in Settings first.");(s.agr||(s.agr=[])).push({id:uid("g"),title:t,sent:today(),signed:""});logH(s,`Agreement sent: ${t}`);save();render();toast("Recorded as sent (prototype).")};
+P.agrSign=d=>{const s=byId(d.id),x=s.agr.find(y=>y.id===d.x);x.signed=today();logH(s,`Agreement signed: ${x.title}`);save();render()};
+P.agrRm=d=>{const s=byId(d.id),i=s.agr.findIndex(y=>y.id===d.x),[x]=s.agr.splice(i,1);save();render();toast("Removed.",()=>s.agr.splice(i,0,x))};
+
+/* ================= PEOPLE ================= */
+const PE={tab:"students",f:"active",q:"",open:null,ptab:"overview",keep:false};
+V.people=()=>{if(PE.open){const ps=byId(PE.open);if(ps)return profileView(ps);PE.open=null}
+  const act=`<button class="btn" data-a="newLead">+ Lead</button><button class="btn pri" data-a="newStudent">+ Student</button>`;
+  const tabs=`<div class="row" style="margin-bottom:14px"><div class="seg"><button data-a="peTab" data-t="students" aria-pressed="${PE.tab==="students"}">Students</button><button data-a="peTab" data-t="leads" aria-pressed="${PE.tab==="leads"}">Leads</button></div><input type="search" class="search" placeholder="Search name, parent or phone…" value="${esc(PE.q)}" data-in="peQ" aria-label="Search people"></div>`;
+  return ["Students",tabs+`<div id="peBody">${PE.tab==="students"?studentsHTML():leadsHTML()}</div>`,act]};
+const match=(p,q)=>!q||[name(p),p.parent||"",p.phone||"",p.email||""].join(" ").toLowerCase().includes(q);
+function studentsHTML(){const q=PE.q.toLowerCase(),mon=today().slice(0,7);
+  const F={active:s=>stat(s)==="active",mia:isMIA,ready:isReady,off:s=>stat(s)!=="active",all:()=>true};
+  const L=D.S.filter(F[PE.f]).filter(s=>match(s,q)).sort((a,b)=>name(a).localeCompare(name(b)));
+  const cnt=k=>D.S.filter(F[k]).length;
+  return `<div class="row" style="margin-bottom:12px"><div class="seg">${[["active","Active"],["mia","MIA"],["ready","Ready to test"],["off","Inactive / Frozen"],["all","All"]].map(([k,l])=>`<button data-a="peF" data-f="${k}" aria-pressed="${PE.f===k}">${l} <span class="mut">${cnt(k)}</span></button>`).join("")}</div></div>
+  <div class="card" style="padding:4px 14px"><table class="stack"><thead><tr><th>Name</th><th>Belt</th><th>Program</th><th class="n">This month</th><th>Last class</th></tr></thead><tbody>
+  ${L.length?L.map(s=>{const lv=lastVisit(s),m=D.A.filter(a=>a.sid===s.id&&a.ts.startsWith(mon)).length;return `<tr class="rowb" data-a="openStudent" data-id="${s.id}" tabindex="0"><td data-l="Name"><b>${esc(name(s))}</b> ${isMIA(s)?'<span class="tag r">MIA</span>':""}${isReady(s)?' <span class="tag b">Ready</span>':""}${stat(s)!=="active"?` <span class="tag n">${stat(s)}</span>`:""}</td><td data-l="Belt">${sw(s.belt)} ${bName(s.belt)}</td><td data-l="Program">${esc(s.prog)}</td><td class="n" data-l="This month">${m}</td><td data-l="Last class">${lv?(daysAgo(lv)===0?"Today":daysAgo(lv)+" days ago"):"—"}</td></tr>`}).join(""):`<tr><td colspan="5" class="empty">No students here.</td></tr>`}
+  </tbody></table></div>`}
+function leadsHTML(){const q=PE.q.toLowerCase();const L=D.L.filter(l=>match(l,q));
+  const src=SRC().map(s=>[s,D.L.filter(l=>l.source===s).length]),mx=Math.max(1,...src.map(x=>x[1]));
+  const enrolled=D.L.filter(l=>l.status==="Enrolled").length,closed=D.L.filter(l=>["Enrolled","Lost"].includes(l.status)).length;
+  return `<div class="lanes">${L_STAT.map(st=>{const ls=L.filter(l=>l.status===st);return `<div class="lane"><h3>${st}<span>${ls.length}</span></h3>${ls.map(l=>`<button class="lead" data-a="openLead" data-id="${l.id}"><b>${esc(name(l))}</b><small>${esc(l.source)}${l.trial&&st==="Trial Booked"?" · Trial "+fmtD(l.trial):""}</small></button>`).join("")||'<p class="mut sm" style="margin:6px 4px">None</p>'}</div>`}).join("")}</div>
+  <div class="grid2" style="margin-top:16px"><div class="card"><div class="ch"><h2>Where leads come from</h2></div><div class="src">${src.map(([s,n])=>`<div><span>${s}</span><div class="bar"><i style="width:${n/mx*100}%"></i></div><b class="mut">${n}</b></div>`).join("")}</div></div>
+  <div class="card"><div class="ch"><h2>Sign-up rate</h2></div><p style="margin:0"><b class="disp" style="font-size:40px">${closed?Math.round(enrolled/closed*100):0}%</b></p><p class="mut sm" style="margin:4px 0 0">${enrolled} of ${closed} finished leads enrolled.</p></div></div>`}
+P.peTab=d=>{PE.tab=d.t;render()};P.peF=d=>{PE.f=d.f;render()};
+IN.peQ=t=>{PE.q=t.value;$("#peBody").innerHTML=PE.tab==="students"?studentsHTML():leadsHTML()};
+
+/* --- student panel --- */
+P.openStudent=d=>studentPanel(d.id);
+P.pCheckIn=d=>{if(checkIn(d.id)){toast(name(byId(d.id))+" checked in.");render()}};
+document.addEventListener("keydown",e=>{const r=e.target.closest&&e.target.closest("tr[data-a]");if(r&&(e.key==="Enter"||e.key===" ")){e.preventDefault();r.click()}});
+
+/* --- student form --- */
+function studentForm(s,fromLead){const n=!s||!s.id;s=Object.assign({first:"",last:"",parent:"",phone:"",email:"",dob:"",prog:D.cfg.programs[0]?.name||"",belt:BL()[0]?.id||"",joined:today(),notes:"",status:"active",mem:"",groups:[]},s||{});
+  panel(`<div class="ch"><h2>${n?"New student":"Edit student"}</h2><button class="btn sm" data-close>Close</button></div>
+  <form class="form" data-form="saveStudent" data-id="${s.id||""}" data-lead="${fromLead||""}" novalidate>
+    <div class="two"><label>First name <span class="req">*</span><input name="first" value="${esc(s.first)}" autocomplete="off"></label><label>Last name <span class="req">*</span><input name="last" value="${esc(s.last)}" autocomplete="off"></label></div>
+    <label>Parent / guardian<input name="parent" value="${esc(s.parent)}" autocomplete="off"></label>
+    <div class="two"><label>Phone <span class="req">*</span><input name="phone" type="tel" inputmode="tel" placeholder="925-555-0123" value="${esc(s.phone)}"></label><label>Email<input name="email" type="email" inputmode="email" value="${esc(s.email)}"></label></div>
+    <div class="two"><label>Program<select name="prog">${D.cfg.programs.map(p=>`<option ${p.name===s.prog?"selected":""}>${esc(p.name)}</option>`).join("")}</select></label><label>Belt<select name="belt">${BL().map(b=>`<option value="${b.id}" ${b.id===s.belt?"selected":""}>${esc(b.name)}</option>`).join("")}</select></label></div>
+    <div class="two"><label>Membership<select name="mem"><option value="">—</option>${D.cfg.mems.filter(m=>m.active!==false||m.name===s.mem).map(m=>`<option value="${esc(m.name)}" ${m.name===s.mem?"selected":""}>${esc(m.name)} · ${money(m.price)}/mo</option>`).join("")}</select></label><label>Status<select name="status">${S_STAT.map(([v,l])=>`<option value="${v}" ${v===s.status?"selected":""}>${l}</option>`).join("")}</select></label></div>
+    <div class="two"><label>Birthday<input name="dob" type="date" value="${esc(s.dob)}"></label><label>Start date<input name="joined" type="date" value="${esc(s.joined)}"></label></div>
+    <label>Check-in PIN<input name="pin" inputmode="numeric" maxlength="6" value="${esc(s.pin||newPin())}" style="max-width:160px"><small class="mut" style="font-weight:400">4–6 digits. Students type this on the check-in screen.</small></label>
+    ${D.cfg.groups.length?`<div><span style="font-size:14px;font-weight:600">Groups</span><div class="chips" style="margin-top:6px">${D.cfg.groups.map(g=>`<label class="chk"><input type="checkbox" name="grp" value="${esc(g)}" ${(s.groups||[]).includes(g)?"checked":""}>${esc(g)}</label>`).join("")}</div></div>`:""}
+    <label>Alert (shows on profile)<textarea name="notes" placeholder="Allergies, medical, pickup rules">${esc(s.notes)}</textarea></label>
+    <details class="fx"><summary>Bio & sizes</summary><div class="form">
+      <div class="two"><label>Gender<select name="gender">${["","Female","Male","Other","Prefer not to say"].map(x=>`<option ${x===(s.gender||"")?"selected":""} value="${x}">${x||"—"}</option>`).join("")}</select></label><label>Lead source<select name="src"><option value="">—</option>${SRC().map(x=>`<option ${x===s.src?"selected":""}>${esc(x)}</option>`).join("")}</select></label></div>
+      <label>Home address<input name="addr" value="${esc(s.addr||"")}" autocomplete="off"></label>
+      <div class="two"><label>Belt size<input name="bsize" value="${esc(s.bsize||"")}" placeholder="e.g. 3"></label><label>Uniform size<input name="usize" value="${esc(s.usize||"")}" placeholder="e.g. 1 / Youth M"></label></div>
+      <label>Assigned instructor<input name="instr" list="staffDl2" value="${esc(s.instr||"")}" placeholder="e.g. Master Woo"></label><datalist id="staffDl2">${TEAM().filter(x=>x.status==="active").map(x=>`<option value="${esc(x.name)}">`).join("")}</datalist>
+      <label class="chk"><input type="checkbox" name="sms" ${s.sms?"checked":""}> Family agreed to get text messages</label></div></details>
+    <details class="fx"><summary>Guardians & emergency contacts</summary><div class="form">
+      <p class="mut sm" style="margin:0">Guardian 1 uses the parent name, phone and email above.</p>
+      <label>Guardian 1 relationship<input name="g1rel" value="${esc(s.g1rel||"")}" placeholder="e.g. Mother"></label>
+      <div class="two"><label>Guardian 2 name<input name="g2n" value="${esc(s.g2n||"")}"></label><label>Relationship<input name="g2rel" value="${esc(s.g2rel||"")}"></label></div>
+      <div class="two"><label>Guardian 2 phone<input name="g2p" type="tel" value="${esc(s.g2p||"")}"></label><label>Guardian 2 email<input name="g2e" type="email" value="${esc(s.g2e||"")}"></label></div>
+      <div class="two"><label>Emergency contact 1<input name="e1n" value="${esc(s.e1n||"")}" placeholder="Name"></label><label>Phone<input name="e1p" type="tel" value="${esc(s.e1p||"")}"></label></div>
+      <div class="two"><label>Emergency contact 2<input name="e2n" value="${esc(s.e2n||"")}" placeholder="Name"></label><label>Phone<input name="e2p" type="tel" value="${esc(s.e2p||"")}"></label></div></div></details>
+    <details class="fx"><summary>Membership dates</summary><div class="form"><div class="two"><label>Membership start<input name="mStart" type="date" value="${esc(s.mStart||"")}"></label><label>Membership end<input name="mEnd" type="date" value="${esc(s.mEnd||"")}"></label></div><small class="mut">Leave end blank to use the membership’s length.</small></div></details>
+    <p class="err" id="fErr"></p>
+    <div class="row">${n?"":`<button type="button" class="btn ghost" data-a="delStudent" data-id="${s.id}" style="color:var(--red)">Delete</button>`}<button class="btn pri sp" type="submit">${n?"Add student":"Save"}</button></div>
+  </form>`)}
+P.newStudent=()=>studentForm();P.editStudent=d=>studentForm(byId(d.id));
+const normPhone=v=>{const d=v.replace(/\D/g,"").replace(/^1(?=\d{10}$)/,"");return d.length===10?d.slice(0,3)+"-"+d.slice(3,6)+"-"+d.slice(6):null};
+P.saveStudent=f=>{const v=k=>f[k].value.trim(),err=m=>{$("#fErr").textContent=m};
+  if(!v("first")||!v("last"))return err("Please enter the first and last name.");
+  const phone=normPhone(v("phone"));if(!phone)return err("Please enter a 10-digit phone number.");
+  if(v("email")&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v("email")))return err("That email doesn’t look right.");
+  const pin=v("pin");if(!/^\d{4,6}$/.test(pin))return err("PIN must be 4 to 6 digits.");if(D.S.some(x=>x.pin===pin&&x.id!==f.dataset.id))return err("Another student already uses that PIN. Pick a different one.");
+  const data={pin,first:v("first"),last:v("last"),parent:v("parent"),phone,email:v("email"),prog:f.prog.value,belt:f.belt.value,mem:f.mem.value,status:f.status.value,dob:f.dob.value,joined:f.joined.value||today(),notes:v("notes"),gender:f.gender.value,src:f.src.value,addr:v("addr"),bsize:v("bsize"),usize:v("usize"),instr:v("instr"),sms:f.sms.checked,g1rel:v("g1rel"),g2n:v("g2n"),g2rel:v("g2rel"),g2p:v("g2p"),g2e:v("g2e"),e1n:v("e1n"),e1p:v("e1p"),e2n:v("e2n"),e2p:v("e2p"),mStart:f.mStart.value,mEnd:f.mEnd.value,groups:[...f.querySelectorAll("[name=grp]:checked")].map(x=>x.value)};
+  const id=f.dataset.id;
+  if(!id){if(D.S.some(x=>name(x).toLowerCase()===(data.first+" "+data.last).toLowerCase())&&!f.dataset.ok){f.dataset.ok=1;return err("A student with this name already exists. Tap Add again to add anyway.")}
+    const s=Object.assign({id:uid("s"),since:data.joined,hist:[{belt:data.belt,date:data.joined}]},data);logH(s,"Profile created");D.S.push(s);
+    if(f.dataset.lead){const l=lead(f.dataset.lead);if(l)l.status="Enrolled"}
+    save();render();studentPanel(s.id);const sib=D.S.filter(x=>x.phone===phone&&x.id!==s.id).length;
+    toast(name(s)+" added."+(sib?" Siblings will check in together.":""),()=>{D.S.splice(D.S.indexOf(s),1);closePanel()})}
+  else{const s=byId(id),old=JSON.parse(JSON.stringify(s));if(data.belt!==s.belt){s.hist.push({belt:data.belt,date:today()});s.since=today()}
+    const LBL={pin:"PIN",first:"First name",last:"Last name",parent:"Guardian",phone:"Phone",email:"Email",prog:"Program",belt:"Belt",mem:"Membership",status:"Status",dob:"Birthday",addr:"Address",instr:"Instructor",notes:"Alert",src:"Lead source"};
+    const ch=Object.keys(LBL).filter(k=>String(old[k]??"")!==String(data[k]??"")).map(k=>k==="belt"?`Belt changed to ${bOf(data.belt).name}`:k==="pin"?`PIN changed to ${data.pin}`:k==="mem"?`Membership changed to ${data.mem||"none"}`:k==="status"?`Status changed to ${data.status}`:`${LBL[k]} updated`);
+    const nz=x=>Array.isArray(x)?(x.length?x:""):(x||"");const other=Object.keys(data).some(k=>!LBL[k]&&JSON.stringify(nz(old[k]))!==JSON.stringify(nz(data[k])));
+    Object.assign(s,data);if(ch.length||other)logH(s,ch.length?ch.join(" · ")+(other?" · other details":""):"Details updated");save();render();studentPanel(id);toast("Saved.",()=>{Object.assign(s,old)})}};
+P.delStudent=d=>{const s=byId(d.id);sheet(`<h3 style="font-size:22px">Delete ${esc(name(s))}?</h3><p class="mut" style="margin:0">This removes the student and their attendance. To keep their history, set them to <b>Inactive</b> instead.</p><div class="row"><button class="btn sp" data-sx>Cancel</button><button class="btn pri" data-a="delStudentGo" data-id="${s.id}" data-go>Delete</button></div>`)};
+P.delStudentGo=d=>{const i=D.S.findIndex(x=>x.id===d.id);if(i<0)return;const [s]=D.S.splice(i,1);const att=D.A.filter(a=>a.sid===d.id);D.A=D.A.filter(a=>a.sid!==d.id);save();closeSheet();closePanel();render();toast(name(s)+" deleted.",()=>{D.S.splice(i,0,s);D.A.push(...att)})};
+
+/* --- lead panel / form --- */
+function leadPanel(id){const l=lead(id);if(!l)return;
+  panel(`<div class="ch"><h2>${esc(name(l))}</h2><button class="btn sm" data-close>Close</button></div>
+  <div class="seg" style="width:100%">${L_STAT.map(s=>`<button data-a="leadStat" data-id="${l.id}" data-s="${s}" aria-pressed="${l.status===s}">${s}</button>`).join("")}</div>
+  <dl class="dl"><dt>Parent</dt><dd>${esc(l.parent||"—")}</dd><dt>Phone</dt><dd>${esc(l.phone)}</dd><dt>Email</dt><dd>${esc(l.email||"—")}</dd><dt>Source</dt><dd>${esc(l.source)}</dd><dt>Added</dt><dd>${fmtD(l.created,{month:"short",day:"numeric",year:"numeric"})}</dd>${l.trial?`<dt>Trial</dt><dd>${fmtD(l.trial,{weekday:"short",month:"short",day:"numeric"})}</dd>`:""}${l.notes?`<dt>Notes</dt><dd style="font-weight:500">${esc(l.notes)}</dd>`:""}</dl>
+  <div class="row"><button class="btn" data-a="editLead" data-id="${l.id}">Edit</button><button class="btn pri sp" data-a="enroll" data-id="${l.id}">Enroll as student</button></div>`)}
+function leadForm(l){const n=!l;l=Object.assign({first:"",last:"",parent:"",phone:"",email:"",source:"Walk-in",status:"New Lead",trial:"",notes:""},l||{});
+  panel(`<div class="ch"><h2>${n?"New lead":"Edit lead"}</h2><button class="btn sm" data-close>Close</button></div>
+  <form class="form" data-form="saveLead" data-id="${l.id||""}" novalidate>
+    <div class="two"><label>Child’s first name <span class="req">*</span><input name="first" value="${esc(l.first)}"></label><label>Last name<input name="last" value="${esc(l.last)}"></label></div>
+    <label>Parent / guardian<input name="parent" value="${esc(l.parent)}"></label>
+    <div class="two"><label>Phone <span class="req">*</span><input name="phone" type="tel" inputmode="tel" value="${esc(l.phone)}"></label><label>Email<input name="email" type="email" value="${esc(l.email)}"></label></div>
+    <div class="two"><label>How they found us<select name="source">${SRC().map(s=>`<option ${s===l.source?"selected":""}>${s}</option>`).join("")}</select></label><label>Trial date<input name="trial" type="date" value="${esc(l.trial)}"></label></div>
+    <label>Notes<textarea name="notes" placeholder="Age, goals, what they asked about">${esc(l.notes)}</textarea></label>
+    <p class="err" id="fErr"></p><button class="btn pri" type="submit">${n?"Add lead":"Save"}</button></form>`)}
+P.newLead=()=>leadForm();P.editLead=d=>leadForm(lead(d.id));P.openLead=d=>leadPanel(d.id);
+P.saveLead=f=>{const v=k=>f[k].value.trim();if(!v("first"))return $("#fErr").textContent="Please enter the child’s name.";const phone=normPhone(v("phone"));if(!phone)return $("#fErr").textContent="Please enter a 10-digit phone number.";
+  const data={first:v("first"),last:v("last"),parent:v("parent"),phone,email:v("email"),source:f.source.value,trial:f.trial.value,notes:v("notes")};
+  if(!f.dataset.id){const l=Object.assign({id:uid("l"),status:data.trial?"Trial Booked":"New Lead",created:today()},data);D.L.unshift(l);save();PE.tab="leads";if(view!=="people")location.hash="people";else render();leadPanel(l.id);toast("Lead added.",()=>{D.L.splice(D.L.indexOf(l),1);closePanel()})}
+  else{const l=lead(f.dataset.id);Object.assign(l,data);if(data.trial&&l.status==="New Lead")l.status="Trial Booked";save();render();leadPanel(l.id);toast("Saved.")}};
+P.leadStat=d=>{const l=lead(d.id),old=l.status;l.status=d.s;save();render();leadPanel(l.id);toast(name(l)+" → "+d.s,()=>{l.status=old})};
+P.enroll=d=>{const l=lead(d.id);studentForm({first:l.first,last:l.last,parent:l.parent,phone:l.phone,email:l.email,notes:l.notes},l.id)};
+
+/* ================= ATTENDANCE ================= */
+let AD=null;
+V.attendance=()=>{const day=AD||today(),list=D.A.filter(a=>a.ts.slice(0,10)===day);
+  const cls=classesOn(day),other=list.filter(a=>!cls.some(c=>c.id===a.cid));
+  const days=[...Array(14)].map((_,i)=>addDays(day,i-13)).filter(d=>parseD(d).getDay()!==0);const cn=days.map(d=>D.A.filter(a=>a.ts.slice(0,10)===d).length),mx=Math.max(1,...cn);
+  const chip=a=>{const s=byId(a.sid);return s?`<span class="chip">${sw(s.belt)}<span data-a="openStudent" data-id="${s.id}" style="cursor:pointer">${esc(name(s))}</span><time>${tsTime(a.ts)}</time><button data-a="rmAtt" data-sid="${a.sid}" data-ts="${a.ts}" aria-label="Remove ${esc(name(s))}">✕</button></span>`:""};
+  return ["Attendance",`
+  <div class="row" style="margin-bottom:14px"><button class="btn sm" data-a="adDay" data-n="-1" aria-label="Previous day">‹</button><input type="date" value="${day}" data-ch="adPick" aria-label="Pick a date" style="width:auto"><button class="btn sm" data-a="adDay" data-n="1" aria-label="Next day">›</button>${day!==today()?'<button class="btn sm" data-a="adToday">Today</button>':""}
+    <form class="row sp" data-form="adAdd" style="flex:1 1 300px;justify-content:flex-end"><input name="n" list="dlStu" placeholder="Check someone in…" aria-label="Student name" style="max-width:280px"><button class="btn blu">Add</button></form></div>
+  <datalist id="dlStu">${ACT().map(s=>`<option value="${esc(name(s))}">`).join("")}</datalist>
+  <div class="grid2"><div class="card"><div class="ch"><h2>${fmtD(day,{weekday:"long",month:"short",day:"numeric"})}</h2><span class="tag b">${list.length} check-ins</span></div>
+    ${cls.map(c=>{const a=list.filter(x=>x.cid===c.id);return `<div style="padding:12px 0;border-top:1px solid var(--line)"><div class="row"><span class="dot" style="background:${prog(c.prog).color}"></span><b>${esc(c.prog)}</b><span class="mut sm">${t12(c.start)}</span><span class="sp mut sm">${a.length} here</span></div>${a.length?`<div class="chips" style="margin-top:8px">${a.map(chip).join("")}</div>`:""}</div>`}).join("")||""}
+    ${other.length?`<div style="padding:12px 0;border-top:1px solid var(--line)"><b>Other</b><div class="chips" style="margin-top:8px">${other.map(chip).join("")}</div></div>`:""}
+    ${!cls.length&&!other.length?'<p class="empty">No classes on this day.</p>':""}</div>
+  <div class="card"><div class="ch"><h2>Last 2 weeks</h2></div><div class="trend">${days.map((d,i)=>`<div class="${d===day?"on":""}" title="${fmtD(d)}: ${cn[i]}"><i style="height:${cn[i]/mx*90}%"></i><span>${parseD(d).getDate()}</span></div>`).join("")}</div>
+    <p class="mut sm" style="margin:8px 0 0">Average ${Math.round(cn.reduce((a,b)=>a+b,0)/cn.length)} check-ins a day.</p></div></div>`]};
+P.adDay=d=>{AD=addDays(AD||today(),+d.n);render()};P.adToday=()=>{AD=null;render()};IN.adPick=t=>{if(t.value){AD=t.value;render()}};
+P.adAdd=f=>{const v=f.n.value.trim().toLowerCase(),s=ACT().find(x=>name(x).toLowerCase()===v);if(!s)return toast("Pick a name from the list.");const day=AD||today();const ts=day===today()?nowTs():day+"T"+(classFor(s,day+"T16:00")?.start||"16:00");if(checkIn(s.id,ts)){toast(name(s)+" checked in.");render()}else toast(name(s)+" is already checked in that day.")};
+P.rmAtt=d=>{const i=D.A.findIndex(a=>a.sid===d.sid&&a.ts===d.ts);if(i<0)return;const [g]=D.A.splice(i,1);save();render();toast("Removed "+name(byId(d.sid))+"’s check-in.",()=>D.A.push(g))};
+
+/* ================= FACE CHECK-IN ================= */
+const FX={lib:null,ks:null,es:null,timer:0,skip:{},streak:{id:null,n:0},live:null,ct:0};
+const FLVL={strict:.4,normal:.45,relaxed:.5};
+function faceLib(){if(FX.lib)return FX.lib;FX.lib=new Promise((ok,no)=>{const sc=document.createElement("script");sc.src="vendor/face-api.js";
+  sc.onload=async()=>{try{const f=window.faceapi;try{await f.tf.setBackend("webgl")}catch(e){}await f.tf.ready();const wm=async n=>{const [sp,tx]=await Promise.all([fetch("models/"+n+".specs.json").then(r=>r.json()),fetch("models/"+n+".b64.txt").then(r=>r.text())]);const bin=atob(tx.trim()),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return f.tf.io.decodeWeights(u.buffer,sp)};
+    const [w1,w2,w3]=await Promise.all(["tiny_face_detector_model","face_landmark_68_model","face_recognition_model"].map(wm));f.nets.tinyFaceDetector.loadFromWeightMap(w1);f.nets.faceLandmark68Net.loadFromWeightMap(w2);f.nets.faceRecognitionNet.loadFromWeightMap(w3);ok(f)}catch(e){FX.lib=null;no(e)}};
+  sc.onerror=()=>{FX.lib=null;no(new Error("load"))};document.head.appendChild(sc)});return FX.lib}
+async function faceRead(input){const f=await faceLib();const r=await f.detectSingleFace(input,new f.TinyFaceDetectorOptions({inputSize:320,scoreThreshold:.5})).withFaceLandmarks().withFaceDescriptor();return r?{d:Array.from(r.descriptor,x=>Math.round(x*1e4)/1e4),score:r.detection.score}:null}
+const hasFace=s=>!!(s.face&&s.face.d&&s.face.d.length);
+function faceMatch(desc){const thr=FLVL[D.cfg.faceLvl||"normal"],out=[];
+  for(const s of ACT()){if(!hasFace(s))continue;let m=9;for(const v of s.face.d){let t=0;for(let i=0;i<128;i++){const x=v[i]-desc[i];t+=x*x}m=Math.min(m,Math.sqrt(t))}out.push({s,d:m})}
+  out.sort((a,b)=>a.d-b.d);const best=out[0]&&out[0].d<thr?out[0]:null;return{best,alts:best?out.slice(1,3).filter(o=>o.d<thr+.05):[]}}
+async function camOpen(video){if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error("nocam");
+  const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:640},height:{ideal:480}},audio:false});video.srcObject=st;try{await video.play()}catch(e){}return st}
+function kCamStop(){clearTimeout(FX.timer);FX.timer=0;if(FX.ks){FX.ks.getTracks().forEach(t=>t.stop());FX.ks=null}}
+function eCamStop(){clearTimeout(FX.et);if(FX.es){FX.es.getTracks().forEach(t=>t.stop());FX.es=null}}
+function imgOf(file){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=u})}
+
+/* ---- kiosk ---- */
+function kCamHTML(){const n=ACT().filter(hasFace).length;
+  if(!n)return `<div class="kcam off"><p>No faces are set up yet.<br><small>Open a student’s profile → <b>Face check-in</b> to add one.</small></p></div>`;
+  return FX.live===false?`<div class="kcam off"><p>Take a quick selfie to check in.</p><label class="btn pri kshot">Take a photo<input type="file" accept="image/*" capture="user" data-ch="kPhoto" hidden></label><small class="kcs" id="kCs"></small></div><div id="kConf"></div>`
+  :`<div class="kcam"><video id="kVid" playsinline muted autoplay></video><span class="kring"></span><small class="kcs" id="kCs">Starting camera…</small></div><div id="kConf"></div>`}
+function kStat(t){const e=$("#kCs");if(e)e.textContent=t}
+async function kCamStart(){if(!K.cam||K.step!=="pad"||FX.live===false||!ACT().some(hasFace))return;const v=$("#kVid");if(!v)return;
+  kStat("Starting camera…");try{FX.ks=await camOpen(v);FX.live=true}catch(e){FX.live=false;kRender();return}
+  kStat("Loading face check-in…");try{await faceLib()}catch(e){kStat("Face check-in couldn’t load. Use the Name / PIN tab.");return}
+  kStat("Look at the camera");FX.streak={id:null,n:0};kLoop()}
+async function kLoop(){clearTimeout(FX.timer);if(!K.cam||K.step!=="pad"||!FX.ks||view!=="checkin")return;const v=$("#kVid");if(!v)return;
+  if(K.conf){FX.timer=setTimeout(kLoop,500);return}
+  try{const r=v.readyState>=2?await faceRead(v):null;if(!FX.ks||K.conf||K.step!=="pad")return;
+    if(!r){kStat("Look at the camera");FX.streak={id:null,n:0}}
+    else{const m=faceMatch(r.d);const b=m.best&&!(FX.skip[m.best.s.id]>Date.now())?m.best:null;
+      if(!b){kStat(m.best?"Look at the camera":"We don’t know this face yet. Try again, or use the Name / PIN tab.");FX.streak={id:null,n:0}}
+      else{FX.streak=FX.streak.id===b.s.id?{id:b.s.id,n:FX.streak.n+1}:{id:b.s.id,n:1};
+        if(FX.streak.n>=2){K.conf={id:b.s.id,alts:m.alts.map(a=>a.s.id)};kConf()}else kStat("Hold still…")}}}catch(e){kStat("Camera stopped. Use the Name / PIN tab.");return}
+  FX.timer=setTimeout(kLoop,300)}
+function kConf(){const el=$("#kConf");if(!el)return;if(!K.conf){el.innerHTML="";return}const t=today(),s=byId(K.conf.id),alts=K.conf.alts.map(byId).filter(Boolean);
+  const btn=(x,main)=>`<button class="${main?"kyes":"kalt2"}" data-a="kYes" data-id="${x.id}"><span class="bdot" style="background:${bBg(x.belt)}"></span><span class="kn">${esc(name(x))}<small>${checkedOn(x.id,t)?"Already checked in today":main?"Tap to check in":esc(bOf(x.belt).name)}</small></span></button>`;
+  el.innerHTML=`<div class="kconf"><p class="klabel">Is this you?</p>${btn(s,true)}${alts.length?`<p class="klabel" style="font-weight:500;margin:4px 0 0">Or are you…</p>${alts.map(x=>btn(x)).join("")}`:""}<button class="btn" data-a="kNo">Not me</button></div>`;
+  kStat("");clearTimeout(FX.ct);FX.ct=setTimeout(()=>{if(K.conf){K.conf=null;kConf();kStat("Look at the camera")}},12000)}
+P.kYes=d=>{clearTimeout(FX.ct);K.conf=null;kCamStop();K.done=[{s:byId(d.id),ok:checkIn(d.id)}];K.step="wel";kRender()};
+P.kNo=()=>{clearTimeout(FX.ct);if(K.conf){FX.skip[K.conf.id]=Date.now()+8000;K.conf.alts.forEach(id=>FX.skip[id]=Date.now()+8000)}K.conf=null;FX.streak={id:null,n:0};kConf();kStat("Okay! Look at the camera again, or use the Name / PIN tab.")};
+P.kTab=d=>{if((d.t==="face")===K.cam)return;K.cam=d.t==="face";K.q="";K.conf=null;if(CLOUD)pref("kCam",K.cam?"1":"0");else{D.cfg.kCam=K.cam;save()}kCamStop();kRender()};
+IN.kPhoto=async t=>{const f=t.files[0];t.value="";if(!f)return;kStat("Checking…");try{const r=await faceRead(await imgOf(f));if(!r)return kStat("No face found. Try again, a little closer.");const m=faceMatch(r.d);if(!m.best)return kStat("We don’t know this face yet. Try again, or use the Name / PIN tab.");K.conf={id:m.best.s.id,alts:m.alts.map(a=>a.s.id)};kConf()}catch(e){kStat("Face check-in couldn’t load. Use the Name / PIN tab.")}};
+
+/* ---- enrollment ---- */
+const EN={id:null,d:[],ok:false};
+function faceSetup(id){const s=byId(id);if(!s)return;Object.assign(EN,{id,d:[],ok:false});eCamStop();
+  panel(`<div class="ch"><h2>Face check-in · ${esc(s.first)}</h2><button class="btn sm" data-a="faceBack" data-id="${id}">Back</button></div>
+  <p class="mut sm" style="margin:0">Only a face code (numbers) is saved — no photos. You can remove it any time.</p>
+  <label class="chk" style="align-items:flex-start;gap:10px;font-weight:500"><input type="checkbox" id="fCons" data-ch="fCons">A parent or guardian of ${esc(s.first)} gave permission to use their face for check-in.</label>
+  <div id="fBody"><p class="mut sm">Check the box above to continue.</p></div>`)}
+function fBody(){const b=$("#fBody");if(!b)return;if(!EN.ok){b.innerHTML='<p class="mut sm">Check the box above to continue.</p>';return}
+  b.innerHTML=`<div class="fcam"><video id="fVid" playsinline muted autoplay></video><span class="kring"></span></div>
+  <div class="fprog"><b id="fN">${EN.d.length}</b> / 5 face samples <small class="mut" id="fMsg">Starting camera…</small></div><div class="bar"><i id="fBar" style="width:${EN.d.length*20}%"></i></div>
+  <p class="mut sm" style="margin:0">Have ${esc(byId(EN.id).first)} look at the camera and slowly turn their head a little left and right. Good light on the face helps.</p>
+  <label class="btn" style="justify-content:center">Or use photos (3–5)<input type="file" accept="image/*" multiple data-ch="fFiles" hidden></label>
+  <div class="row"><button class="btn" data-a="fRestart">Start over</button><button class="btn pri sp" data-a="fSave" id="fSave" ${EN.d.length>=3?"":"disabled"}>Save</button></div>`;fStart()}
+function fUpd(msg){const n=EN.d.length;if($("#fN"))$("#fN").textContent=n;if($("#fBar"))$("#fBar").style.width=Math.min(100,n*20)+"%";if($("#fSave"))$("#fSave").disabled=n<3;if(msg!=null&&$("#fMsg"))$("#fMsg").textContent=msg}
+async function fStart(){const v=$("#fVid");if(!v)return;try{FX.es=await camOpen(v)}catch(e){v.parentNode.outerHTML='<div class="kcam off" style="min-height:120px"><p style="color:#fff">The camera isn’t available here. Use <b>photos</b> below — take 3–5 clear photos of the face (a phone camera works).</p></div>';fUpd("");return}
+  fUpd("Loading…");try{await faceLib()}catch(e){fUpd("Couldn’t load face check-in.");return}fUpd("Look at the camera");fLoop()}
+async function fLoop(){clearTimeout(FX.et);const v=$("#fVid");if(!v||!FX.es||EN.d.length>=5)return;
+  try{const r=v.readyState>=2?await faceRead(v):null;if(r&&r.score>.7){EN.d.push(r.d);fUpd(EN.d.length>=5?"Done! Tap Save.":"Got it — turn a little");}else fUpd(r?"Move closer / better light":"Look at the camera")}catch(e){fUpd("Camera stopped.");return}
+  if(EN.d.length<5)FX.et=setTimeout(fLoop,700);else eCamStop()}
+IN.fCons=t=>{EN.ok=t.checked;if(!EN.ok){eCamStop();EN.d=[]}fBody()};
+IN.fFiles=async t=>{const fs=[...t.files];t.value="";if(!fs.length)return;fUpd("Reading photos…");let got=0;try{for(const f of fs.slice(0,6)){const r=await faceRead(await imgOf(f));if(r&&EN.d.length<5){EN.d.push(r.d);got++}}}catch(e){return fUpd("Couldn’t load face check-in.")}fUpd(got?`Found a face in ${got} of ${fs.length} photo${fs.length>1?"s":""}.`:"No face found. Use clear, front-facing photos.")};
+P.fRestart=()=>{EN.d=[];eCamStop();fBody()};
+P.fSave=()=>{const s=byId(EN.id);if(!s||EN.d.length<3)return;const old=s.face;s.face={d:EN.d.slice(0,5),at:today(),consent:today()};eCamStop();save();studentPanel(s.id);toast(`Face check-in is on for ${s.first}.`,()=>{s.face=old})};
+P.faceBack=d=>{eCamStop();studentPanel(d.id)};P.faceSetup=d=>faceSetup(d.id);
+P.faceRm=d=>{const s=byId(d.id),old=s.face;delete s.face;save();studentPanel(s.id);toast(`Removed ${s.first}’s face data.`,()=>{s.face=old})};
+IN.faceLvl=t=>{D.cfg.faceLvl=t.value;save();toast("Saved.")};
+P.faceWipe=()=>sheet(`<h3 style="font-size:22px">Delete all face data?</h3><p class="mut" style="margin:0">Every student will need to set up face check-in again. Name and PIN check-in keep working.</p><div class="row"><button class="btn sp" data-sx>Cancel</button><button class="btn pri" data-a="faceWipeGo" data-go>Delete all</button></div>`);
+P.faceWipeGo=()=>{const kept=D.S.filter(hasFace).map(s=>[s,s.face]);kept.forEach(([s])=>delete s.face);save();closeSheet();render();toast("All face data deleted.",()=>kept.forEach(([s,f])=>s.face=f))};
+
+/* ================= BELTS ================= */
+/* ---- Belt editor ---- */
+const hex=c=>/^#[0-9a-f]{6}$/i.test(c||"")?c:"#888888";
+function beltEditor(){const B=BL(),cnt=id=>D.S.filter(s=>s.belt===id).length;
+  panel(`<div class="ch"><h2>Belts</h2><button class="btn sm" data-close>Done</button></div>
+  <p class="mut sm" style="margin:0 0 6px">Order goes from first belt (top) to highest (bottom). <b>Pass</b> moves a student to the next belt on this list. “Classes” is how many classes a student needs <i>at that belt</i> before testing — leave blank to use the default (${D.cfg.req}).</p>
+  <div class="bed">${B.map((b,i)=>`<div class="bedr">
+    <div class="bed1"><span class="bedm"><button class="btn sm ghost" data-a="bltMv" data-i="${i}" data-n="-1" ${i?"":"disabled"} aria-label="Move ${esc(b.name)} up">↑</button><button class="btn sm ghost" data-a="bltMv" data-i="${i}" data-n="1" ${i<B.length-1?"":"disabled"} aria-label="Move ${esc(b.name)} down">↓</button></span><span class="bnum">${i+1}</span>
+    <input class="bedn" value="${esc(b.name)}" data-ch="bltName" data-i="${i}" aria-label="Belt name"><button class="btn sm ghost" data-a="bltDel" data-i="${i}" aria-label="Remove ${esc(b.name)}">✕</button></div>
+    <div class="bed2"><span class="bedc"><span class="bsw lg" style="background:${bBg(b.id)}"></span><input type="color" value="${hex(b.color)}" data-ch="bltCol" data-k="color" data-i="${i}" aria-label="Color for ${esc(b.name)}">${b.color2?`<input type="color" value="${hex(b.color2)}" data-ch="bltCol" data-k="color2" data-i="${i}" aria-label="Second color for ${esc(b.name)}"><button class="btn sm ghost" data-a="bltTwo" data-i="${i}">One color</button>`:`<button class="btn sm ghost" data-a="bltTwo" data-i="${i}">+ 2nd color</button>`}</span>
+    ${i<B.length-1?`<label class="bedq"><input type="number" min="1" value="${b.req||""}" placeholder="${D.cfg.req}" data-ch="bltReq" data-i="${i}" aria-label="Classes needed at ${esc(b.name)}"><small>classes to test</small></label>`:`<span class="bedq mut sm">Top belt</span>`}</div>
+  </div>`).join("")}</div>
+  <form class="row" data-form="bltAdd" style="margin-top:12px"><input name="v" placeholder="Add a belt (e.g. Yellow Stripe)…" style="flex:1"><input type="color" name="c" value="#888888" aria-label="Color" class="cpick"><button class="btn blu">Add</button></form>
+  <label class="row sm bedq" style="margin-top:14px">Default classes before testing <input type="number" min="1" value="${D.cfg.req}" data-ch="bltDef"></label>`)}
+function beltRe(){save();const y=$("#pan").scrollTop;beltEditor();$("#pan").scrollTop=y;if(view==="belts"||view==="settings"||view==="people")render()}
+P.beltEd=()=>beltEditor();
+IN.bltName=t=>{const v=t.value.trim();if(!v){t.value=BL()[+t.dataset.i].name;return}BL()[+t.dataset.i].name=v;beltRe()};
+IN.bltCol=t=>{BL()[+t.dataset.i][t.dataset.k]=t.value;beltRe()};
+IN.bltReq=t=>{BL()[+t.dataset.i].req=Math.max(0,parseInt(t.value)||0);beltRe();toast("Saved.")};
+IN.bltDef=t=>{D.cfg.req=Math.max(1,parseInt(t.value)||1);beltRe();toast("Saved.")};
+P.bltTwo=d=>{const b=BL()[+d.i];if(b.color2)delete b.color2;else b.color2="#111111";beltRe()};
+P.bltMv=d=>{const B=BL(),i=+d.i,j=i+(+d.n);if(j<0||j>=B.length)return;[B[i],B[j]]=[B[j],B[i]];beltRe()};
+P.bltAdd=f=>{const v=f.v.value.trim();if(!v)return;if(BL().some(b=>b.name.toLowerCase()===v.toLowerCase()))return toast("That belt is already on the list.");BL().push({id:uid("b"),name:v,color:f.c.value,req:0});beltRe();toast(`Added “${v}” at the end. Use ↑ to move it.`)};
+P.bltDel=d=>{const B=BL(),i=+d.i,b=B[i],n=D.S.filter(s=>s.belt===b.id).length;if(B.length<2)return toast("Keep at least one belt.");if(n)return toast(`${n} student${n>1?"s are":" is"} at ${b.name}. Move them to another belt first.`);B.splice(i,1);beltRe();toast(`Removed “${b.name}”.`,()=>{B.splice(i,0,b);beltRe()})};
+
+let BF="ready";
+function promote(s){const prev={belt:s.belt,since:s.since,hist:s.hist.slice()};const nx=bNext(s.belt);if(nx)s.belt=nx.id;s.since=today();s.hist.push({belt:s.belt,date:today()});D.promo.push({sid:s.id,date:today(),belt:s.belt});logH(s,`Promoted to ${bOf(s.belt).name}`);
+  return ()=>{Object.assign(s,prev);const i=D.promo.map(p=>p.sid).lastIndexOf(s.id);if(i>=0)D.promo.splice(i,1)}}
+V.belts=()=>{let L=ACT().filter(canTest);if(BF==="ready")L=L.filter(isReady);L.sort((a,b)=>sinceCount(b)-sinceCount(a));const pr=D.promo.filter(p=>p.date===today());
+  return ["Belts",`<p class="mut" style="margin:0 0 14px">Each belt needs a set number of classes since the last promotion. Tap <b>Pass</b> to move a student up one belt.</p>
+  <div class="row" style="margin-bottom:12px"><div class="seg"><button data-a="bF" data-f="ready" aria-pressed="${BF==="ready"}">Ready <span class="mut">${ACT().filter(isReady).length}</span></button><button data-a="bF" data-f="all" aria-pressed="${BF==="all"}">Everyone</button></div><button class="btn pri sp" data-a="passAll" ${ACT().some(isReady)?"":"disabled"}>Pass all ready</button></div>
+  <div class="card">${L.length?L.map(s=>{const n=sinceCount(s),R=reqOf(s);return `<div class="tcard"><div class="tname">${sw(s.belt)}<span data-a="openStudent" data-id="${s.id}" style="cursor:pointer">${esc(name(s))}<br><small class="mut" style="font-weight:500">${bName(s.belt)} → ${esc(bNext(s.belt).name)}</small></span></div><div class="tprog"><div class="bar"><i class="${n>=R?"full":""}" style="width:${Math.min(100,n/R*100)}%"></i></div><span>${n} / ${R} classes</span></div><button class="btn ${n>=R?"pri":""}" data-a="pass" data-id="${s.id}">Pass ✓</button></div>`}).join(""):'<p class="empty">No one is ready yet. Switch to “Everyone” to see progress.</p>'}</div>
+  <div class="card"><div class="ch"><h2>Promoted today</h2></div>${pr.length?`<div class="chips">${pr.map(p=>{const s=byId(p.sid);return s?`<span class="chip" style="padding-right:12px">${sw(p.belt)}${esc(name(s))} · <b style="color:var(--ok)">${bName(p.belt)}</b></span>`:""}).join("")}</div>`:'<p class="mut" style="margin:0">No promotions yet today.</p>'}</div>`,`<button class="btn" data-a="beltEd">Edit belts</button>`]};
+P.bF=d=>{BF=d.f;render()};
+P.pass=d=>{const s=byId(d.id),u=promote(s);save();render();toast(`🎉 ${name(s)} is now ${bOf(s.belt).name} Belt!`,u)};
+P.passAll=()=>{const L=ACT().filter(isReady);if(!L.length)return;sheet(`<h3 style="font-size:22px">Pass ${L.length} students?</h3><p class="mut" style="margin:0">${L.map(s=>esc(s.first)).join(", ")}</p><div class="row"><button class="btn sp" data-sx>Cancel</button><button class="btn pri" data-a="passAllGo" data-go>Pass all</button></div>`)};
+P.passAllGo=()=>{const L=ACT().filter(isReady),us=L.map(promote);save();closeSheet();render();toast(`🎉 ${L.length} students promoted.`,()=>us.reverse().forEach(u=>u()))};
+
+/* ================= CALENDAR ================= */
+const CAL={mode:"week",date:null,show:{classes:true,appts:true,events:true}};
+const weekStart=n=>{const d=parseD(today());d.setDate(d.getDate()-((d.getDay()+6)%7)+7*n);return ymd(d)};
+const wkStartOf=s=>{const d=parseD(s);d.setDate(d.getDate()-((d.getDay()+6)%7));return ymd(d)};
+const APPTC="#0e8a7a";
+function calItems(d,opt={}){const out=[],sh=CAL.show;
+  if(sh.events)D.E.filter(e=>e.date===d).forEach(e=>out.push({k:"event",t:e.start||"",e:e.end||"",title:e.title,sub:e.place||"",a:"openEvent",id:e.id,c:"var(--red)"}));
+  if(sh.appts){D.S.forEach(s=>(s.tasks||[]).filter(x=>x.date===d).forEach(x=>out.push({k:"appt",t:x.time||"",e:"",title:x.title,sub:name(s)+(x.with?" · with "+x.with:""),a:"calTask",id:s.id,done:x.done,c:APPTC})));
+    (D.appts||[]).filter(x=>x.date===d).forEach(x=>out.push({k:"appt",t:x.time||"",e:x.end||"",title:x.title,sub:[x.who,x.with&&"with "+x.with].filter(Boolean).join(" · "),a:"apptEdit",id:x.id,done:x.done,c:APPTC}));
+    D.L.filter(l=>l.trial&&l.trial.slice(0,10)===d&&l.status!=="Enrolled"&&l.status!=="Lost").forEach(l=>out.push({k:"appt",t:l.trialTime||"",e:"",title:"Trial class",sub:name(l)+" · lead",a:"openLead",id:l.id,c:"#c77700"}))}
+  if(sh.classes&&!opt.noClasses)classesOn(d).forEach(c=>out.push({k:"class",t:c.start,e:c.end,title:c.prog,sub:"",a:"editClass",id:c.id,c:prog(c.prog).color}));
+  return out.sort((x,y)=>(x.t||"00:00").localeCompare(y.t||"00:00")||(x.k==="class")-(y.k==="class"))}
+const chipH=i=>`<button class="cl ${i.k}" style="--c:${i.c}" data-a="${i.a}" data-id="${i.id}"><b style="${i.done?"text-decoration:line-through;opacity:.6":""}">${i.k==="event"?"★ ":""}${esc(i.title)}</b><span>${i.t?t12(i.t)+(i.e?" – "+t12(i.e):""):"Any time"}${i.sub?" · "+esc(i.sub):""}</span></button>`;
+V.calendar=()=>{const t=today(),d=CAL.date||t,m=CAL.mode;let range="",body="";
+  if(m==="day"){range=fmtD(d,{weekday:"long",month:"long",day:"numeric",year:"numeric"});const L=calItems(d);
+    body=`<div class="card dayv">${L.length?L.map(i=>`<div class="drow"><time>${i.t?t12(i.t):"—"}</time>${chipH(i)}</div>`).join(""):'<p class="empty">Nothing scheduled.</p>'}</div>`}
+  if(m==="week"){const ws=wkStartOf(d),days=[0,1,2,3,4,5,6].map(i=>addDays(ws,i));range=`${fmtD(days[0])} – ${fmtD(days[6],{month:"short",day:"numeric",year:"numeric"})}`;
+    body=`<div class="week">${days.map(x=>`<div class="day ${x===t?"today":""}"><h3><button class="dlink" data-a="calDay" data-d="${x}">${DAYS[parseD(x).getDay()]} <b>${parseD(x).getDate()}</b></button></h3>${calItems(x).map(chipH).join("")}</div>`).join("")}</div>`}
+  if(m==="month"){const f=parseD(d);f.setDate(1);const first=ymd(f),start=wkStartOf(first),mo=first.slice(0,7);range=fmtD(first,{month:"long",year:"numeric"});
+    const cells=[...Array(42)].map((_,i)=>addDays(start,i)),rows=cells[35].slice(0,7)>mo?5:6;
+    body=`<div class="mgrid"><div class="mhead">${["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(x=>`<span>${x}</span>`).join("")}</div><div class="mcells">${cells.slice(0,rows*7).map(x=>{const L=calItems(x,{noClasses:true}),nc=CAL.show.classes?classesOn(x).length:0;
+      return `<button class="mc ${x.slice(0,7)!==mo?"out":""} ${x===t?"today":""}" data-a="calDay" data-d="${x}"><b>${parseD(x).getDate()}</b>${L.slice(0,3).map(i=>`<span class="mi" style="--c:${i.c}">${i.t?`<i>${t12(i.t).replace(":00","").replace(" ","").toLowerCase()}</i> `:""}${esc(i.title)}</span>`).join("")}${L.length>3?`<span class="mm">+${L.length-3} more</span>`:""}${nc?`<span class="mcls">${nc} class${nc>1?"es":""}</span>`:""}<span class="mdots">${L.slice(0,4).map(i=>`<i style="background:${i.c}"></i>`).join("")}</span></button>`}).join("")}</div></div>`}
+  const isNow=m==="day"?d===t:m==="week"?wkStartOf(d)===wkStartOf(t):d.slice(0,7)===t.slice(0,7);
+  return ["Calendar",`<div class="calbar"><div class="seg">${[["day","Day"],["week","Week"],["month","Month"]].map(([k,l])=>`<button data-a="calMode" data-m="${k}" aria-pressed="${m===k}">${l}</button>`).join("")}</div>
+    <div class="row calnav"><button class="btn sm" data-a="calMove" data-n="-1" aria-label="Previous">‹</button><b>${range}</b><button class="btn sm" data-a="calMove" data-n="1" aria-label="Next">›</button>${isNow?"":'<button class="btn sm" data-a="calToday">Today</button>'}</div>
+    <div class="row calf">${[["classes","Classes"],["appts","Appointments"],["events","Events"]].map(([k,l])=>`<label class="chk"><input type="checkbox" data-ch="calShow" data-k="${k}" ${CAL.show[k]?"checked":""}><span class="dot" style="background:${k==="classes"?"#888":k==="appts"?APPTC:"var(--red)"}"></span>${l}</label>`).join("")}</div></div>
+  ${body}<p class="mut sm" style="margin-top:12px">Classes repeat every week — tap one to change it. Appointments include student tasks with a date and lead trial classes.</p>`,
+  `<button class="btn" data-a="newEvent">+ Event</button><button class="btn" data-a="newClass">+ Class</button><button class="btn pri" data-a="apptNew">+ Appointment</button>`]};
+P.calMode=d=>{CAL.mode=d.m;render()};P.calToday=()=>{CAL.date=null;render()};
+P.calDay=d=>{CAL.date=d.d;CAL.mode="day";render();scrollTo(0,0)};
+P.calMove=d=>{const n=+d.n,x=CAL.date||today();if(CAL.mode==="day")CAL.date=addDays(x,n);else if(CAL.mode==="week")CAL.date=addDays(x,7*n);else{const f=parseD(x);f.setDate(1);f.setMonth(f.getMonth()+n);CAL.date=ymd(f)}render()};
+IN.calShow=t=>{CAL.show[t.dataset.k]=t.checked;render()};
+P.calTask=d=>{PE.ptab="tasks";studentPanel(d.id);PE.ptab="tasks";render()};
+/* appointments */
+function apptForm(x){const n=!x;x=Object.assign({title:"",date:CAL.date||today(),time:"",end:"",with:me()?.name||"",who:"",notes:""},x||{});
+  panel(`<div class="ch"><h2>${n?"New appointment":"Edit appointment"}</h2><button class="btn sm" data-close>Close</button></div>
+  <form class="form" data-form="apptSave" data-id="${x.id||""}"><label><span>What <span class="req">*</span></span><input name="title" value="${esc(x.title)}" placeholder="e.g. 2nd trial class, belt test review, parent meeting"></label>
+  <div class="two"><label>Date<input name="date" type="date" value="${esc(x.date)}"></label><label>Start<input name="time" type="time" value="${esc(x.time)}"></label></div>
+  <div class="two"><label>End<input name="end" type="time" value="${esc(x.end)}"></label><label>With (staff)<input name="with" list="staffDl3" value="${esc(x.with)}"></label></div><datalist id="staffDl3">${TEAM().filter(y=>y.status==="active").map(y=>`<option value="${esc(y.name)}">`).join("")}</datalist>
+  ${n?`<label>Student (optional)<input name="stu" list="stuDl" placeholder="Type a name — adds it to their Tasks"></label><datalist id="stuDl">${ACT().map(s=>`<option value="${esc(name(s))}">`).join("")}</datalist>`:""}
+  <label>Who (if not a student)<input name="who" value="${esc(x.who)}" placeholder="e.g. new family, vendor"></label>
+  <label>Notes<textarea name="notes">${esc(x.notes||"")}</textarea></label><p class="err" id="fErr"></p>
+  <div class="row">${n?"":`<button type="button" class="btn ghost" data-a="apptDel" data-id="${x.id}" style="color:var(--red)">Delete</button><label class="chk"><input type="checkbox" name="done" ${x.done?"checked":""}> Done</label>`}<button class="btn pri sp">${n?"Add":"Save"}</button></div></form>`)}
+P.apptNew=()=>apptForm();P.apptEdit=d=>apptForm((D.appts||[]).find(x=>x.id===d.id));
+P.apptSave=f=>{const v=k=>f[k]?f[k].value.trim():"",title=v("title");if(!title)return $("#fErr").textContent="What is the appointment?";const date=f.date.value||today();
+  const stu=v("stu"),s=stu&&ACT().find(x=>name(x).toLowerCase()===stu.toLowerCase());if(stu&&!s)return $("#fErr").textContent="Pick a student from the list, or leave it blank.";
+  if(s){(s.tasks||(s.tasks=[])).push({id:uid("t"),title,date,time:f.time.value,with:v("with"),done:false});logH(s,`Appointment added: ${title}`);save();closePanel();CAL.date=date;render();return toast(`Added to ${s.first}’s tasks.`)}
+  const A=D.appts||(D.appts=[]),data={title,date,time:f.time.value,end:f.end.value,with:v("with"),who:v("who"),notes:v("notes"),done:f.done?f.done.checked:false};
+  if(f.dataset.id)Object.assign(A.find(x=>x.id===f.dataset.id),data);else A.push(Object.assign({id:uid("ap")},data));save();closePanel();CAL.date=date;render();toast("Appointment saved.")};
+P.apptDel=d=>{const A=D.appts,i=A.findIndex(x=>x.id===d.id),[x]=A.splice(i,1);save();closePanel();render();toast("Deleted.",()=>A.splice(i,0,x))};
+
+function classForm(c){const n=!c;c=Object.assign({day:1,start:"16:00",end:"16:45",prog:D.cfg.programs[0]?.name||""},c||{});
+  panel(`<div class="ch"><h2>${n?"New class":"Edit class"}</h2><button class="btn sm" data-close>Close</button></div>
+  <form class="form" data-form="saveClass" data-id="${c.id||""}"><label>Program<select name="prog">${D.cfg.programs.map(p=>`<option ${p.name===c.prog?"selected":""}>${esc(p.name)}</option>`).join("")}</select></label>
+  <label>Day<select name="day">${DAYS.map((d,i)=>`<option value="${i}" ${i===+c.day?"selected":""}>${d}</option>`).join("")}</select></label>
+  <div class="two"><label>Starts<input type="time" name="start" value="${c.start}"></label><label>Ends<input type="time" name="end" value="${c.end}"></label></div>
+  <p class="err" id="fErr"></p><div class="row">${n?"":`<button type="button" class="btn ghost" style="color:var(--red)" data-a="delClass" data-id="${c.id}">Delete</button>`}<button class="btn pri sp">${n?"Add class":"Save"}</button></div></form>`)}
+P.newClass=()=>classForm();P.editClass=d=>classForm(D.cfg.classes.find(c=>c.id===d.id));
+P.saveClass=f=>{const data={prog:f.prog.value,day:+f.day.value,start:f.start.value,end:f.end.value};if(!data.start||!data.end||data.end<=data.start)return $("#fErr").textContent="End time must be after the start time.";
+  if(f.dataset.id)Object.assign(D.cfg.classes.find(c=>c.id===f.dataset.id),data);else D.cfg.classes.push(Object.assign({id:uid("c")},data));save();closePanel();render();toast("Schedule saved.")};
+P.delClass=d=>{const i=D.cfg.classes.findIndex(c=>c.id===d.id);const [c]=D.cfg.classes.splice(i,1);save();closePanel();render();toast("Class removed.",()=>D.cfg.classes.splice(i,0,c))};
+
+/* ================= EVENTS ================= */
+let EF="up";
+V.events=()=>{const t=today();const L=D.E.filter(e=>EF==="up"?e.date>=t:e.date<t).sort((a,b)=>EF==="up"?a.date.localeCompare(b.date):b.date.localeCompare(a.date));
+  return ["Events",`<div class="row" style="margin-bottom:14px"><div class="seg"><button data-a="eF" data-f="up" aria-pressed="${EF==="up"}">Upcoming</button><button data-a="eF" data-f="past" aria-pressed="${EF==="past"}">Past</button></div></div>
+  <div class="card" style="padding:6px 18px"><div class="list">${L.length?L.map(e=>{const paid=e.rsvp.filter(r=>r.paid).length;return `<div class="li lib" data-a="openEvent" data-id="${e.id}"><div style="text-align:center;min-width:52px"><b class="disp" style="font-size:24px;color:var(--red)">${parseD(e.date).getDate()}</b><br><span class="mut sm">${fmtD(e.date,{month:"short"})}</span></div><div class="t"><b>${esc(e.title)}</b><small>${DAYS[parseD(e.date).getDay()]} · ${t12(e.start)}${e.place?" · "+esc(e.place):""}</small></div>${e.cap||e.rsvp.length?`<span class="tag b">${e.rsvp.length}${e.cap?"/"+e.cap:""}</span>`:""}${e.fee?`<span class="tag ${paid===e.rsvp.length?"g":"r"}">${paid}/${e.rsvp.length} paid</span>`:""}</div>`}).join(""):'<p class="empty">No events.</p>'}</div></div>`,`<button class="btn pri" data-a="newEvent">+ Event</button>`]};
+P.eF=d=>{EF=d.f;render()};
+function eventPanel(id){const e=D.E.find(x=>x.id===id);if(!e)return;const paid=e.rsvp.filter(r=>r.paid).length;
+  panel(`<div class="ch"><h2>${esc(e.title)}</h2><button class="btn sm" data-close>Close</button></div>
+  <dl class="dl"><dt>When</dt><dd>${fmtD(e.date,{weekday:"short",month:"short",day:"numeric"})} · ${t12(e.start)}${e.end?" – "+t12(e.end):""}</dd>${e.place?`<dt>Where</dt><dd>${esc(e.place)}</dd>`:""}${e.fee?`<dt>Fee</dt><dd>${money(e.fee)} · collected ${money(paid*e.fee)} of ${money(e.rsvp.length*e.fee)}</dd>`:""}<dt>Signed up</dt><dd>${e.rsvp.length}${e.cap?" of "+e.cap+" spots":""}</dd></dl>
+  ${e.cap?`<div class="bar"><i class="${e.rsvp.length>=e.cap?"full":""}" style="width:${Math.min(100,e.rsvp.length/e.cap*100)}%"></i></div>`:""}
+  <form class="row" data-form="rsvpAdd" data-id="${e.id}"><input name="n" list="dlStu2" placeholder="Add a student…" aria-label="Student name" style="flex:1"><button class="btn blu">Add</button></form><datalist id="dlStu2">${ACT().filter(s=>!e.rsvp.some(r=>r.sid===s.id)).map(s=>`<option value="${esc(name(s))}">`).join("")}</datalist>
+  <div class="list">${e.rsvp.map(r=>{const s=byId(r.sid);return `<div class="li">${s?sw(s.belt):""}<div class="t"><b>${esc(name(s))}</b></div>${e.fee?`<button class="btn sm ${r.paid?"":"pri"}" data-a="rsvpPaid" data-id="${e.id}" data-sid="${r.sid}">${r.paid?"Paid ✓":"Mark paid"}</button>`:""}<button class="btn sm ghost" data-a="rsvpRm" data-id="${e.id}" data-sid="${r.sid}" aria-label="Remove">✕</button></div>`}).join("")||'<p class="mut">No one yet.</p>'}</div>
+  <div class="row"><button class="btn ghost" style="color:var(--red)" data-a="delEvent" data-id="${e.id}">Delete event</button><button class="btn sp" data-a="editEvent" data-id="${e.id}">Edit</button></div>`)}
+P.openEvent=d=>eventPanel(d.id);
+function eventForm(e){const n=!e;e=Object.assign({title:"",date:today(),start:"10:00",end:"",place:"",fee:0,cap:0},e||{});
+  panel(`<div class="ch"><h2>${n?"New event":"Edit event"}</h2><button class="btn sm" data-close>Close</button></div>
+  <form class="form" data-form="saveEvent" data-id="${e.id||""}"><label>Name <span class="req">*</span><input name="title" value="${esc(e.title)}" placeholder="e.g. Parents’ Night Out"></label>
+  <label>Date<input type="date" name="date" value="${e.date}"></label><div class="two"><label>Starts<input type="time" name="start" value="${e.start}"></label><label>Ends<input type="time" name="end" value="${e.end}"></label></div>
+  <label>Place<input name="place" value="${esc(e.place)}"></label><div class="two"><label>Fee ($)<input type="number" min="0" name="fee" value="${e.fee||""}" placeholder="0 = free"></label><label>Spots<input type="number" min="0" name="cap" value="${e.cap||""}" placeholder="0 = no limit"></label></div>
+  <p class="err" id="fErr"></p><button class="btn pri">${n?"Add event":"Save"}</button></form>`)}
+P.newEvent=()=>eventForm();P.editEvent=d=>eventForm(D.E.find(e=>e.id===d.id));
+P.saveEvent=f=>{const v=k=>f[k].value.trim();if(!v("title"))return $("#fErr").textContent="Please name the event.";const data={title:v("title"),date:f.date.value||today(),start:f.start.value,end:f.end.value,place:v("place"),fee:+f.fee.value||0,cap:+f.cap.value||0};
+  let e;if(f.dataset.id){e=D.E.find(x=>x.id===f.dataset.id);Object.assign(e,data)}else{e=Object.assign({id:uid("e"),rsvp:[]},data);D.E.push(e)}save();render();eventPanel(e.id);toast("Event saved.")};
+P.rsvpAdd=f=>{const e=D.E.find(x=>x.id===f.dataset.id),v=f.n.value.trim().toLowerCase(),s=ACT().find(x=>name(x).toLowerCase()===v);if(!s)return toast("Pick a name from the list.");if(e.cap&&e.rsvp.length>=e.cap)toast("Heads up: this event is now over its spots.");e.rsvp.push({sid:s.id,paid:false});save();render();eventPanel(e.id)};
+P.rsvpPaid=d=>{const e=D.E.find(x=>x.id===d.id),r=e.rsvp.find(x=>x.sid===d.sid);r.paid=!r.paid;save();render();eventPanel(e.id)};
+P.rsvpRm=d=>{const e=D.E.find(x=>x.id===d.id),i=e.rsvp.findIndex(x=>x.sid===d.sid),[r]=e.rsvp.splice(i,1);save();render();eventPanel(e.id);toast("Removed.",()=>e.rsvp.splice(i,0,r))};
+P.delEvent=d=>{const i=D.E.findIndex(x=>x.id===d.id),[e]=D.E.splice(i,1);save();closePanel();render();toast("Event deleted.",()=>D.E.splice(i,0,e))};
+
+/* ================= MONEY ================= */
+let MM=null,MF="due";
+V.money=()=>{const mon=MM||today().slice(0,7),mDate=parseD(mon+"-01");const rows=D.S.filter(s=>stat(s)==="active"&&memOf(s)).map(s=>({s,due:memOf(s).price,paid:paidFor(s.id,mon)}));
+  const due=rows.reduce((a,r)=>a+r.due,0),got=rows.reduce((a,r)=>a+Math.min(r.paid,r.due),0),open=rows.filter(r=>r.paid<r.due);
+  const evDue=D.E.filter(e=>e.date.slice(0,7)===mon&&e.fee).reduce((a,e)=>a+e.rsvp.filter(r=>!r.paid).length*e.fee,0);
+  const L=MF==="due"?open:rows;const shift=n=>{const d=new Date(mDate);d.setMonth(d.getMonth()+n);return ymd(d).slice(0,7)};
+  return ["Money",`<div class="row" style="margin-bottom:14px"><button class="btn sm" data-a="mm" data-m="${shift(-1)}" aria-label="Previous month">‹</button><b>${mDate.toLocaleDateString("en-US",{month:"long",year:"numeric"})}</b><button class="btn sm" data-a="mm" data-m="${shift(1)}" aria-label="Next month">›</button></div>
+  <div class="kpis"><div class="kpi"><b>${money(due)}</b><span>Expected dues</span></div><div class="kpi g"><b>${money(got)}</b><span>Collected</span></div><div class="kpi r"><b>${money(due-got)}</b><span>Still open · ${open.length} students</span></div><div class="kpi"><b>${money(evDue)}</b><span>Unpaid event fees</span></div></div>
+  <div class="card" style="padding:6px 16px 10px"><div class="ch" style="margin-top:10px"><h2>Membership dues</h2><div class="seg"><button data-a="mF" data-f="due" aria-pressed="${MF==="due"}">Not paid</button><button data-a="mF" data-f="all" aria-pressed="${MF==="all"}">Everyone</button></div></div>
+  <table class="stack"><thead><tr><th>Student</th><th>Membership</th><th class="n">Due</th><th>Status</th><th></th></tr></thead><tbody>${L.length?L.map(r=>`<tr><td data-l="Student"><b data-a="openStudent" data-id="${r.s.id}" style="cursor:pointer">${esc(name(r.s))}</b></td><td data-l="Membership">${esc(r.s.mem)}</td><td class="n" data-l="Due">${money(r.due)}</td><td data-l="Status">${r.paid>=r.due?'<span class="tag g">Paid</span>':'<span class="tag r">Open</span>'}</td><td class="n">${r.paid>=r.due?"":`<button class="btn sm" data-a="markPaid" data-id="${r.s.id}" data-m="${mon}">Mark paid</button>`}</td></tr>`).join(""):'<tr><td colspan="5" class="empty">Everyone is paid up 🎉</td></tr>'}</tbody></table></div>
+  <p class="mut sm" style="margin-top:12px">Card payments and autopay stay in your payment system. Use “Mark paid” for cash or checks so this page stays right.</p>`]};
+P.mm=d=>{MM=d.m;render()};P.mF=d=>{MF=d.f;render()};
+P.markPaid=d=>{const s=byId(d.id),m=memOf(s);sheet(`<h3 style="font-size:22px">Record a payment</h3><form class="form" data-form="payGo" data-id="${s.id}" data-m="${d.m}"><p style="margin:0"><b>${esc(name(s))}</b> · ${esc(s.mem)}</p><div class="two"><label>Amount ($)<input type="number" name="amt" value="${m.price}" min="1" class="inp"></label><label>Paid by<select name="how" class="inp"><option>Cash</option><option>Check</option><option>Card at desk</option><option>Zelle / Venmo</option></select></label></div><div class="row"><button type="button" class="btn sp" data-sx>Cancel</button><button class="btn pri" data-go>Save payment</button></div></form>`)};
+P.payGo=f=>{const p={id:uid("p"),sid:f.dataset.id,month:f.dataset.m,amount:+f.amt.value||0,date:today(),method:f.how.value};D.pays.push(p);save();closeSheet();render();toast("Payment saved.",()=>{D.pays.splice(D.pays.indexOf(p),1)})};
+
+/* ================= SETTINGS ================= */
+
+/* ---- membership editor ---- */
+const LEN=[[0,"Month-to-month"],[3,"3 months"],[6,"6 months"],[12,"1 year"],[24,"2 years"]];
+const memSum=m=>{if(!m)return"";const l=+m.len||0,parts=[`${money(m.price)}/mo`];if(l)parts.push(LEN.find(x=>x[0]===l)?.[1]||l+" months");if(m.pif)parts.push(`or ${money(m.pif)} paid in full`);if(+m.cpw)parts.push(m.cpw+"×/week");if(m.active===false)parts.push("hidden");return parts.join(" · ")};
+function memEd(i){const n=i==null,m=Object.assign({name:"",price:150,len:0,pif:0,cpw:0,fee:0,sib:0,progs:[],desc:"",active:true},n?{}:D.cfg.mems[i]);
+  panel(`<div class="ch"><h2>${n?"New membership":"Edit membership"}</h2><button class="btn sm" data-close>Close</button></div>
+  <form class="form" data-form="memSave" data-i="${n?"":i}">
+  <label><span>Name <span class="req">*</span></span><input name="name" value="${esc(m.name)}" placeholder="e.g. 1 Year · 2x/week"></label>
+  <div class="two"><label>Monthly price ($)<input name="price" type="number" min="0" step="1" value="${m.price}"></label><label>Length<select name="len">${LEN.map(([v,l])=>`<option value="${v}" ${v===+m.len?"selected":""}>${l}</option>`).join("")}</select></label></div>
+  <div class="two"><label>Paid-in-full price ($, optional)<input name="pif" type="number" min="0" value="${m.pif||""}" placeholder="—"></label><label>Classes per week<input name="cpw" type="number" min="0" value="${m.cpw||""}" placeholder="Unlimited"></label></div>
+  <div class="two"><label>Sign-up / uniform fee ($)<input name="fee" type="number" min="0" value="${m.fee||""}" placeholder="0"></label><label>Sibling discount (%)<input name="sib" type="number" min="0" max="100" value="${m.sib||""}" placeholder="0"></label></div>
+  <div><span style="font-size:14px;font-weight:600">Programs this membership is for</span><div class="chips" style="margin-top:6px">${D.cfg.programs.map(p=>`<label class="chk"><input type="checkbox" name="pg" value="${esc(p.name)}" ${(m.progs||[]).includes(p.name)?"checked":""}>${esc(p.name)}</label>`).join("")}</div><small class="mut">Leave all unchecked for any program.</small></div>
+  <label>Description (what families get)<textarea name="desc" placeholder="e.g. Unlimited classes, free uniform, 10% off events">${esc(m.desc||"")}</textarea></label>
+  <label class="chk"><input type="checkbox" name="active" ${m.active!==false?"checked":""}> Offer for new sign-ups</label>
+  <p class="err" id="fErr"></p>
+  <div class="row">${n?"":`<button type="button" class="btn ghost" data-a="memDup" data-i="${i}">Duplicate</button>`}<button class="btn pri sp">${n?"Add membership":"Save"}</button></div></form>`)}
+P.memEd=d=>memEd(+d.i);P.memNew=()=>memEd(null);
+P.memDup=d=>{const m=JSON.parse(JSON.stringify(D.cfg.mems[+d.i]));let nm=m.name+" (copy)";while(D.cfg.mems.some(x=>x.name===nm))nm+="+";m.name=nm;D.cfg.mems.splice(+d.i+1,0,m);save();render();memEd(+d.i+1);toast("Duplicated.")};
+P.memSave=f=>{const v=k=>f[k].value.trim(),num=k=>Math.max(0,+f[k].value||0),i=f.dataset.i===""?null:+f.dataset.i,name=v("name");
+  if(!name)return $("#fErr").textContent="Please give it a name.";if(D.cfg.mems.some((x,j)=>j!==i&&x.name.toLowerCase()===name.toLowerCase()))return $("#fErr").textContent="Another membership has this name.";
+  const data={name,price:num("price"),len:+f.len.value,pif:num("pif"),cpw:num("cpw"),fee:num("fee"),sib:Math.min(100,num("sib")),progs:[...f.querySelectorAll("[name=pg]:checked")].map(x=>x.value),desc:v("desc"),active:f.active.checked};
+  if(i==null){D.cfg.mems.push(data);save();closePanel();render();return toast(`Added “${name}”.`)}
+  const m=D.cfg.mems[i],old=JSON.parse(JSON.stringify(m));if(old.name!==name)lRename("mems",old.name,name);Object.assign(m,data);save();closePanel();render();toast("Membership saved.",()=>{if(old.name!==name)lRename("mems",name,old.name);Object.keys(m).forEach(k=>delete m[k]);Object.assign(m,old)})};
+
+/* ---- Memberships & Programs pages ---- */
+V.memberships=()=>["Memberships",`<p class="mut sm" style="margin:0 0 12px">What families can sign up for. Changes here also show in Settings, student profiles and the Money page.</p><div style="max-width:760px">${listCard("mems")}</div>`,`<button class="btn pri" data-a="memNew">+ Membership</button>`];
+V.programs=()=>["Programs",`<p class="mut sm" style="margin:0 0 12px">Your class programs. Renaming one updates the schedule, students and attendance everywhere.</p><div style="max-width:760px">${listCard("programs")}</div>`];
+/* ---- editable lists: programs, memberships, groups, lead sources ---- */
+const LK={programs:{t:"Programs",ph:"Add a program…",help:"Classes, students and attendance use these.",noun:"students"},mems:{t:"Memberships",ph:"Add a membership…",help:"Price, length, classes per week and more — tap Edit. Monthly price is used on the Money page.",noun:"students"},groups:{t:"Groups",ph:"Add a group…",help:"Teams and lists you can email at once.",noun:"students"},agreements:{t:"Agreements & waivers",ph:"Add an agreement…",help:"Forms you send families to sign.",noun:"students"},sources:{t:"Lead sources",ph:"Add a source…",help:"Where new families heard about Alpha.",noun:"leads"}};
+const lnm=x=>typeof x==="string"?x:x.name;
+const lUse=(k,v)=>k==="agreements"?D.S.filter(s=>(s.agr||[]).some(x=>x.title===v)).length:k==="programs"?D.S.filter(s=>s.prog===v).length+D.cfg.classes.filter(c=>c.prog===v).length:k==="groups"?D.S.filter(s=>(s.groups||[]).includes(v)).length:k==="mems"?D.S.filter(s=>s.mem===v).length:D.L.filter(l=>l.source===v).length;
+const lCnt=(k,v)=>k==="mems"?`${memSum(D.cfg.mems.find(m=>m.name===v))} · ${lUse(k,v)} students`:k==="programs"?`${D.S.filter(s=>s.prog===v).length} students · ${D.cfg.classes.filter(c=>c.prog===v).length} classes/wk`:k==="sources"?`${D.L.filter(l=>l.source===v).length} leads`:`${lUse(k,v)} students`;
+function listCard(k){const arr=D.cfg[k],L=LK[k];return `<div class="card"><div class="ch"><h2>${L.t}</h2></div><p class="mut sm" style="margin:-4px 0 6px">${L.help} Tap a name to rename it.</p><div class="list">${arr.map((x,i)=>`<div class="li led">
+  <span class="bedm"><button class="btn sm ghost" data-a="lMv" data-k="${k}" data-i="${i}" data-n="-1" ${i?"":"disabled"} aria-label="Move up">↑</button><button class="btn sm ghost" data-a="lMv" data-k="${k}" data-i="${i}" data-n="1" ${i<arr.length-1?"":"disabled"} aria-label="Move down">↓</button></span>
+  ${k==="programs"?`<input type="color" class="lcol" value="${/^#[0-9a-f]{6}$/i.test(x.color)?x.color:"#888888"}" data-ch="pColor" data-i="${i}" aria-label="Color for ${esc(x.name)}">`:""}
+  <div class="t"><input class="lname" value="${esc(lnm(x))}" data-ch="lRen" data-k="${k}" data-i="${i}" aria-label="Name"><small>${lCnt(k,lnm(x))}</small></div>
+  ${k==="mems"?`<button class="btn sm" data-a="memEd" data-i="${i}">Edit</button>`:""}
+  <button class="btn sm ghost" data-a="lDel" data-k="${k}" data-i="${i}" aria-label="Remove ${esc(lnm(x))}">✕</button></div>`).join("")}</div>
+  ${k==="mems"?`<button class="btn blu" data-a="memNew" style="margin-top:8px;width:100%">+ Add membership</button>`:`<form class="row" data-form="lAdd" data-k="${k}" style="margin-top:8px"><input name="v" placeholder="${L.ph}" style="flex:1"><button class="btn blu">Add</button></form>`}</div>`}
+function lRename(k,o,n){const key={programs:"pg:",groups:"gr:",mems:"mb:"}[k];
+  if(k==="programs"){D.S.forEach(s=>{if(s.prog===o)s.prog=n});D.cfg.classes.forEach(c=>{if(c.prog===o)c.prog=n});D.A.forEach(a=>{if(a.prog===o)a.prog=n})}
+  if(k==="mems")D.S.forEach(s=>{if(s.mem===o)s.mem=n});
+  if(k==="groups")D.S.forEach(s=>{s.groups=(s.groups||[]).map(g=>g===o?n:g)});
+  if(k==="sources")D.L.forEach(l=>{if(l.source===o)l.source=n});if(k==="agreements")D.S.forEach(s=>(s.agr||[]).forEach(x=>{if(x.title===o)x.title=n}));
+  if(key){const f=x=>x===key+o?key+n:x;(D.mail||[]).forEach(m=>m.sel=(m.sel||[]).map(f));if(typeof M!=="undefined"&&M.sel)M.sel=M.sel.map(f)}}
+IN.lRen=t=>{const k=t.dataset.k,arr=D.cfg[k],i=+t.dataset.i,o=lnm(arr[i]),n=t.value.trim();if(!n||n===o){t.value=o;return}
+  if(arr.some((x,j)=>j!==i&&lnm(x).toLowerCase()===n.toLowerCase())){t.value=o;return toast("That name is already on the list.")}
+  if(typeof arr[i]==="string")arr[i]=n;else arr[i].name=n;lRename(k,o,n);save();render();toast(`Renamed to “${n}” everywhere.`,()=>{if(typeof arr[i]==="string")arr[i]=o;else arr[i].name=o;lRename(k,n,o)})};
+P.lMv=d=>{const arr=D.cfg[d.k],i=+d.i,j=i+(+d.n);if(j<0||j>=arr.length)return;[arr[i],arr[j]]=[arr[j],arr[i]];save();render()};
+
+V.settings=()=>{const cnt=(k,v)=>k==="programs"?D.S.filter(s=>s.prog===v).length:k==="groups"?D.S.filter(s=>(s.groups||[]).includes(v)).length:D.S.filter(s=>s.mem===v).length;
+  const media=D.media;
+  return ["Settings",`<div class="grid2"><div class="col">
+  ${listCard("programs")}${listCard("mems")}${listCard("groups")}${listCard("sources")}${listCard("agreements")}
+  </div><div class="col">
+  <div class="card"><div class="ch"><h2>Belts</h2><button class="btn sm" data-a="beltEd">Edit</button></div><div class="bstrip">${BL().map(b=>`<span title="${esc(b.name)}" style="background:${bBg(b.id)}"></span>`).join("")}</div><p class="mut sm" style="margin:8px 0 0">${BL().length} belts · ${esc(BL()[0]?.name||"")} → ${esc(BL()[BL().length-1]?.name||"")}. Change the order, colors and classes needed for each belt.</p></div>
+  <div class="card"><div class="ch"><h2>Kiosk mode</h2><button class="btn sm" data-a="kCode">${D.cfg.kioskCode?"Change passcode":"Set passcode"}</button></div><p class="mut sm" style="margin:0">Lock a front-desk tablet to the check-in screen. Start it from <b>Check-in → Start kiosk mode</b>. ${D.cfg.kioskCode?"Staff passcode is set.":"No staff passcode yet."}</p></div>
+  <div class="card"><div class="ch"><h2>Face check-in</h2></div><p class="mut sm" style="margin:0 0 10px"><b>${ACT().filter(hasFace).length}</b> of ${ACT().length} active students set up. Kids confirm with one tap, so a wrong match never checks in by itself.</p>
+    <div class="form"><label>How sure before asking “Is this you?”<select data-ch="faceLvl">${[["strict","Strict — fewer wrong guesses"],["normal","Normal (recommended)"],["relaxed","Relaxed — recognizes more, more wrong guesses"]].map(([v,l])=>`<option value="${v}" ${(D.cfg.faceLvl||"normal")===v?"selected":""}>${l}</option>`).join("")}</select></label></div>
+    <button class="btn sm ghost" data-a="faceWipe" style="color:var(--red);margin-top:8px">Delete all face data</button></div>
+  <div class="card"><div class="ch"><h2>Rules</h2></div><div class="form"><label>Mark as MIA after this many days away<input type="number" min="1" value="${D.cfg.mia}" data-ch="cfgNum" data-k="mia"></label></div></div>
+  <div class="card"><div class="ch"><h2>Library</h2><label class="btn sm" for="upl">Upload</label><input type="file" id="upl" data-ch="upload" multiple hidden accept="image/*,.pdf,.docx,.doc"></div>
+    <p class="mut sm" style="margin:0 0 10px">Logos, flyers and forms to reuse in emails. Prototype keeps files on this device (up to 1 MB each).</p>
+    <div class="media">${media.map(m=>`<div class="mi"><div class="th">${m.type.startsWith("image/")?`<img src="${m.data}" alt="${esc(m.name)}">`:"📄"}</div><div class="c"><span title="${esc(m.name)}">${esc(m.name)}</span><button data-a="fDel" data-id="${m.id}" aria-label="Delete ${esc(m.name)}">✕</button></div></div>`).join("")||'<p class="mut sm">No files yet.</p>'}</div></div>
+  ${CLOUD?(D.S.length?"":`<div class="card"><div class="ch"><h2>Try it with sample data</h2></div><p class="mut sm" style="margin:0 0 10px">No students yet. Load made-up students, leads and attendance to try AMA Hub. Delete them before adding real families.</p><button class="btn" data-a="cloudSample">Load sample data</button></div>`):`<div class="card"><div class="ch"><h2>Sample data</h2></div><p class="mut sm" style="margin:0 0 10px">Everything here is made up and saved only on this device.</p><button class="btn" data-a="resetAll">Reset sample data</button></div>`}
+  </div></div>`]};
+P.lAdd=f=>{const k=f.dataset.k,v=f.v.value.trim();if(!v)return;const arr=D.cfg[k],nm=x=>typeof x==="string"?x:x.name;if(arr.some(x=>nm(x).toLowerCase()===v.toLowerCase()))return toast("That’s already on the list.");arr.push(k==="programs"?{name:v,color:"#888888"}:k==="mems"?{name:v,price:150}:v);save();render();toast("Added.")};
+P.lDel=d=>{const k=d.k,arr=D.cfg[k],i=+d.i,x=arr[i],n=lUse(k,lnm(x));if(k==="programs"&&arr.length<2)return toast("Keep at least one program.");
+  if(n)return sheet(`<h3 style="font-size:22px">Remove “${esc(lnm(x))}”?</h3><p class="mut" style="margin:0">It’s still used: ${lCnt(k,lnm(x))}. They keep the old name until you change them${k==="programs"?" (and its classes stay on the schedule)":""}.</p><div class="row"><button class="btn sp" data-sx>Cancel</button><button class="btn pri" data-a="lDelGo" data-k="${k}" data-i="${i}" data-go>Remove</button></div>`);
+  P.lDelGo(d)};
+P.lDelGo=d=>{const arr=D.cfg[d.k],i=+d.i,[x]=arr.splice(i,1);closeSheet();save();render();toast(`Removed “${lnm(x)}”.`,()=>arr.splice(i,0,x))};
+IN.pColor=t=>{D.cfg.programs[+t.dataset.i].color=t.value;save()};
+IN.mPrice=t=>{D.cfg.mems[+t.dataset.i].price=Math.max(0,+t.value||0);save();toast("Price saved.")};
+IN.cfgNum=t=>{const n=Math.max(1,parseInt(t.value)||1);D.cfg[t.dataset.k]=n;save();toast("Saved.")};
+IN.upload=t=>{[...t.files].forEach(f=>{if(f.size>(CLOUD?6.5e5:1e6))return toast(f.name+" is over 1 MB.");const r=new FileReader();r.onload=()=>{D.media.unshift({id:uid("f"),name:f.name,type:f.type||"",size:f.size,data:r.result,added:today()});save();render()};r.readAsDataURL(f)})};
+P.fDel=d=>{const i=D.media.findIndex(m=>m.id===d.id),[m]=D.media.splice(i,1);save();render();toast("File deleted.",()=>D.media.splice(i,0,m))};
+P.resetAll=()=>sheet(`<h3 style="font-size:22px">Reset sample data?</h3><p class="mut" style="margin:0">All changes on this device go back to the starting sample.</p><div class="row"><button class="btn sp" data-sx>Cancel</button><button class="btn pri" data-a="resetGo" data-go>Reset</button></div>`);
+P.cloudSample=()=>{if(D.S.length)return toast("You already have students.");const x=seed();["S","A","L","E","pays","subs"].forEach(k=>D[k]=x[k]||[]);migrate();save();render();toast("Sample data loaded.")};
+P.resetGo=()=>{const keep={team:D.team,code:D.cfg.kioskCode};D=seed();migrate();D.team=keep.team||[];if(keep.code)D.cfg.kioskCode=keep.code;save();closeSheet();render();toast("Sample data reset.")};
+
+/* ================= MESSAGES (email) ================= */
+const M={sel:["st:active"],pick:false,file:"",sms:false,later:false,hist:"all",editing:null,sub:"",body:"",smsTx:"",when:""};
+V.messages=()=>["Messages",`<div class="mail">
+  <p class="mut sm" style="margin:0">Prototype: emails are saved to History but not really sent yet.</p>
+  <div class="mcard">
+    <div class="mrow"><span class="lab">To</span><div class="to" id="mTo"></div></div><p class="cnt" id="mCnt"></p><div class="pick" id="mPick"></div>
+    <div class="mrow"><label for="mSub">Subject</label><input type="text" id="mSub" maxlength="255" placeholder="What’s this email about?" data-in="mSub"></div>
+    <div class="tb"><button data-a="mCmd" data-c="bold" title="Bold"><b>B</b></button><button data-a="mCmd" data-c="italic" title="Italic"><i>I</i></button><button data-a="mCmd" data-c="underline" title="Underline"><u>U</u></button><span class="sep"></span><button data-a="mCmd" data-c="insertUnorderedList" title="Bullet list">•≡</button><button data-a="mCmd" data-c="insertOrderedList" title="Numbered list">1.</button><button data-a="mCmd" data-c="link" title="Add link">🔗</button><button data-a="mCmd" data-c="image" title="Add picture">🖼</button><button data-a="mCmd" data-c="removeFormat" title="Clear formatting">⌫</button><span class="sep"></span><button class="tag2" data-a="mTag" data-t="{first_name}">+ First name</button><button class="tag2" data-a="mTag" data-t="{parent_name}">+ Parent name</button></div>
+    <div class="linkbar" id="mLink"><input id="mLinkIn" type="url" placeholder="https://…" aria-label="Link address"><button class="btn blu" data-a="mLinkOk">Add link</button></div>
+    <div class="ed" id="mEd" contenteditable="true" data-ph="Write your message…" role="textbox" aria-multiline="true" aria-label="Message" data-in="mBody"></div>
+    <div class="opts"><label class="opt" for="mFile">📎 <span id="mFileN">Attach a file</span></label><input type="file" id="mFile" hidden data-ch="mFile"><button class="opt" data-a="mSmsT" id="mSmsT" aria-pressed="false">💬 Also text</button><button class="opt" data-a="mLaterT" id="mLaterT" aria-pressed="false">⏰ Send later</button><input type="datetime-local" id="mWhen" hidden data-in="mWhen" style="min-height:36px;border:1px solid var(--line);border-radius:99px;padding:0 10px;background:var(--bg);width:auto"></div>
+    <div class="sms" id="mSms"><textarea id="mSmsTx" maxlength="100" placeholder="Short text message (100 characters)" data-in="mSmsTx"></textarea><div class="mut sm" style="text-align:right"><span id="mSmsN">0</span> / 100</div></div>
+  </div>
+  <div class="acts"><button class="btn" data-a="mClear">Clear</button><button class="btn" data-a="mDraft">Save draft</button><button class="btn" data-a="mPrev">Preview</button><button class="btn pri" data-a="mSend" id="mSend">Send</button></div>
+  <div class="mcard hist2"><div class="ch" style="padding:14px 16px 0;margin:0"><h2>History</h2><div class="seg">${[["all","All"],["sent","Sent"],["sched","Scheduled"],["draft","Drafts"]].map(([k,l])=>`<button data-a="mH" data-h="${k}" aria-pressed="${M.hist===k}">${l}</button>`).join("")}</div></div><div id="mHist" style="padding-top:6px"></div></div>
+</div>`];
+const SECT=()=>[["Students",S_STAT.map(([v,l])=>["st:"+v,l])],["Programs",D.cfg.programs.map(p=>["pg:"+p.name,p.name])],["Groups",D.cfg.groups.map(g=>["gr:"+g,g])],["Memberships",D.cfg.mems.map(m=>["mb:"+m.name,m.name])],["Leads",L_STAT.map(p=>["ld:"+p,p])],["Events",D.E.filter(e=>e.date>=today()).map(e=>["ev:"+e.id,e.title])]];
+const selLabel=k=>{const t=k.slice(0,2),v=k.slice(3);return t==="st"?(S_STAT.find(x=>x[0]===v)||[,v])[1]+" students":t==="ld"?"Leads: "+v:t==="ev"?"Event: "+(D.E.find(e=>e.id===v)?.title||"?"):v};
+function recips(){const out=[];const add=p=>{if(!out.includes(p))out.push(p)};
+  for(const k of M.sel){const t=k.slice(0,2),v=k.slice(3);
+    if(t==="st")D.S.filter(s=>stat(s)===v).forEach(add);if(t==="pg")ACT().filter(s=>s.prog===v).forEach(add);if(t==="gr")ACT().filter(s=>(s.groups||[]).includes(v)).forEach(add);if(t==="mb")ACT().filter(s=>s.mem===v).forEach(add);if(t==="ld")D.L.filter(l=>l.status===v).forEach(add);if(t==="ev")(D.E.find(e=>e.id===v)?.rsvp||[]).map(r=>byId(r.sid)).filter(Boolean).forEach(add)}
+  const fam={};out.forEach(p=>{const key=(p.email||"").toLowerCase()||"no:"+p.phone;(fam[key]=fam[key]||{email:p.email,parent:p.parent,kids:[]}).kids.push(p)});return {people:out,fams:Object.values(fam)}}
+function mTo(){if(!$("#mTo"))return;
+  $("#mTo").innerHTML=M.sel.map(k=>`<span class="pill">${esc(selLabel(k))}<button data-a="mUnsel" data-k="${esc(k)}" aria-label="Remove">✕</button></span>`).join("")+`<button class="addto" data-a="mPickT" aria-expanded="${M.pick}">${M.pick?"Done":"+ Add"}</button>`;
+  const r=recips(),noE=r.fams.filter(f=>!f.email).length,ok=r.fams.length-noE;
+  $("#mCnt").innerHTML=M.sel.length?`<b>${ok}</b> famil${ok===1?"y":"ies"} will get this (${r.people.length} people)${noE?` · <span style="color:var(--red)">${noE} without email</span>`:""} · <button data-a="mWho">See who</button>`:"Pick who should get this email.";
+  $("#mPick").classList.toggle("on",M.pick);$("#mPick").innerHTML=M.pick?SECT().filter(x=>x[1].length).map(([h,items])=>`<div><h4>${h}</h4><div class="chips">${items.map(([k,l])=>`<button data-a="mSel" data-k="${esc(k)}" aria-pressed="${M.sel.includes(k)}">${esc(l)}</button>`).join("")}</div></div>`).join(""):""}
+function mInit(){$("#mSub").value=M.sub;$("#mEd").innerHTML=M.body;$("#mSmsTx").value=M.smsTx;$("#mSmsN").textContent=M.smsTx.length;$("#mSms").classList.toggle("on",M.sms);$("#mSmsT").setAttribute("aria-pressed",M.sms);$("#mLaterT").setAttribute("aria-pressed",M.later);$("#mWhen").hidden=!M.later;$("#mWhen").value=M.when;$("#mSend").textContent=M.later?"Schedule":"Send";$("#mFileN").textContent=M.file||"Attach a file";mTo();mHist()}
+IN.mSub=t=>M.sub=t.value;IN.mBody=t=>M.body=t.innerHTML;IN.mSmsTx=t=>{M.smsTx=t.value;$("#mSmsN").textContent=t.value.length};IN.mWhen=t=>M.when=t.value;
+IN.mFile=t=>{const f=t.files[0];M.file=f?f.name:"";$("#mFileN").textContent=M.file||"Attach a file"};
+P.mPickT=()=>{M.pick=!M.pick;mTo()};P.mUnsel=d=>{M.sel=M.sel.filter(k=>k!==d.k);mTo()};P.mSel=d=>{const i=M.sel.indexOf(d.k);i<0?M.sel.push(d.k):M.sel.splice(i,1);mTo()};
+P.mWho=()=>{const r=recips();sheet(`<div class="ch"><h2>Who gets this</h2><button class="btn sm" data-sx>Close</button></div><div class="list">${r.fams.map(f=>`<div class="li"><div class="t"><b>${esc(f.kids.map(k=>k.first).join(" & "))} ${esc(f.kids[0].last)}</b><small>${f.email?esc(f.email):'<span style="color:var(--red)">No email on file</span>'}</small></div></div>`).join("")}</div>`)};
+let savedRange=null;
+P.mCmd=d=>{const ed=$("#mEd"),c=d.c;
+  if(c==="link"){const sel=getSelection();savedRange=sel.rangeCount&&ed.contains(sel.anchorNode)?sel.getRangeAt(0).cloneRange():null;$("#mLink").classList.toggle("on");if($("#mLink").classList.contains("on"))$("#mLinkIn").focus();return}
+  if(c==="image"){if(D.media.some(m=>m.type.startsWith("image/"))){sheet(`<div class="ch"><h2>Add a picture</h2><button class="btn sm" data-sx>Close</button></div><div class="media">${D.media.filter(m=>m.type.startsWith("image/")).map(m=>`<button class="mi" data-a="mImg" data-id="${m.id}" style="padding:0;cursor:pointer"><div class="th"><img src="${m.data}" alt=""></div><div class="c"><span>${esc(m.name)}</span></div></button>`).join("")}</div><button class="btn" data-a="mImgUp">Upload a new picture</button>`);return}return P.mImgUp()}
+  ed.focus();document.execCommand(c,false,null);M.body=ed.innerHTML};
+P.mImgUp=()=>{closeSheet();const f=document.createElement("input");f.type="file";f.accept="image/*";f.onchange=()=>{const x=f.files[0];if(!x)return;if(x.size>1.5e6)return toast("Please pick a picture under 1.5 MB.");const r=new FileReader();r.onload=()=>{$("#mEd").focus();document.execCommand("insertImage",false,r.result);M.body=$("#mEd").innerHTML};r.readAsDataURL(x)};f.click()};
+P.mImg=d=>{const m=D.media.find(x=>x.id===d.id);closeSheet();$("#mEd").focus();document.execCommand("insertImage",false,m.data);M.body=$("#mEd").innerHTML};
+P.mLinkOk=()=>{let u=$("#mLinkIn").value.trim();if(!u)return;if(!/^https?:\/\//i.test(u))u="https://"+u;const ed=$("#mEd");ed.focus();if(savedRange){const sel=getSelection();sel.removeAllRanges();sel.addRange(savedRange)}
+  if(getSelection().isCollapsed)document.execCommand("insertHTML",false,`<a href="${esc(u)}">${esc(u)}</a>`);else document.execCommand("createLink",false,u);$("#mLinkIn").value="";$("#mLink").classList.remove("on");M.body=ed.innerHTML};
+document.addEventListener("keydown",e=>{if(e.target.id==="mLinkIn"&&e.key==="Enter"){e.preventDefault();P.mLinkOk()}});
+P.mTag=d=>{$("#mEd").focus();document.execCommand("insertText",false,d.t);M.body=$("#mEd").innerHTML};
+P.mSmsT=()=>{M.sms=!M.sms;$("#mSmsT").setAttribute("aria-pressed",M.sms);$("#mSms").classList.toggle("on",M.sms)};
+P.mLaterT=()=>{M.later=!M.later;$("#mLaterT").setAttribute("aria-pressed",M.later);$("#mWhen").hidden=!M.later;$("#mSend").textContent=M.later?"Schedule":"Send"};
+function cleanHTML(h){const t=document.createElement("div");t.innerHTML=h;t.querySelectorAll("script,style,iframe,object,embed,form").forEach(x=>x.remove());t.querySelectorAll("*").forEach(x=>[...x.attributes].forEach(a=>{if(/^on/i.test(a.name)||((a.name==="href"||a.name==="src")&&/^\s*javascript:/i.test(a.value)))x.removeAttribute(a.name)}));return t.innerHTML}
+const merge=(h,f)=>h.replaceAll("{first_name}",esc(f.kids.map(x=>x.first).join(" & "))).replaceAll("{parent_name}",esc(f.parent||"Parent"));
+function mShow(send){const r=recips(),body=cleanHTML(M.body),probs=[];
+  if(!r.fams.length)probs.push("Pick who should get it.");if(!M.sub.trim())probs.push("Add a subject.");if(!$("#mEd").textContent.trim()&&!$("#mEd").querySelector("img"))probs.push("Write a message.");if(M.later&&!M.when)probs.push("Pick when to send it.");
+  if(send&&probs.length)return toast(probs.join(" "));
+  const f=r.fams.find(x=>x.email)||{kids:[{first:"Mia",last:"Park"}],parent:"Jenny Park"};const when=M.later&&M.when?new Date(M.when).toLocaleString("en-US",{weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):"";
+  sheet(`<div class="ch"><h2>${send?(M.later?"Schedule this email?":"Send this email?"):"Preview"}</h2><button class="btn sm" data-sx>Close</button></div>
+  <p class="sm mut" style="margin:0">As ${esc(f.kids.map(x=>x.first).join(" & "))}’s family will see it · goes to <b>${r.fams.filter(x=>x.email).length}</b> families${when?` · <b>${esc(when)}</b>`:""}</p>
+  <div class="mailprev"><div class="h"><img src="logo.png" alt=""><b>Alpha Martial Arts</b></div><p style="margin:0 0 10px;font-weight:700">${esc(M.sub||"(no subject)")}</p><div>${merge(body,f)||'<span style="color:#888">(empty message)</span>'}</div>${M.file?`<p style="margin:12px 0 0;font-size:14px">📎 ${esc(M.file)}</p>`:""}<p style="margin:16px 0 0;font-size:12px;color:#888">Alpha Martial Arts · Livermore · Unsubscribe</p></div>
+  ${M.sms&&M.smsTx.trim()?`<div class="mut sm">💬 Text: “${esc(M.smsTx.trim())}”</div>`:""}
+  ${send?`<div class="row"><button class="btn sp" data-sx>Back</button><button class="btn pri" data-a="mGo" data-go>${M.later?"Schedule":"Send now"}</button></div><p class="mut sm" style="margin:0">Prototype: saves to History only.</p>`:""}`)}
+P.mPrev=()=>mShow(false);P.mSend=()=>mShow(true);
+P.mGo=()=>{const st=M.later?"sched":"sent";mSave(st);closeSheet();mClear();toast(st==="sent"?"Saved to History as sent (prototype).":"Scheduled (prototype).")};
+P.mDraft=()=>{mSave("draft");toast("Draft saved.")};
+P.mClear=()=>{mClear();toast("Cleared.")};
+function mSave(st){const r=recips();const m={id:M.editing||uid("m"),status:st,sel:M.sel.slice(),sub:M.sub.trim(),body:cleanHTML(M.body),file:M.file,sms:M.sms?M.smsTx.trim():"",when:M.later?M.when:"",at:nowTs(),n:r.fams.filter(f=>f.email).length};
+  const i=D.mail.findIndex(x=>x.id===m.id);i>=0?D.mail[i]=m:D.mail.unshift(m);M.editing=st==="draft"?m.id:null;save();mHist()}
+function mClear(){Object.assign(M,{sel:["st:active"],pick:false,file:"",sms:false,later:false,editing:null,sub:"",body:"",smsTx:"",when:""});if(view==="messages")mInit()}
+function mHist(){const el=$("#mHist");if(!el)return;const L=D.mail.filter(m=>M.hist==="all"||m.status===M.hist),lab={sent:"Sent",sched:"Scheduled",draft:"Draft"};
+  el.innerHTML=L.length?L.map(m=>`<div class="row"><b>${esc(m.sub||"(no subject)")}</b><span class="st ${m.status}">${lab[m.status]}</span><small>${m.status==="sched"&&m.when?"Sends "+esc(new Date(m.when).toLocaleString("en-US",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})):fmtD(m.at)+" · "+tsTime(m.at)} · ${m.n} families · ${m.sel.map(selLabel).map(esc).join(", ")}</small><span style="display:flex;gap:4px"><button class="btn sm" data-a="mOpen" data-id="${m.id}">${m.status==="draft"?"Open":"Reuse"}</button><button class="btn sm" data-a="mDel" data-id="${m.id}" aria-label="Delete">✕</button></span></div>`).join(""):'<p class="empty">Nothing here yet.</p>'}
+P.mH=d=>{M.hist=d.h;document.querySelectorAll("[data-a=mH]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.h===d.h));mHist()};
+P.mOpen=d=>{const m=D.mail.find(x=>x.id===d.id);if(!m)return;Object.assign(M,{sel:m.sel.slice(),sub:m.sub,body:cleanHTML(m.body),file:m.file?m.file+" (attach again)":"",sms:!!m.sms,smsTx:m.sms||"",later:false,when:"",editing:m.status==="draft"?m.id:null,pick:false});mInit();scrollTo(0,0);toast(m.status==="draft"?"Draft opened.":"Copied into a new email.")};
+P.mDel=d=>{const i=D.mail.findIndex(x=>x.id===d.id);if(i<0)return;const [g]=D.mail.splice(i,1);save();mHist();toast("Deleted.",()=>{D.mail.splice(i,0,g);mHist()})};
+
+/* ================= FORMS & LANDING PAGES ================= */
+const FT=[["text","Short answer"],["long","Paragraph"],["email","Email"],["phone","Phone"],["select","Dropdown"],["yesno","Yes / No"],["date","Date"],["number","Number"],["check","Checkbox"]];
+const ftName=t=>t==="name"?"Name":(FT.find(x=>x[0]===t)||[,t])[1];
+function seedForms(t){
+  const fid=()=>uid("q");
+  const inq={id:"f1",title:"Inquiry",status:"active",created:addDays(t,-60),toLead:true,fields:[{id:"n",type:"name",label:"Student’s name",req:true},{id:fid(),type:"email",label:"Email",req:true},{id:fid(),type:"phone",label:"Phone number",req:true,sms:true},{id:"age",type:"text",label:"Student’s age",req:true},{id:fid(),type:"select",label:"How did you hear about us?",req:false,opts:["Google","Instagram","Friend or family","Walked by","Event"]},{id:fid(),type:"long",label:"Anything we should know?",req:false}]};
+  const bd={id:"f2",title:"Birthday Party RSVP",status:"active",created:addDays(t,-16),toLead:true,fields:[{id:"n",type:"name",label:"Child’s name & age",req:true},{id:fid(),type:"email",label:"Email",req:true},{id:fid(),type:"phone",label:"Phone number",req:true,sms:false},{id:"par",type:"text",label:"Parent’s name",req:true},{id:fid(),type:"text",label:"2nd sibling name & age (only if coming)",req:false},{id:fid(),type:"yesno",label:"Will your child attend?",req:true}]};
+  const pages=[
+    {id:"p1",title:"Free Trial Class",status:"active",created:addDays(t,-45),formId:"f1",headline:"Try a free class at Alpha!",desc:"<p>Confidence, focus and respect — taught one kick at a time. Book a <b>free 30-minute trial class</b> for ages 4 and up.</p><ul><li>Small classes with certified instructors</li><li>Family-run dojang in downtown Livermore</li><li>No uniform needed for the trial</li></ul>",img:"",fee:0,agree:{on:false,text:""},thanks:"Thank you! We’ll call you within one day to pick a trial time.",redirect:"",notify:true},
+    {id:"p2",title:"Birthday Party",status:"active",created:addDays(t,-16),formId:"f2",headline:"You’re invited to a Taekwondo birthday party! 🎉",desc:"<p>Games, board breaking and cake at Alpha Martial Arts. Please RSVP by the date on your invitation.</p>",img:"",fee:0,agree:{on:true,text:"I give permission for my child to take part in martial arts activities and understand the risks of physical activity."},thanks:"Thanks for your RSVP! See you at the party.",redirect:"",notify:true},
+    {id:"p3",title:"Winter Day Camp",status:"active",created:addDays(t,-5),formId:"f1",headline:"Winter Day Camp",desc:"<p>A full day of Taekwondo, games and crafts while school is out.</p>",img:"",fee:65,agree:{on:true,text:"I agree to the camp rules and the activity waiver."},thanks:"You’re signed up! We’ll email the camp details.",redirect:"",notify:true}];
+  const subs=[];const nm=[["Liam Carter","8","carter.fam@example.com","925-555-3101","Google"],["Zara Ahmed","6","ahmed.home@example.com","925-555-3102","Instagram"],["Owen Price","11","price.o@example.com","925-555-3103","Friend or family"]];
+  nm.forEach((x,i)=>{const f=inq.fields;subs.push({id:uid("u"),formId:"f1",pageId:"p1",at:addDays(t,-i*4)+"T1"+i+":2"+i,vals:{n:x[0],[f[1].id]:x[2],[f[2].id]:x[3],age:x[1],[f[4].id]:x[4],[f[5].id]:""},amount:0})});
+  [["Jules Martin, 7","martin.j@example.com","925-555-3201","Ana Martin","Yes"],["Poppy Wells, 6","wells@example.com","925-555-3202","Dan Wells","Yes"]].forEach((x,i)=>{const f=bd.fields;subs.push({id:uid("u"),formId:"f2",pageId:"p2",at:addDays(t,-2-i)+"T15:1"+i,vals:{n:x[0],[f[1].id]:x[1],[f[2].id]:x[2],par:x[3],[f[4].id]:"",[f[5].id]:x[4]},amount:0,agreed:true})});
+  return {forms:[inq,bd],pages,subs};
+}
+function ensureForms(){if(!D.forms){const x=seedForms(today());Object.assign(D,x)}}
+const formOf=id=>D.forms.find(f=>f.id===id);
+const pageOf=id=>D.pages.find(p=>p.id===id);
+const subsOf=(k,id)=>D.subs.filter(s=>s[k]===id).sort((a,b)=>b.at.localeCompare(a.at));
+const fVal=(f,s,type)=>{const q=f.fields.find(x=>x.type===type);return q?(s.vals[q.id]||""):""};
+
+/* ---- list ---- */
+const FO={tab:"pages",st:"active",open:null,openType:null,edit:null};
+V.forms=()=>{ensureForms();
+  if(FO.edit)return FO.edit.kind==="form"?formEditor():pageEditor();
+  if(FO.open)return FO.openType==="form"?formDetail(FO.open):pageDetail(FO.open);
+  const segT=`<div class="seg"><button data-a="foTab" data-t="pages" aria-pressed="${FO.tab==="pages"}">Landing pages</button><button data-a="foTab" data-t="forms" aria-pressed="${FO.tab==="forms"}">Forms</button></div>`;
+  if(FO.tab!=="pages"&&FO.tab!=="forms")FO.tab="pages";
+  const list=FO.tab==="pages"?D.pages:D.forms;const L=list.filter(x=>x.status===FO.st);
+  const card=x=>{const n=FO.tab==="pages"?subsOf("pageId",x.id).length:subsOf("formId",x.id).length;const sub=FO.tab==="pages"?`Form: ${esc(formOf(x.formId)?.title||"—")}${x.fee?" · "+money(x.fee):""}`:`${x.fields.length} questions${x.toLead?" · adds to Leads":""}`;
+    return `<div class="li lib foli" data-a="foOpen" data-id="${x.id}" style="padding:14px 8px"><div class="t"><b style="font-size:17px">${esc(x.title)}</b><small>${sub} · created ${fmtD(x.created,{month:"short",day:"numeric",year:"numeric"})}</small></div><span class="tag ${n?"b":"n"}">${n} ${FO.tab==="pages"?"sign-ups":"answers"}</span>
+    <span class="row fobtn"><button class="btn sm" data-a="foShare" data-id="${x.id}" data-k="${FO.tab==="pages"?"p":"f"}">Share</button>${FO.tab==="pages"?`<button class="btn sm" data-a="foGo" data-h="k-${x.id}" title="Open in kiosk mode">Kiosk</button>`:""}<button class="btn sm" data-a="foGo" data-h="${FO.tab==="pages"?"p":"f"}-${x.id}">Open</button></span></div>`};
+  return ["Lead Capture",`<div class="row" style="margin-bottom:14px">${segT}
+    <div class="seg sp"><button data-a="foSt" data-s="active" aria-pressed="${FO.st==="active"}">Active ${list.filter(x=>x.status==="active").length}</button><button data-a="foSt" data-s="off" aria-pressed="${FO.st==="off"}">Off ${list.filter(x=>x.status!=="active").length}</button></div></div>
+  <p class="mut sm" style="margin:0 0 12px">${FO.tab==="pages"?"A landing page is a web page with a picture, a short story and a form — share the link or open it on a tablet in kiosk mode.":"A form is the set of questions. Put it on a landing page, or on your website."}</p>
+  <div class="card" style="padding:4px 14px"><div class="list">${L.map(card).join("")||'<p class="empty">Nothing here yet.</p>'}</div></div>`,
+  `<button class="btn pri" data-a="${FO.tab==="pages"?"newPage":"newForm"}">+ ${FO.tab==="pages"?"Landing page":"Form"}</button>`]};
+P.foTab=d=>{FO.tab=d.t;render()};P.foSt=d=>{FO.st=d.s;render()};
+P.foOpen=(d,b,e)=>{if(e.target.closest("button"))return;FO.open=d.id;FO.openType=FO.tab==="pages"?"page":"form";render();scrollTo(0,0)};
+P.foBack=()=>{FO.open=null;FO.edit=null;render();scrollTo(0,0)};
+P.foGo=d=>{location.hash=d.h};
+
+/* ---- share ---- */
+P.foShare=d=>{const base="https://alphamartialarts.github.io/ama-hub/",h=(d.k==="p"?"p-":"f-")+d.id,x=d.k==="p"?pageOf(d.id):formOf(d.id);
+  const link=base+"#"+h,emb=`<iframe src="${base}#f-${d.k==="p"?x.formId:d.id}" style="width:100%;min-height:640px;border:0" title="${esc(x.title)}"></iframe>`;
+  sheet(`<div class="ch"><h2>Share “${esc(x.title)}”</h2><button class="btn sm" data-sx>Close</button></div>
+  <label class="sm" style="font-weight:600">Link — for texts, emails and Instagram<div class="row" style="margin-top:4px"><input class="inp" readonly value="${esc(link)}" style="flex:1" id="shL"><button class="btn" data-a="copy" data-t="shL">Copy</button></div></label>
+  <label class="sm" style="font-weight:600">Embed code — paste into your website<div class="row" style="margin-top:4px;align-items:start"><textarea class="inp" readonly id="shE" style="flex:1;min-height:86px;padding:10px;font:13px/1.4 ui-monospace,monospace">${esc(emb)}</textarea><button class="btn" data-a="copy" data-t="shE">Copy</button></div></label>
+  <div class="row"><button class="btn blu" data-a="foGo" data-h="${h}" data-sx>Open it here</button></div>
+  <p class="mut sm" style="margin:0">Prototype: the link and code start working once we publish AMA Hub to the web and connect it to Google Sheets. “Open it here” works now.</p>`)};
+P.copy=d=>{const el=$("#"+d.t);el.select();(navigator.clipboard?navigator.clipboard.writeText(el.value):Promise.reject()).then(()=>toast("Copied."),()=>{try{document.execCommand("copy");toast("Copied.")}catch(e){toast("Select the text and copy it.")}})};
+
+/* ---- submissions ---- */
+function subCard(s,f,showPage){const p=s.pageId&&pageOf(s.pageId),nm=s.vals.n||"(no name)",l=s.leadId&&lead(s.leadId);
+  return `<details class="sub"><summary><span class="av">${esc(nm.trim()[0]||"?").toUpperCase()}</span><span class="t"><b>${esc(nm)}</b><small>${fmtD(s.at,{month:"short",day:"numeric",year:"numeric"})} · ${tsTime(s.at)}${showPage&&p?" · "+esc(p.title):""}</small></span>${l?`<span class="tag b">Lead</span>`:""}${p&&p.fee?`<span class="tag ${s.paid?"g":"r"}">${money(s.amount||p.fee)} ${s.paid?"paid":"due"}</span>`:""}</summary>
+  <dl class="dl" style="margin:8px 0 4px 46px">${f.fields.filter(q=>q.id!=="n").map(q=>`<dt>${esc(q.label)}</dt><dd>${s.vals[q.id]?esc(s.vals[q.id]):'<span class="mut" style="font-weight:400">—</span>'}</dd>`).join("")}${s.agreed?`<dt>Agreement</dt><dd>✓ Agreed</dd>`:""}</dl>
+  <div class="row" style="margin:6px 0 4px 46px">${l?`<button class="btn sm" data-a="openLead" data-id="${l.id}">Open lead</button>`:`<button class="btn sm" data-a="subLead" data-id="${s.id}">Add to Leads</button>`}${p&&p.fee&&!s.paid?`<button class="btn sm" data-a="subPaid" data-id="${s.id}">Mark paid</button>`:""}<button class="btn sm ghost" data-a="subDel" data-id="${s.id}" style="color:var(--red)">Delete</button></div></details>`}
+function csvOf(f,subs){const q=f.fields,row=a=>a.map(v=>`"${String(v??"").replace(/"/g,'""')}"`).join(",");return [row(["Submitted",...q.map(x=>x.label)]),...subs.map(s=>row([s.at.replace("T"," "),...q.map(x=>s.vals[x.id]||"")]))].join("\n")}
+P.subCsv=d=>{const f=formOf(d.f),subs=d.p?subsOf("pageId",d.p):subsOf("formId",d.f);sheet(`<div class="ch"><h2>Export</h2><button class="btn sm" data-sx>Close</button></div><p class="mut sm" style="margin:0">Copy this and paste it into Google Sheets or Excel.</p><textarea class="inp" id="csvT" readonly style="min-height:200px;padding:10px;font:12px/1.4 ui-monospace,monospace">${esc(csvOf(f,subs))}</textarea><div class="row"><button class="btn pri sp" data-a="copy" data-t="csvT">Copy</button></div>`)};
+function toLead(s){const f=formOf(s.formId),p=s.pageId&&pageOf(s.pageId);const nm=(s.vals.n||"").replace(/[,(].*$/,"").trim().split(/\s+/);const par=f.fields.find(q=>/parent|guardian/i.test(q.label));
+  const src=f.fields.find(q=>/hear|find/i.test(q.label));const sv=src?s.vals[src.id]||"":"";const source=/insta/i.test(sv)?"Instagram":/google/i.test(sv)?"Google":/friend|famil|refer/i.test(sv)?"Referral":/walk/i.test(sv)?"Walk-in":/event/i.test(sv)?"Event":"Website";
+  const l={id:uid("l"),first:nm[0]||"New",last:nm.slice(1).join(" "),parent:par?s.vals[par.id]||"":"",phone:fVal(f,s,"phone"),email:fVal(f,s,"email"),source,status:"New Lead",trial:"",created:s.at.slice(0,10),notes:(p?p.title+" · ":"")+f.fields.filter(q=>!["name","email","phone"].includes(q.type)&&s.vals[q.id]).map(q=>q.label+": "+s.vals[q.id]).join(" · ")};
+  D.L.unshift(l);s.leadId=l.id;return l}
+P.subLead=d=>{const s=D.subs.find(x=>x.id===d.id);const l=toLead(s);save();render();toast(name(l)+" added to Leads.")};
+P.subPaid=d=>{const s=D.subs.find(x=>x.id===d.id);s.paid=true;save();render();toast("Marked paid.",()=>{s.paid=false})};
+P.subDel=d=>{const i=D.subs.findIndex(x=>x.id===d.id),[s]=D.subs.splice(i,1);save();render();toast("Deleted.",()=>D.subs.splice(i,0,s))};
+
+/* ---- details ---- */
+function formDetail(id){const f=formOf(id);if(!f){FO.open=null;return V.forms()}const subs=subsOf("formId",id);
+  return [f.title,`<div class="row" style="margin-bottom:14px"><button class="btn sm" data-a="foBack">‹ Back</button><span class="tag ${f.status==="active"?"g":"n"}">${f.status==="active"?"Active":"Off"}</span></div>
+  <div class="grid2"><div class="card"><div class="ch"><h2>${subs.length} answers</h2>${subs.length?`<button class="btn sm" data-a="subCsv" data-f="${f.id}">Export</button>`:""}</div>${subs.map(s=>subCard(s,f,true)).join("")||'<p class="empty">No answers yet.</p>'}</div>
+  <div class="card"><div class="ch"><h2>Questions</h2></div><div class="list">${f.fields.map(q=>`<div class="li"><div class="t"><b>${esc(q.label)}${q.req?' <span class="req">*</span>':""}</b><small>${ftName(q.type)}</small></div></div>`).join("")}</div>
+    <p class="mut sm">${f.toLead?"New answers are added to Leads automatically.":"Answers are not added to Leads."}</p>
+    <p class="mut sm" style="margin:0">Used on: ${D.pages.filter(p=>p.formId===f.id).map(p=>esc(p.title)).join(", ")||"no landing page yet"}</p></div></div>`,
+  `<button class="btn" data-a="foShare" data-id="${f.id}" data-k="f">Share</button><button class="btn" data-a="foGo" data-h="f-${f.id}">Open</button><button class="btn pri" data-a="editForm" data-id="${f.id}">Edit</button>`]}
+function pageDetail(id){const p=pageOf(id);if(!p){FO.open=null;return V.forms()}const f=formOf(p.formId),subs=subsOf("pageId",id);const paid=subs.filter(s=>s.paid).length;
+  return [p.title,`<div class="row" style="margin-bottom:14px"><button class="btn sm" data-a="foBack">‹ Back</button><span class="tag ${p.status==="active"?"g":"n"}">${p.status==="active"?"Active":"Off"}</span><span class="mut sm">Form: ${esc(f?.title||"—")}${p.fee?" · "+money(p.fee)+" fee":""}${p.agree.on?" · agreement":""}</span></div>
+  ${p.fee?`<div class="kpis"><div class="kpi"><b>${subs.length}</b><span>Sign-ups</span></div><div class="kpi g"><b>${money(paid*p.fee)}</b><span>Paid</span></div><div class="kpi r"><b>${money((subs.length-paid)*p.fee)}</b><span>Still due</span></div></div>`:""}
+  <div class="card"><div class="ch"><h2>${subs.length} sign-ups</h2>${subs.length&&f?`<button class="btn sm" data-a="subCsv" data-f="${f.id}" data-p="${p.id}">Export</button>`:""}</div>${f?subs.map(s=>subCard(s,f)).join(""):""}${subs.length?"":'<p class="empty">No sign-ups yet. Share the link to get started.</p>'}</div>`,
+  `<button class="btn" data-a="foShare" data-id="${p.id}" data-k="p">Share</button><button class="btn" data-a="foGo" data-h="k-${p.id}">Kiosk</button><button class="btn" data-a="foGo" data-h="p-${p.id}">Open</button><button class="btn pri" data-a="editPage" data-id="${p.id}">Edit</button>`]}
+
+/* ---- form editor ---- */
+P.newForm=()=>{FO.edit={kind:"form",x:{id:"",title:"",status:"active",toLead:true,fields:[{id:"n",type:"name",label:"Name",req:true},{id:uid("q"),type:"email",label:"Email",req:true},{id:uid("q"),type:"phone",label:"Phone number",req:true,sms:true}]}};render();scrollTo(0,0)};
+P.editForm=d=>{FO.edit={kind:"form",x:JSON.parse(JSON.stringify(formOf(d.id)))};render();scrollTo(0,0)};
+function formEditor(){const x=FO.edit.x;
+  return [x.id?"Edit form":"New form",`<div class="grid2"><div class="col">
+  <div class="card"><label class="sm" style="font-weight:600;display:grid;gap:4px">Form name <span class="req" style="display:none"></span><input data-in="feTitle" value="${esc(x.title)}" placeholder="e.g. Free Trial Inquiry"></label>
+    <div class="row" style="margin-top:12px"><label class="chk"><input type="checkbox" data-ch="feLead" ${x.toLead?"checked":""}> Add people who answer to Leads</label><label class="chk sp"><input type="checkbox" data-ch="feOn" ${x.status==="active"?"checked":""}> Active</label></div></div>
+  <div class="card"><div class="ch"><h2>Questions</h2></div><div id="feQs">${feQs()}</div>
+    <div class="row" style="margin-top:10px"><select id="feNewT" aria-label="Question type" style="width:auto;flex:1">${FT.map(([v,l])=>`<option value="${v}">${l}</option>`).join("")}</select><button class="btn blu" data-a="feAdd">+ Add question</button></div></div>
+  </div><div class="col" style="position:sticky;top:84px"><div class="card"><div class="ch"><h2>Live preview</h2></div><div class="pubwrap" id="fePrev">${pubFormHTML(x,{preview:true})}</div></div></div></div>
+  <div class="row" style="margin-top:16px"><button class="btn" data-a="foBack">Cancel</button>${x.id?`<button class="btn ghost" style="color:var(--red)" data-a="delForm">Delete</button>`:""}<button class="btn pri sp" data-a="feSave">${x.id?"Save":"Create form"}</button></div>`]}
+function feQs(){const x=FO.edit.x;return x.fields.map((q,i)=>`<div class="qrow">
+  <div class="qm"><button class="btn sm ghost" data-a="feMv" data-i="${i}" data-n="-1" ${i<1?"disabled":""} aria-label="Move up">↑</button><button class="btn sm ghost" data-a="feMv" data-i="${i}" data-n="1" ${i>=x.fields.length-1?"disabled":""} aria-label="Move down">↓</button></div>
+  <div class="qb"><div class="row"><input data-in="feLab" data-i="${i}" value="${esc(q.label)}" aria-label="Question" style="flex:1"><span class="tag n">${ftName(q.type)}</span></div>
+   ${q.type==="select"?`<input data-in="feOpts" data-i="${i}" value="${esc((q.opts||[]).join(", "))}" placeholder="Choices, separated by commas" aria-label="Choices" style="margin-top:6px">`:""}
+   <div class="row" style="margin-top:6px">${q.type==="name"?'<span class="mut sm">Always required</span>':`<label class="chk sm"><input type="checkbox" data-ch="feReq" data-i="${i}" ${q.req?"checked":""}> Required</label>`}${q.type==="phone"?`<label class="chk sm"><input type="checkbox" data-ch="feSms" data-i="${i}" ${q.sms?"checked":""}> Ask “Text me updates”</label>`:""}${q.type==="name"?"":`<button class="btn sm ghost sp" style="color:var(--red)" data-a="feRm" data-i="${i}" aria-label="Remove question">Remove</button>`}</div></div></div>`).join("")}
+const feRe=()=>{$("#fePrev").innerHTML=pubFormHTML(FO.edit.x,{preview:true})};
+IN.feTitle=t=>{FO.edit.x.title=t.value;feRe()};IN.feLab=t=>{FO.edit.x.fields[+t.dataset.i].label=t.value;feRe()};IN.feOpts=t=>{FO.edit.x.fields[+t.dataset.i].opts=t.value.split(",").map(s=>s.trim()).filter(Boolean);feRe()};
+IN.feReq=t=>{FO.edit.x.fields[+t.dataset.i].req=t.checked;feRe()};IN.feSms=t=>{FO.edit.x.fields[+t.dataset.i].sms=t.checked;feRe()};IN.feLead=t=>FO.edit.x.toLead=t.checked;IN.feOn=t=>FO.edit.x.status=t.checked?"active":"off";
+P.feAdd=()=>{const t=$("#feNewT").value;FO.edit.x.fields.push({id:uid("q"),type:t,label:t==="yesno"?"Yes or no?":t==="check"?"I agree":ftName(t),req:false,opts:t==="select"?["Option 1","Option 2"]:undefined});$("#feQs").innerHTML=feQs();feRe();const ins=document.querySelectorAll("[data-in=feLab]");ins[ins.length-1].select()};
+P.feRm=d=>{FO.edit.x.fields.splice(+d.i,1);$("#feQs").innerHTML=feQs();feRe()};
+P.feMv=d=>{const a=FO.edit.x.fields,i=+d.i,j=i+ +d.n;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];$("#feQs").innerHTML=feQs();feRe()};
+P.feSave=()=>{const x=FO.edit.x;if(!x.title.trim())return toast("Please give the form a name.");if(x.fields.some(q=>!q.label.trim()))return toast("Every question needs words.");
+  if(x.id){const i=D.forms.findIndex(f=>f.id===x.id);D.forms[i]=x}else{x.id=uid("f");x.created=today();D.forms.unshift(x)}save();FO.edit=null;FO.open=x.id;FO.openType="form";FO.tab="forms";render();toast("Form saved.")};
+P.delForm=()=>{const x=FO.edit.x;if(D.pages.some(p=>p.formId===x.id))return toast("This form is used on a landing page. Change that page first.");sheet(`<h3 style="font-size:22px">Delete “${esc(x.title)}”?</h3><p class="mut" style="margin:0">Its ${subsOf("formId",x.id).length} answers will be deleted too.</p><div class="row"><button class="btn sp" data-sx>Cancel</button><button class="btn pri" data-a="delFormGo" data-go>Delete</button></div>`)};
+P.delFormGo=()=>{const id=FO.edit.x.id;D.forms=D.forms.filter(f=>f.id!==id);D.subs=D.subs.filter(s=>s.formId!==id);save();closeSheet();FO.edit=null;FO.open=null;render();toast("Form deleted.")};
+
+/* ---- landing page editor ---- */
+P.newPage=()=>{FO.edit={kind:"page",x:{id:"",title:"",status:"active",formId:D.forms[0]?.id||"",headline:"",desc:"",img:"",fee:0,agree:{on:false,text:"I give permission for my child to take part in martial arts activities."},thanks:"Thank you! We’ll be in touch soon.",redirect:"",notify:true}};render();scrollTo(0,0)};
+P.editPage=d=>{FO.edit={kind:"page",x:JSON.parse(JSON.stringify(pageOf(d.id)))};render();scrollTo(0,0)};
+function pageEditor(){const x=FO.edit.x,imgs=D.media.filter(m=>m.type.startsWith("image/"));
+  return [x.id?"Edit landing page":"New landing page",`<div class="grid2"><div class="col">
+  <div class="card form"><label>Page name (only staff see this) <span class="req">*</span><input data-in="peT" value="${esc(x.title)}" placeholder="e.g. Winter Day Camp"></label><label class="chk"><input type="checkbox" data-ch="peOn" ${x.status==="active"?"checked":""}> Active</label></div>
+  <div class="card form"><div class="ch" style="margin:0"><h2>Page</h2></div>
+    <label>Picture at the top<select data-ch="peImg"><option value="">Alpha logo banner</option>${imgs.map(m=>`<option value="${m.id}" ${m.id===x.img?"selected":""}>${esc(m.name)}</option>`).join("")}</select></label>${imgs.length?"":'<p class="mut sm" style="margin:-6px 0 0">Upload pictures in Settings → Library to use them here.</p>'}
+    <label>Headline<input data-in="peH" value="${esc(x.headline)}" placeholder="What is this page about?"></label>
+    <div><span style="font-size:14px;font-weight:600">Description</span><div class="mcard" style="margin-top:4px"><div class="tb"><button data-a="peCmd" data-c="bold"><b>B</b></button><button data-a="peCmd" data-c="italic"><i>I</i></button><button data-a="peCmd" data-c="underline"><u>U</u></button><span class="sep"></span><button data-a="peCmd" data-c="insertUnorderedList">•≡</button><button data-a="peCmd" data-c="justifyCenter" title="Center">≡</button></div><div class="ed" id="peD" contenteditable="true" data-in="peD" data-ph="Tell families what to expect…" style="min-height:120px">${cleanHTML(x.desc)}</div></div></div></div>
+  <div class="card form"><div class="ch" style="margin:0"><h2>Sign-up</h2></div>
+    <label>Form<select data-ch="peF">${D.forms.map(f=>`<option value="${f.id}" ${f.id===x.formId?"selected":""}>${esc(f.title)}</option>`).join("")}</select></label>
+    <label>Fee ($) <input type="number" min="0" data-in="peFee" value="${x.fee||""}" placeholder="0 = free"></label>
+    <label class="chk"><input type="checkbox" data-ch="peAg" ${x.agree.on?"checked":""}> Ask families to agree to a waiver</label>
+    ${x.agree.on?`<label>Agreement text<textarea data-in="peAgT">${esc(x.agree.text)}</textarea></label>`:""}</div>
+  <div class="card form"><div class="ch" style="margin:0"><h2>After they sign up</h2></div>
+    <label>Thank-you message<textarea data-in="peTy">${esc(x.thanks)}</textarea></label>
+    <label>Or send them to a web page (optional)<input type="url" data-in="peR" value="${esc(x.redirect)}" placeholder="https://amatkdo.com/thank-you"></label>
+    <label class="chk"><input type="checkbox" data-ch="peN" ${x.notify?"checked":""}> Email info@amatkdo.com when someone signs up</label></div>
+  </div><div class="col" style="position:sticky;top:84px"><div class="card"><div class="ch"><h2>Live preview</h2></div><div class="pubwrap" id="pePrev">${pubPageHTML(x,{preview:true})}</div></div></div></div>
+  <div class="row" style="margin-top:16px"><button class="btn" data-a="foBack">Cancel</button>${x.id?`<button class="btn ghost" style="color:var(--red)" data-a="delPage">Delete</button>`:""}<button class="btn pri sp" data-a="peSave">${x.id?"Save":"Create page"}</button></div>`]}
+const peRe=()=>{$("#pePrev").innerHTML=pubPageHTML(FO.edit.x,{preview:true})};
+const PX=()=>FO.edit.x;
+IN.peT=t=>PX().title=t.value;IN.peOn=t=>PX().status=t.checked?"active":"off";IN.peImg=t=>{PX().img=t.value;peRe()};IN.peH=t=>{PX().headline=t.value;peRe()};IN.peD=t=>{PX().desc=t.innerHTML;peRe()};
+IN.peF=t=>{PX().formId=t.value;peRe()};IN.peFee=t=>{PX().fee=Math.max(0,+t.value||0);peRe()};IN.peAg=t=>{const g=PX().agree;g.on=t.checked;if(g.on&&!g.text.trim())g.text="I give permission for my child to take part in martial arts activities and understand the risks of physical activity.";render()};IN.peAgT=t=>{PX().agree.text=t.value;peRe()};IN.peTy=t=>PX().thanks=t.value;IN.peR=t=>PX().redirect=t.value;IN.peN=t=>PX().notify=t.checked;
+P.peCmd=d=>{$("#peD").focus();document.execCommand(d.c,false,null);PX().desc=$("#peD").innerHTML;peRe()};
+P.peSave=()=>{const x=PX();if(!x.title.trim())return toast("Please give the page a name.");if(!formOf(x.formId))return toast("Pick a form for this page.");x.desc=cleanHTML(x.desc);
+  if(x.id){const i=D.pages.findIndex(p=>p.id===x.id);D.pages[i]=x}else{x.id=uid("p");x.created=today();D.pages.unshift(x)}save();FO.edit=null;FO.open=x.id;FO.openType="page";FO.tab="pages";render();toast("Landing page saved.")};
+P.delPage=()=>sheet(`<h3 style="font-size:22px">Delete “${esc(PX().title)}”?</h3><p class="mut" style="margin:0">Sign-ups stay saved under its form.</p><div class="row"><button class="btn sp" data-sx>Cancel</button><button class="btn pri" data-a="delPageGo" data-go>Delete</button></div>`);
+P.delPageGo=()=>{const id=PX().id;D.pages=D.pages.filter(p=>p.id!==id);save();closeSheet();FO.edit=null;FO.open=null;render();toast("Page deleted.")};
+
+/* ---- public form + page (what families see) ---- */
+function fieldHTML(q,dis){const id="q_"+q.id,r=q.req||q.type==="name",lab=`<label for="${id}">${esc(q.label)}${r?' <span class="req">*</span>':""}</label>`,a=`id="${id}" name="${q.id}" ${r?"required":""} ${dis?"disabled":""}`;
+  switch(q.type){
+    case"long":return `<div class="pf">${lab}<textarea ${a}></textarea></div>`;
+    case"select":return `<div class="pf">${lab}<select ${a}><option value="">Select…</option>${(q.opts||[]).map(o=>`<option>${esc(o)}</option>`).join("")}</select></div>`;
+    case"yesno":return `<div class="pf"><span class="pl">${esc(q.label)}${r?' <span class="req">*</span>':""}</span><div class="yn"><label><input type="radio" name="${q.id}" value="Yes" ${r?"required":""} ${dis?"disabled":""}> Yes</label><label><input type="radio" name="${q.id}" value="No" ${dis?"disabled":""}> No</label></div></div>`;
+    case"check":return `<div class="pf"><label class="pc"><input type="checkbox" ${a} value="Yes"> ${esc(q.label)}${r?' <span class="req">*</span>':""}</label></div>`;
+    case"phone":return `<div class="pf">${lab}<input type="tel" inputmode="tel" placeholder="925-555-0123" ${a}>${q.sms?`<label class="pc sm"><input type="checkbox" name="${q.id}_sms" value="Yes" ${dis?"disabled":""}> Text me updates</label><p class="fine">By checking this box you agree to receive text messages (class alerts, announcements, billing notices) from Alpha Martial Arts. Message frequency varies. Message and data rates may apply. Reply HELP for help, STOP to opt out.</p>`:""}</div>`;
+    default:return `<div class="pf">${lab}<input type="${q.type==="email"?"email":q.type==="date"?"date":q.type==="number"?"number":"text"}" ${q.type==="email"?'inputmode="email"':""} ${a}></div>`}}
+function pubFormHTML(f,o={}){return `<form class="pform" data-form="pubSubmit" data-f="${esc(f.id)}" data-p="${esc(o.page?.id||"")}" novalidate>${f.fields.map(q=>fieldHTML(q,o.preview)).join("")}
+  ${o.page&&o.page.agree.on?`<div class="pf agree"><span class="pl">Agreement</span><p>${esc(o.page.agree.text)}</p><label class="pc"><input type="checkbox" name="_agree" ${o.preview?"disabled":""}> I agree <span class="req">*</span></label></div>`:""}
+  ${o.page&&o.page.fee?`<p class="fee">Fee: <b>${money(o.page.fee)}</b> <span>· pay at the front desk</span></p>`:""}
+  <p class="perr" id="perr"></p><button class="pbtn" ${o.preview?'type="button"':""}>${o.page&&o.page.fee?"Sign up":"Submit"}</button></form>`}
+function pubPageHTML(p,o={}){const f=formOf(p.formId),img=p.img&&D.media.find(m=>m.id===p.img);
+  return `<div class="ppage"><div class="phero">${img?`<img src="${img.data}" alt="">`:`<div class="pband"><img src="logo.png" alt="Alpha Martial Arts"></div>`}</div>
+  <div class="pin">${p.headline?`<h1>${esc(p.headline)}</h1>`:""}${p.desc?`<div class="pdesc">${cleanHTML(p.desc)}</div>`:""}${f?pubFormHTML(f,Object.assign({page:p},o)):'<p class="mut">Pick a form.</p>'}</div>
+  <p class="pfoot">Alpha Martial Arts · 1919 2nd St, Livermore · (925) 895-9337</p></div>`}
+let PUB=null;
+function pubRender(){const h=location.hash.slice(1),[k,...rest]=h.split("-"),id=rest.join("-");ensureForms();document.body.classList.add("pub");
+  const kiosk=k==="k",p=(k==="p"||kiosk)&&pageOf(id),f=k==="f"&&formOf(id);PUB={k,id};
+  const back=`<a class="pubback" href="#forms">‹ Back to AMA Hub</a>`;
+  if(!p&&!f){$("#page").innerHTML=back+'<p class="empty">This page isn’t available.</p>';return}
+  if((p||f).status!=="active"){$("#page").innerHTML=back+'<div class="ppage"><div class="pin"><h1>Sign-ups are closed</h1><p>Please call Alpha Martial Arts at (925) 895-9337.</p></div></div>';return}
+  $("#page").innerHTML=(kiosk?`<a class="pubback" href="#forms" style="opacity:.25">Exit kiosk</a>`:back)+(p?pubPageHTML(p):`<div class="ppage"><div class="pin"><h1>${esc(f.title)}</h1>${pubFormHTML(f)}</div></div>`);scrollTo(0,0)}
+P.pubSubmit=fm=>{const f=formOf(fm.dataset.f),p=fm.dataset.p&&pageOf(fm.dataset.p),err=m=>{$("#perr").textContent=m;return null};
+  const vals={};for(const q of f.fields){let v;if(q.type==="yesno")v=(fm.querySelector(`[name="${q.id}"]:checked`)||{}).value||"";else if(q.type==="check")v=fm.querySelector(`[name="${q.id}"]`).checked?"Yes":"";else v=(fm.querySelector(`[name="${q.id}"]`).value||"").trim();
+    if((q.req||q.type==="name")&&!v){fm.querySelector(`[name="${q.id}"]`).focus();return err(`Please fill in “${q.label}”.`)}
+    if(v&&q.type==="email"&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v))return err("Please check the email address.");
+    if(v&&q.type==="phone"){const n=normPhone(v);if(!n)return err("Please enter a 10-digit phone number.");v=n;const s=fm.querySelector(`[name="${q.id}_sms"]`);if(s&&s.checked)vals[q.id+"_sms"]="Yes"}
+    vals[q.id]=v}
+  if(p&&p.agree.on&&!fm._agree.checked)return err("Please check “I agree” to continue.");
+  const s={id:uid("u"),formId:f.id,pageId:p?p.id:"",at:nowTs(),vals,amount:p?p.fee:0,agreed:!!(p&&p.agree.on)};D.subs.push(s);if(f.toLead&&(!CLOUD||CS.staff))toLead(s);save();
+  const msg=p?p.thanks:"Thank you! We received your answers.";
+  fm.outerHTML=`<div class="pdone"><div class="ok">✓</div><h2>${esc(msg)}</h2>${p&&p.redirect?`<p><a href="${esc(p.redirect)}">Continue</a></p>`:""}${PUB&&PUB.k==="k"?'<p class="mut">This screen resets in a few seconds.</p>':""}</div>`;
+  if(PUB&&PUB.k==="k")setTimeout(()=>{if(location.hash==="#k-"+PUB.id)pubRender()},5000)};
+
+/* ================= start ================= */
+/* ================= CLOUD (Firebase) ================= */
+const FBV="10.12.2";
+const CC={S:"students",A:"attendance",L:"leads",E:"events",pays:"payments",promo:"promotions",mail:"mail",media:"media",forms:"forms",pages:"pages",subs:"submissions",appts:"appointments"};
+const CS={user:null,staff:null,ready:false,base:{},unsub:[],timer:0,rt:0,ownerExists:null,creating:false,pw:null,loaded:new Set(),staffDocs:{},invites:{}};
+let FB=null;
+const isBossRole=()=>["owner","manager"].includes(CS.staff?.role);
+const pref=(k,v)=>{try{if(v===undefined)return localStorage.getItem("amaHub."+k);localStorage.setItem("amaHub."+k,v)}catch(e){return null}};
+async function fbInit(){if(FB)return FB;const base=window.AMA_FB_BASE||`https://www.gstatic.com/firebasejs/${FBV}/`;
+  const [a,au,fs]=await Promise.all([import(base+"firebase-app.js"),import(base+"firebase-auth.js"),import(base+"firebase-firestore.js")]);
+  const app=a.initializeApp(window.AMA_FB);let db;try{db=fs.initializeFirestore(app,{localCache:fs.persistentLocalCache({tabManager:fs.persistentMultipleTabManager()})})}catch(e){db=fs.getFirestore(app)}
+  FB={app,auth:au.getAuth(app),db,au,fs};return FB}
+const fdoc=(c,id)=>FB.fs.doc(FB.db,c,id);
+function emptyD(){const x=seed();const keep={v:3,cfg:x.cfg,team:[]};Object.keys(CC).forEach(k=>keep[k]=[]);return keep}
+const recId=(k,r)=>r.id||(k==="A"?(r.sid+"_"+r.ts).replace(/[^\w-]/g,"-"):k==="promo"?(r.sid+"_"+r.date+"_"+r.belt):uid("x"));
+/* push local changes */
+function cloudSave(){clearTimeout(CS.timer);CS.timer=setTimeout(cloudPush,350)}
+async function cloudPush(){if(!FB)return;const pubOnly=!CS.staff;const ops=[];
+  for(const [k,c] of Object.entries(CC)){if(pubOnly&&c!=="submissions")continue;if(c==="payments"&&!isBossRole())continue;
+    const base=CS.base[c]||(CS.base[c]={}),seen=new Set();
+    for(const r of D[k]||[]){if(!r.id)r.id=recId(k,r);const j=JSON.stringify(r);seen.add(r.id);if(base[r.id]!==j)ops.push({c,id:r.id,j})}
+    if(!pubOnly&&CS.loaded.has(c))for(const id of Object.keys(base))if(!seen.has(id))ops.push({c,id,del:1})}
+  if(!pubOnly&&isBossRole()&&CS.loaded.has("config")){const j=JSON.stringify(D.cfg);if(CS.base.cfg!==j)ops.push({c:"config",id:"main",j})}
+  if(!ops.length)return;
+  for(let i=0;i<ops.length;i+=400){const b=FB.fs.writeBatch(FB.db);const part=ops.slice(i,i+400);
+    part.forEach(o=>{if(o.del)b.delete(fdoc(o.c,o.id));else{if(o.j.length>900000)return toast("A record is too big to save (try a smaller picture).");b.set(fdoc(o.c,o.id),{j:o.j,by:CS.user?.uid||"public",at:Date.now()})}});
+    part.forEach(o=>{if(o.c==="config")CS.base.cfg=o.j;else{const bs=CS.base[o.c]||(CS.base[o.c]={});if(o.del)delete bs[o.id];else bs[o.id]=o.j}});
+    try{await b.commit()}catch(e){console.error(e);part.forEach(o=>{if(o.c==="config")CS.base.cfg=null;else if(!o.del)delete (CS.base[o.c]||{})[o.id]});toast(/permission/i.test(e.code||e.message)?"You don’t have permission to change that.":"Couldn’t save to the cloud. Check the internet and try again.")}}}
+/* listen to remote changes */
+function remoteChanged(){clearTimeout(CS.rt);CS.rt=setTimeout(()=>{if(!CS.ready)return;
+  if(view==="checkin"||document.body.classList.contains("gate"))return;
+  const a=document.activeElement;if($("#ov").classList.contains("on")||$("#sheet").classList.contains("on")||(a&&a.closest&&a.closest("#page")&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)))return remoteChanged();
+  const y=scrollY;render();scrollTo(0,y)},300)}
+function listenCol(k,c){return FB.fs.onSnapshot(FB.fs.collection(FB.db,c),snap=>{const base=CS.base[c]||(CS.base[c]={});let ch=false;
+    snap.docChanges().forEach(x=>{const id=x.doc.id;const arr=D[k]||(D[k]=[]);
+      if(x.type==="removed"){delete base[id];const i=arr.findIndex(r=>r.id===id);if(i>=0){arr.splice(i,1);ch=true}return}
+      const j=x.doc.data().j;if(base[id]===j)return;base[id]=j;let r;try{r=JSON.parse(j)}catch(e){return}const i=arr.findIndex(y=>y.id===id);if(i>=0)arr[i]=r;else arr.push(r);ch=true});
+    CS.loaded.add(c);if(ch){if(c==="submissions")autoLeads();remoteChanged()}cloudStep()},err=>{CS.loaded.add(c);cloudStep()})}
+function teamMirror(){D.team=[...Object.entries(CS.staffDocs).map(([id,x])=>Object.assign({id},x)),...Object.entries(CS.invites).map(([id,x])=>({id:"inv-"+id,token:id,name:x.name||"",email:x.email,role:x.role,status:"invited",invited:x.invited,by:x.by}))]}
+function autoLeads(){if(!CS.staff)return;let n=0;(D.subs||[]).forEach(s=>{const f=formOf(s.formId);if(f&&f.toLead&&!s.leadId&&!s.leadDone){toLead(s);s.leadDone=1;n++}});if(n)save()}
+function cloudStep(){if(CS.ready||!CS.staff)return;if(!CS.loaded.has("config")||!CS.loaded.has("students")||!CS.loaded.has("staff"))return;
+  CS.ready=true;migrate();if(isBossRole())save();if(CS.pw){const m=me(),p=CS.pw;CS.pw=null;if(m)unlockKey(m,p).catch(()=>{})}route()}
+function stopListen(){CS.unsub.forEach(u=>{try{u()}catch(e){}});CS.unsub=[];CS.base={};CS.loaded=new Set();CS.staffDocs={};CS.invites={}}
+async function loadUser(user){stopListen();D=emptyD();CS.ready=false;
+  let snap;try{snap=await FB.fs.getDoc(fdoc("staff",user.uid))}catch(e){snap=null}
+  if(!snap||!snap.exists()){if(CS.creating)return;CS.staff=null;CS.ready=true;return gateScreen(`<h1>No staff profile</h1><p>This sign-in isn’t linked to AMA Hub staff yet. Ask the owner for an invite link.</p><button class="btn" data-a="logout">Sign out</button>`)}
+  const st=snap.data();if(st.status!=="active"){CS.staff=null;CS.ready=true;return gateScreen(`<h1>Account turned off</h1><p>Ask the owner to turn your account back on.</p><button class="btn" data-a="logout">Sign out</button>`)}
+  CS.staff=Object.assign({id:user.uid},st);CS.staffDocs[user.uid]=st;teamMirror();
+  gateScreen(`<h1>Loading AMA Hub…</h1><p class="mut">Getting the latest data.</p>`);
+  CS.unsub.push(FB.fs.onSnapshot(fdoc("config","main"),d=>{const j=d.exists()?d.data().j:null;if(j&&CS.base.cfg!==j){CS.base.cfg=j;try{D.cfg=Object.assign(D.cfg,JSON.parse(j))}catch(e){}remoteChanged()}
+      if(!d.exists()&&isBossRole()&&!CS.loaded.has("config")){const s=seed();D.forms=s.forms||[];D.pages=s.pages||[]}CS.loaded.add("config");cloudStep()},()=>{CS.loaded.add("config");cloudStep()}));
+  CS.unsub.push(FB.fs.onSnapshot(FB.fs.collection(FB.db,"staff"),s=>{s.docChanges().forEach(x=>{if(x.type==="removed")delete CS.staffDocs[x.doc.id];else CS.staffDocs[x.doc.id]=x.doc.data()});
+      const mine=CS.staffDocs[user.uid];if(!mine||mine.status!=="active"){if(CS.ready){toast("Your account was turned off.");P.logout()}return}CS.staff=Object.assign({id:user.uid},mine);teamMirror();CS.loaded.add("staff");remoteChanged();cloudStep()},()=>{CS.loaded.add("staff");cloudStep()}));
+  if(isBossRole())CS.unsub.push(FB.fs.onSnapshot(FB.fs.collection(FB.db,"invites"),s=>{s.docChanges().forEach(x=>{if(x.type==="removed")delete CS.invites[x.doc.id];else CS.invites[x.doc.id]=x.doc.data()});teamMirror();remoteChanged()},()=>{}));
+  for(const [k,c] of Object.entries(CC)){if(c==="payments"&&!isBossRole()){CS.loaded.add(c);continue}CS.unsub.push(listenCol(k,c))}}
+function loadPublic(){if(CS.pubListening)return;CS.pubListening=1;["forms","pages"].forEach(c=>{const k=c;FB.fs.onSnapshot(FB.fs.collection(FB.db,c),snap=>{const arr=D[k]||(D[k]=[]),base=CS.base[c]||(CS.base[c]={});snap.docChanges().forEach(x=>{const j=x.doc.data().j;base[x.doc.id]=j;try{const r=JSON.parse(j),i=arr.findIndex(y=>y.id===r.id);if(i>=0)arr[i]=r;else arr.push(r)}catch(e){}});CS.loaded.add(c);if(CS.loaded.has("forms")&&CS.loaded.has("pages")&&/^[fpk]-/.test(location.hash.slice(1))){document.body.classList.remove("gate");pubRender()}},()=>{})})}
+const fbErr=e=>({"auth/invalid-credential":"Wrong email or password.","auth/wrong-password":"Wrong password.","auth/user-not-found":"We couldn’t find an account with that email.","auth/email-already-in-use":"This email already has an account — sign in instead.","auth/weak-password":"Use at least 8 characters.","auth/too-many-requests":"Too many tries. Wait a minute and try again.","auth/network-request-failed":"No internet connection.","auth/invalid-email":"Please enter a valid email."}[e&&e.code]||"Something went wrong. Please try again.");
+function cloudBoot(){D=emptyD();gateScreen(`<h1>AMA Hub</h1><p class="mut">Connecting…</p>`);
+  fbInit().then(async()=>{try{const o=await FB.fs.getDoc(fdoc("meta","owner"));CS.ownerExists=o.exists()}catch(e){CS.ownerExists=true}
+    if(/^[fpk]-/.test(location.hash.slice(1)))loadPublic();
+    FB.au.onAuthStateChanged(FB.auth,async u=>{CS.user=u;if(u){if(!CS.creating)await loadUser(u)}else{stopListen();CS.staff=null;D=emptyD();CS.ready=true;for(const k in VK)delete VK[k];route()}})})
+  .catch(e=>{console.error(e);gateScreen(`<h1>Can’t connect</h1><p>AMA Hub couldn’t reach the cloud. Check the internet and reload.</p><button class="btn" onclick="location.reload()">Reload</button>`)})}
+/* cloud versions of account actions */
+if(CLOUD){
+  const tkn=()=>FB.auth.currentUser;
+  const loginExtra=()=>`<p class="mut sm" style="margin:0"><a href="#" data-a="fbForgot">Forgot your password?</a></p>${CS.ownerExists===false?`<p class="mut sm" style="margin:0">First time here? <a href="#" data-a="fbOwnerForm">Create the owner account</a></p>`:""}`;
+  loginRender=function(){gateScreen(`<h1>Staff sign in</h1><form class="form" data-form="login"><label>Email<input name="e" type="email" inputmode="email" autocomplete="username"></label><label>Password<input name="p" type="password" autocomplete="current-password"></label><p class="err" id="gErr"></p><button class="btn pri">Sign in</button></form>${loginExtra()}`)};
+  P.fbOwnerForm=()=>gateScreen(`<h1>Create owner account</h1><p class="mut" style="margin:0">Do this once. Then invite staff from Team.</p><form class="form" data-form="ownerGo"><label>Your name<input name="n" placeholder="e.g. Master Woo" autocomplete="name"></label><label>Email<input name="e" type="email" inputmode="email" autocomplete="username"></label><label>Password (8+ characters)<input name="p" type="password" autocomplete="new-password"></label><label>Type it again<input name="p2" type="password" autocomplete="new-password"></label><p class="err" id="fErr"></p><button class="btn pri">Create owner account</button></form><p class="mut sm" style="margin:0"><a href="#" data-a="fbBack">Back to sign in</a></p>`);
+  P.fbBack=()=>loginRender();
+  P.fbForgot=()=>gateScreen(`<h1>Reset password</h1><form class="form" data-form="fbForgotGo"><label>Your email<input name="e" type="email" inputmode="email"></label><p class="err" id="gErr"></p><button class="btn pri">Email me a reset link</button></form><p class="mut sm" style="margin:0"><a href="#" data-a="fbBack">Back to sign in</a></p>`);
+  P.fbForgotGo=async f=>{try{await FB.au.sendPasswordResetEmail(FB.auth,f.e.value.trim());gateScreen(`<h1>Check your email</h1><p>If that email has an account, a reset link is on its way. Note: your locked private info will need to be entered again after a reset.</p><button class="btn" data-a="fbBack">Back to sign in</button>`)}catch(e){$("#gErr").textContent=fbErr(e)}};
+  P.login=async f=>{const e=f.e.value.trim(),p=f.p.value;$("#gErr").textContent="";try{CS.pw=p;await FB.au.signInWithEmailAndPassword(FB.auth,e,p)}catch(x){CS.pw=null;$("#gErr").textContent=fbErr(x)}};
+  P.logout=async()=>{for(const k in VK)delete VK[k];$("#more").classList.remove("on");try{localStorage.removeItem(KIO)}catch(e){}history.replaceState(null,"","#home");try{await FB.au.signOut(FB.auth)}catch(e){}};
+  P.ownerGo=async f=>{const n=f.n.value.trim(),e=f.e.value.trim().toLowerCase(),p=f.p.value,err=t=>$("#fErr").textContent=t;
+    if(!n)return err("Please enter your name.");if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e))return err("Please enter a valid email.");if(p.length<8)return err("Use at least 8 characters.");if(p!==f.p2.value)return err("The two passwords don’t match.");
+    CS.creating=true;try{const c=await FB.au.createUserWithEmailAndPassword(FB.auth,e,p);const u=c.user,b=FB.fs.writeBatch(FB.db);
+      b.set(fdoc("meta","owner"),{uid:u.uid});b.set(fdoc("staff",u.uid),{name:n,email:e,role:"owner",status:"active",joined:today(),vsalt:tok()});await b.commit();
+      CS.ownerExists=true;CS.creating=false;CS.pw=p;await loadUser(u);toast("Owner account created. Invite staff from Team.")}catch(x){CS.creating=false;err(x.code?fbErr(x):"Couldn’t finish setup. Is the database set up with the AMA Hub rules?")}};
+  joinRender=async function(t){gateScreen(`<h1>Loading invite…</h1>`);await fbInit();let s;try{s=await FB.fs.getDoc(fdoc("invites",t))}catch(e){s=null}
+    if(!s||!s.exists())return gateScreen(`<h1>Link expired</h1><p>This invite link isn’t valid anymore. Ask the owner or a manager to send a new one.</p><a class="btn" href="#home">Go to sign in</a>`);
+    const m=s.data();gateScreen(`<h1>Join AMA Hub</h1><p class="mut" style="margin:0">${esc(m.by||"Alpha Martial Arts")} invited you as <b>${ROLES[m.role].l}</b>.</p>
+    <form class="form" data-form="join" data-t="${esc(t)}"><label>Your name<input name="n" value="${esc(m.name||"")}" autocomplete="name"></label><label>Email<input value="${esc(m.email)}" readonly></label>
+    <label>Password (8+ characters)<input name="p" type="password" autocomplete="new-password"></label><label>Type it again<input name="p2" type="password" autocomplete="new-password"></label><p class="err" id="gErr"></p><button class="btn pri">Create my account</button></form>`)};
+  P.join=async f=>{const err=t=>$("#gErr").textContent=t,t=f.dataset.t,n=f.n.value.trim(),p=f.p.value;if(!n)return err("Please enter your name.");if(p.length<8)return err("Use at least 8 characters.");if(p!==f.p2.value)return err("The two passwords don’t match.");
+    let inv;try{inv=(await FB.fs.getDoc(fdoc("invites",t))).data()}catch(e){}if(!inv)return err("This link isn’t valid anymore.");
+    CS.creating=true;try{let u;try{u=(await FB.au.createUserWithEmailAndPassword(FB.auth,inv.email,p)).user}catch(x){if(x.code==="auth/email-already-in-use")u=(await FB.au.signInWithEmailAndPassword(FB.auth,inv.email,p)).user;else throw x}
+      await FB.fs.setDoc(fdoc("staff",u.uid),{name:n,email:inv.email,role:inv.role,status:"active",joined:today(),invite:t,vsalt:tok()});try{await FB.fs.deleteDoc(fdoc("invites",t))}catch(e){}
+      CS.creating=false;CS.pw=p;history.replaceState(null,"","#home");await loadUser(u);toast("You’re all set, "+n.split(" ")[0]+"!")}catch(x){CS.creating=false;err(x.code?fbErr(x):"Couldn’t finish. Ask the owner for a new invite link.")}};
+  P.tmInviteGo=async f=>{const n=f.n.value.trim(),e=f.e.value.trim().toLowerCase(),err=t=>$("#fErr").textContent=t;if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e))return err("Please enter a valid email.");
+    if(TEAM().some(x=>x.email.toLowerCase()===e))return err("Someone with this email is already on the team.");const id=tok(),x={email:e,name:n,role:f.r.value,by:me()?.name||"Alpha Martial Arts",invited:today()};
+    try{await FB.fs.setDoc(fdoc("invites",id),x);closePanel();inviteSheet({token:id,email:e,name:n,role:x.role,by:x.by},false)}catch(z){err("Couldn’t create the invite.")}};
+  P.tmReset=async d=>{const x=TEAM().find(y=>y.id===d.id);try{await FB.au.sendPasswordResetEmail(FB.auth,x.email);closeSheet();toast(`Password reset email sent to ${x.email}.`)}catch(e){toast(fbErr(e))}};
+  P.tmOff=async d=>{const x=TEAM().find(y=>y.id===d.id);try{await FB.fs.updateDoc(fdoc("staff",x.id),{status:x.status==="disabled"?"active":"disabled"});closeSheet();toast(x.status==="disabled"?"Account turned back on.":"Account turned off.")}catch(e){toast("You don’t have permission to change that.")}};
+  P.tmDel=async d=>{const x=TEAM().find(y=>y.id===d.id);try{if(x.status==="invited")await FB.fs.deleteDoc(fdoc("invites",x.token));else await FB.fs.deleteDoc(fdoc("staff",x.id));closeSheet();toast(x.status==="invited"?"Invite canceled.":"Removed from team.")}catch(e){toast("You don’t have permission to change that.")}};
+  IN.tmRole=async t=>{const x=TEAM().find(y=>y.id===t.dataset.id);try{if(x.status==="invited")return toast("Cancel and resend the invite to change its role.");await FB.fs.updateDoc(fdoc("staff",x.id),{role:t.value});toast(`${x.name||x.email} is now ${ROLES[t.value].l}.`)}catch(e){t.value=x.role;toast("You don’t have permission to change that.")}};
+  checkPw=async(m,pw)=>{try{const u=FB.auth.currentUser;await FB.au.reauthenticateWithCredential(u,FB.au.EmailAuthProvider.credential(u.email,pw));return true}catch(e){return false}};
+  vaultWrite=async(m,obj)=>{const k=VK[m.id];if(!k)throw new Error("locked");const iv=crypto.getRandomValues(new Uint8Array(12));const ct=await crypto.subtle.encrypt({name:"AES-GCM",iv},k,new TextEncoder().encode(JSON.stringify(obj)));m.vault={iv:b64e(iv),ct:b64e(ct)};await FB.fs.updateDoc(fdoc("staff",m.id),{vault:m.vault,vsalt:m.vsalt})};
+  P.pwChange=async f=>{const m=me(),err=t=>$("#pwErr").textContent=t;if(!(await checkPw(m,f.o.value)))return err("Current password is wrong.");const n=f.n.value;if(n.length<8)return err("Use at least 8 characters.");if(n!==f.n2.value)return err("The two new passwords don’t match.");
+    let v=null;try{if(!VK[m.id])await unlockKey(m,f.o.value);v=await vaultRead(m)}catch(e){}
+    try{await FB.au.updatePassword(FB.auth.currentUser,n)}catch(e){return err(fbErr(e))}await unlockKey(m,n);if(v&&Object.keys(v).length)await vaultWrite(m,v);f.reset();toast("Password changed.")};
+}
+
+if(CLOUD)cloudBoot();
+route();
+}
+
