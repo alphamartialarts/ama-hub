@@ -483,3 +483,6 @@ details.fx[open]{padding-bottom:12px}
 .rtabs button{flex:none}
 .rks6{grid-template-columns:repeat(2,minmax(0,1fr))}@media(min-width:900px){.rks6{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:600px){.rks{grid-template-columns:repeat(2,minmax(0,1fr))}.rk{padding:12px}.spk{width:52px}.rfil{width:100%}.rfil select.rsel{flex:1;min-width:0}}
+.crop{position:relative;overflow:hidden;border-radius:50%;margin:4px auto;background:var(--soft);touch-action:none;cursor:grab;box-shadow:0 0 0 1px var(--line)}.crop:active{cursor:grabbing}
+.crop img{position:absolute;left:0;top:0;max-width:none;user-select:none;-webkit-user-drag:none;transform-origin:0 0}
+.cropz{display:flex;align-items:center;gap:10px}.cropz input{flex:1;accent-color:var(--red)}.cropz .btn{width:44px;padding:0;font-size:20px}

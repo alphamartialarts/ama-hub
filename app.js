@@ -107,7 +107,7 @@ const isMIA=s=>stat(s)==="active"&&daysAgo(lastVisit(s)||s.joined||s.since)>=D.c
 const isReady=s=>stat(s)==="active"&&canTest(s)&&sinceCount(s)>=reqOf(s);
 const checkedOn=(id,day)=>D.A.some(a=>a.sid===id&&a.ts.slice(0,10)===day);
 const classesOn=day=>D.cfg.classes.filter(c=>c.day===parseD(day).getDay()).sort((a,b)=>a.start.localeCompare(b.start));
-function classFor(s,ts){const day=ts.slice(0,10),hm=ts.slice(11,16);const cs=classesOn(day);const mine=cs.filter(c=>c.prog===s.prog);const pool=mine.length?mine:cs;if(!pool.length)return null;
+function classFor(s,ts){const day=ts.slice(0,10),hm=ts.slice(11,16);const cs=classesOn(day);const pool=cs.filter(c=>c.prog===s.prog);if(!pool.length)return null;
   const mins=x=>{const [h,m]=x.split(":").map(Number);return h*60+m};return pool.slice().sort((a,b)=>Math.abs(mins(a.start)-mins(hm))-Math.abs(mins(b.start)-mins(hm)))[0]}
 const CK={why:null,over:false,used:0,lim:0,per:"week",alerts:[]};
 const RULES=[["balance","Balance due this month","allow"],["expired","Expired membership","msg"],["unsigned","Unsigned agreement(s)","msg"],["limit","Over check-in limit (membership or weekly)","msg"]];
@@ -125,7 +125,7 @@ function checkIn(id,ts,force){ts=ts||nowTs();const s=byId(id);CK.why=null;CK.ove
   if(D.A.filter(a=>a.sid===id&&a.ts.slice(0,10)===day).length>=(+D.cfg.perDay||1)){CK.why="day";return false}
   const u=usage(s,ts);Object.assign(CK,u);const al=alertsFor(s,ts,u);CK.alerts=al.filter(a=>ruleOf(a.k)!=="allow");CK.over=al.some(a=>a.k==="limit");
   if(!force&&al.some(a=>ruleOf(a.k)==="block")){CK.why="block";return false}
-  const c=classFor(s,ts);const a={sid:id,ts,cid:c?c.id:"",prog:c?c.prog:s.prog};if(CK.over)a.over=1;D.A.push(a);save();return true}
+  const c=classFor(s,ts);const a={sid:id,ts,cid:c?c.id:"",prog:s.prog};if(CK.over)a.over=1;D.A.push(a);save();return true}
 const kci=id=>{const ok=checkIn(id);return {s:byId(id),ok,why:CK.why,over:CK.over,used:CK.used,lim:CK.lim,per:CK.per,alerts:CK.alerts}};
 const bday=s=>{if(!s.dob)return null;const d=parseD(s.dob),t=parseD(today());let n=new Date(t.getFullYear(),d.getMonth(),d.getDate());if(n<t)n=new Date(t.getFullYear()+1,d.getMonth(),d.getDate());return {date:ymd(n),age:n.getFullYear()-d.getFullYear(),inDays:Math.round((n-t)/864e5)}};
 const paidFor=(sid,month)=>D.pays.filter(p=>p.sid===sid&&p.month===month).reduce((a,p)=>a+p.amount,0);
@@ -384,7 +384,7 @@ function profileView(s){const t=PE.ptab||"overview",m=memOf(s),a=D.A.filter(x=>x
     <div class="pinfo"><h2>${esc(name(s))}</h2><div class="row" style="gap:6px">${stat(s)!=="active"?`<span class="tag n">${stat(s)}</span>`:'<span class="tag g">Active</span>'}${isMIA(s)?'<span class="tag r">MIA</span>':""}${isReady(s)?'<span class="tag b">Ready to test</span>':""}${s.notes?`<span class="tag r">⚠ ${esc(s.notes)}</span>`:""}</div>
     <p class="mut sm" style="margin:6px 0 0">PIN <b style="color:var(--ink);letter-spacing:.06em">${esc(s.pin||"—")}</b> · ${esc(s.prog)} · ${bName(s.belt)} belt${m?` · ${esc(m.name)}`:""}${s.instr?` · Instructor ${esc(s.instr)}`:""}</p></div>
     <div class="pact"><button class="btn blu" data-a="pCheckIn" data-id="${s.id}" ${checkedOn(s.id,today())||stat(s)!=="active"?"disabled":""}>${checkedOn(s.id,today())?"Checked in ✓":"Check in"}</button><button class="btn" data-a="editStudent" data-id="${s.id}">Edit</button></div>
-    <div class="pcont">${s.phone?`<a class="btn sm" href="tel:${esc(s.phone.replace(/\D/g,""))}">Call ${esc(s.phone)}</a><a class="btn sm" href="sms:${esc(s.phone.replace(/\D/g,""))}">Text</a>`:""}${s.email?`<a class="btn sm" href="mailto:${esc(s.email)}">Email</a>`:""}${s.photo?`<button class="btn sm ghost" data-a="pPhotoRm" data-id="${s.id}">Remove photo</button>`:""}</div></div>
+    <div class="pcont">${s.phone?`<a class="btn sm" href="tel:${esc(s.phone.replace(/\D/g,""))}">Call ${esc(s.phone)}</a><a class="btn sm" href="sms:${esc(s.phone.replace(/\D/g,""))}">Text</a>`:""}${s.email?`<a class="btn sm" href="mailto:${esc(s.email)}">Email</a>`:""}${s.photo?`<button class="btn sm ghost" data-a="pPhotoAdj" data-id="${s.id}">Adjust photo</button><button class="btn sm ghost" data-a="pPhotoRm" data-id="${s.id}">Remove photo</button>`:""}</div></div>
   <div class="pkpis"><div><b>${a.filter(x=>x.ts.startsWith(mon)).length}</b><span>Classes this month</span></div><div><b>${canTest(s)?`${sinceCount(s)}/${reqOf(s)}`:"Top"}</b><span>Toward next belt</span></div><div><b>${lv?(daysAgo(lv)===0?"Today":daysAgo(lv)+"d"):"—"}</b><span>Last class</span></div><div><b class="${m&&paidNow<dueNow?"r":""}">${m?(paidNow>=dueNow?"Paid":money(dueNow-paidNow)):"—"}</b><span>${m?"Due this month":"No membership"}</span></div></div>
   <div class="ptabs" role="tablist">${PTABS.map(([k,l])=>`<button role="tab" data-a="pTab" data-t="${k}" aria-selected="${k===t}">${l}${k==="notes"&&(s.cmt||[]).length?` <small>${s.cmt.length}</small>`:""}${k==="tasks"&&openTasks(s).length?` <small>${openTasks(s).length}</small>`:""}${k==="agreements"&&(s.agr||[]).some(x=>!x.signed)?' <small class="r">!</small>':""}</button>`).join("")}</div>`;
   let body="";
@@ -422,8 +422,30 @@ const addMonths=(d,n)=>{const x=parseD(d);x.setMonth(x.getMonth()+n);return x.ge
 const taskRow=s=>x=>{const late=!x.done&&x.date&&x.date<today();return `<div class="li"><input type="checkbox" class="tchk" data-ch="taskDone" data-id="${s.id}" data-x="${x.id}" ${x.done?"checked":""} aria-label="Done"><div class="t"><b style="${x.done?"text-decoration:line-through;color:var(--mut)":""}">${esc(x.title)}</b><small style="${late?"color:var(--red)":""}">${x.date?fmtD(x.date,{weekday:"short",month:"short",day:"numeric"}):"No date"}${x.time?" · "+t12(x.time):""}${x.with?" · with "+esc(x.with):""}${late?" · overdue":""}</small></div><button class="btn sm ghost" data-a="taskRm" data-id="${s.id}" data-x="${x.id}" aria-label="Delete">✕</button></div>`};
 function faceCard(s){return `<div class="card"><div class="ch"><h2>Face check-in</h2></div>${hasFace(s)?`<div class="li" style="border:0;padding:0"><div class="t"><b>On ✓</b><small>Set up ${dLong(s.face.at)} · parent permission noted</small></div><button class="btn sm" data-a="faceSetup" data-id="${s.id}">Redo</button><button class="btn sm ghost" data-a="faceRm" data-id="${s.id}" style="color:var(--red)">Remove</button></div>`:`<div class="li" style="border:0;padding:0"><div class="t"><b>Off</b><small>Let ${esc(s.first)} check in by looking at the camera.</small></div><button class="btn sm blu" data-a="faceSetup" data-id="${s.id}">Set up</button></div>`}</div>`}
 IN.pPhoto=async t=>{const f=t.files[0],s=byId(t.dataset.id);t.value="";if(!f||!s)return;
-  try{const img=await imgOf(f),c=document.createElement("canvas"),Z=320;c.width=c.height=Z;const m=Math.min(img.naturalWidth,img.naturalHeight),x=(img.naturalWidth-m)/2,y=(img.naturalHeight-m)/2;
-    const g=c.getContext("2d");g.drawImage(img,x,y,m,m,0,0,Z,Z);const old=s.photo;s.photo=c.toDataURL("image/jpeg",.82);logH(s,old?"Profile photo changed":"Profile photo added");save();render();toast("Photo saved.",()=>{s.photo=old})}catch(e){toast("Couldn’t read that picture. Try a JPG or PNG.")}};
+  try{cropOpen(s,await imgOf(f))}catch(e){toast("Couldn’t read that picture. Try a JPG or PNG.")}};
+P.pPhotoAdj=async d=>{const s=byId(d.id);if(!s||!s.photo)return;const img=new Image();img.src=s.photo;await img.decode().catch(()=>{});cropOpen(s,img)};
+const CR={};
+function cropOpen(s,img){const V=Math.min(280,innerWidth-80),w=img.naturalWidth,h=img.naturalHeight,b=V/Math.min(w,h);Object.assign(CR,{s,img,V,w,h,b,z:1,x:(V-w*b)/2,y:(V-h*b)/2,pts:new Map()});
+  sheet(`<h3 style="font-size:22px">Adjust photo</h3><p class="mut sm" style="margin:0">Drag to move. Pinch, scroll or use the slider to zoom.</p>
+  <div class="crop" id="crop" style="width:${V}px;height:${V}px"><img id="cropImg" src="${img.src}" alt="" draggable="false"></div>
+  <div class="cropz"><button class="btn sm" data-a="cropStep" data-d="-1" aria-label="Zoom out">−</button><input type="range" id="cropZ" min="1" max="5" step="0.01" value="1" aria-label="Zoom" data-in="cropZ"><button class="btn sm" data-a="cropStep" data-d="1" aria-label="Zoom in">+</button></div>
+  <div class="row"><button class="btn" data-a="cropReset">Reset</button><button class="btn sp" data-sx>Cancel</button><button class="btn pri" data-a="cropSave" data-go>Save photo</button></div>`);
+  const el=$("#crop");cropDraw();
+  el.addEventListener("pointerdown",e=>{el.setPointerCapture(e.pointerId);CR.pts.set(e.pointerId,{x:e.clientX,y:e.clientY});CR.last=null});
+  el.addEventListener("pointermove",e=>{if(!CR.pts.has(e.pointerId))return;const p=CR.pts.get(e.pointerId),dx=e.clientX-p.x,dy=e.clientY-p.y;
+    if(CR.pts.size===1){CR.x+=dx;CR.y+=dy;CR.pts.set(e.pointerId,{x:e.clientX,y:e.clientY});cropDraw();return}
+    CR.pts.set(e.pointerId,{x:e.clientX,y:e.clientY});const [a,c]=[...CR.pts.values()],dist=Math.hypot(a.x-c.x,a.y-c.y),r=el.getBoundingClientRect(),mx=(a.x+c.x)/2-r.left,my=(a.y+c.y)/2-r.top;
+    if(CR.last)cropZoom(CR.z*dist/CR.last.d,mx,my,mx-CR.last.mx,my-CR.last.my);CR.last={d:dist,mx,my}});
+  const up=e=>{CR.pts.delete(e.pointerId);CR.last=null};el.addEventListener("pointerup",up);el.addEventListener("pointercancel",up);
+  el.addEventListener("wheel",e=>{e.preventDefault();const r=el.getBoundingClientRect();cropZoom(CR.z*Math.exp(-e.deltaY/400),e.clientX-r.left,e.clientY-r.top)},{passive:false})}
+function cropZoom(nz,cx,cy,px=0,py=0){nz=Math.min(5,Math.max(1,nz));const k=CR.b*CR.z,ix=(cx-px-CR.x)/k,iy=(cy-py-CR.y)/k;CR.z=nz;CR.x=cx-ix*CR.b*nz;CR.y=cy-iy*CR.b*nz;cropDraw()}
+function cropDraw(){const k=CR.b*CR.z,W=CR.w*k,H=CR.h*k;CR.x=Math.min(0,Math.max(CR.V-W,CR.x));CR.y=Math.min(0,Math.max(CR.V-H,CR.y));
+  const i=$("#cropImg");if(!i)return;i.style.width=W+"px";i.style.height=H+"px";i.style.transform=`translate(${CR.x}px,${CR.y}px)`;const z=$("#cropZ");if(z)z.value=CR.z}
+IN.cropZ=t=>cropZoom(+t.value,CR.V/2,CR.V/2);
+P.cropStep=d=>cropZoom(CR.z*(+d.d>0?1.2:1/1.2),CR.V/2,CR.V/2);
+P.cropReset=()=>{CR.z=1;CR.x=(CR.V-CR.w*CR.b)/2;CR.y=(CR.V-CR.h*CR.b)/2;cropDraw()};
+P.cropSave=()=>{const s=CR.s,k=CR.b*CR.z,Z=320,c=document.createElement("canvas");c.width=c.height=Z;const g=c.getContext("2d");g.imageSmoothingQuality="high";
+  g.drawImage(CR.img,-CR.x/k,-CR.y/k,CR.V/k,CR.V/k,0,0,Z,Z);const old=s.photo;s.photo=c.toDataURL("image/jpeg",.85);logH(s,old?"Profile photo changed":"Profile photo added");save();closeSheet();render();toast("Photo saved.",()=>{s.photo=old})};
 P.pPhotoRm=d=>{const s=byId(d.id),old=s.photo;delete s.photo;save();render();toast("Photo removed.",()=>{s.photo=old})};
 P.pPass=d=>{const s=byId(d.id),u=promote(s);save();render();toast(`🎉 ${name(s)} is now ${bOf(s.belt).name} Belt!`,u)};
 P.pRmAtt=d=>{const i=D.A.findIndex(a=>a.sid===d.id&&a.ts===d.ts);if(i<0)return;const [g]=D.A.splice(i,1);save();render();toast("Removed.",()=>D.A.push(g))};
@@ -979,7 +1001,7 @@ function listCard(k){const arr=D.cfg[k],L=LK[k];return `<div class="card"><div c
   <button class="btn sm ghost" data-a="lDel" data-k="${k}" data-i="${i}" aria-label="Remove ${esc(lnm(x))}">✕</button></div>`).join("")}</div>
   ${k==="mems"?`<button class="btn blu" data-a="memNew" style="margin-top:8px;width:100%">+ Add membership</button>`:`<form class="row" data-form="lAdd" data-k="${k}" style="margin-top:8px"><input name="v" placeholder="${L.ph}" style="flex:1"><button class="btn blu">Add</button></form>`}</div>`}
 function lRename(k,o,n){const key={programs:"pg:",groups:"gr:",mems:"mb:"}[k];
-  if(k==="programs"){D.S.forEach(s=>{if(s.prog===o)s.prog=n});D.cfg.classes.forEach(c=>{if(c.prog===o)c.prog=n});D.A.forEach(a=>{if(a.prog===o)a.prog=n})}
+  if(k==="programs"){D.S.forEach(s=>{if(s.prog===o)s.prog=n});D.cfg.classes.forEach(c=>{if(c.prog===o)c.prog=n});D.A.forEach(a=>{if(a.prog===o)a.prog=n});(D.cfg.belts||[]).forEach(b=>{if(b.prog===o)b.prog=n})}
   if(k==="mems")D.S.forEach(s=>{if(s.mem===o)s.mem=n});
   if(k==="groups")D.S.forEach(s=>{s.groups=(s.groups||[]).map(g=>g===o?n:g)});
   if(k==="sources")D.L.forEach(l=>{if(l.source===o)l.source=n});if(k==="agreements")D.S.forEach(s=>(s.agr||[]).forEach(x=>{if(x.title===o)x.title=n}));
