@@ -238,11 +238,11 @@ const K={step:"pad",q:"",done:[],cam:false,conf:null};let kt;
 V.checkin=()=>["Check-in",`<div class="kiosk"><div class="khero"><img src="logo.png" alt=""><h1>Welcome<br>to Alpha!</h1><p>Check in with your face, or search for your name or PIN.</p></div><div class="kpad" id="kpad"></div><button class="kexit" data-a="kExit" aria-label="Staff: exit kiosk mode">Staff</button></div>
   <p class="mut sm ktip" style="margin-top:10px">Tip: put a tablet at the front desk on this screen. Each student’s PIN is on their profile. Parents can also type the last 4 digits of their phone to check in the whole family.</p>`,`<button class="btn pri" data-a="kStart">Start kiosk mode</button>`];
 const famOf=code=>ACT().filter(s=>s.phone.replace(/\D/g,"").slice(-4)===code);
-function kFind(q){q=q.trim();if(!q)return{L:[],fam:[]};
-  if(/^\d+$/.test(q)){if(q.length<4)return{L:[],fam:[],short:true};const byPin=ACT().filter(s=>s.pin===q),fam=q.length===4?famOf(q):[];return{L:[...byPin,...fam.filter(s=>!byPin.includes(s))],fam}}
-  if(q.length<2)return{L:[],fam:[],short:true};const w=q.toLowerCase();return{L:ACT().filter(s=>name(s).toLowerCase().includes(w)).sort((a,b)=>name(a).localeCompare(name(b))).slice(0,8),fam:[]}}
+function kFind(q){q=q.trim();if(!q)return{L:[],fam:[],T:[]};const TL=D.L.filter(trialOpen);
+  if(/^\d+$/.test(q)){if(q.length<4)return{L:[],fam:[],T:[],short:true};const byPin=ACT().filter(s=>s.pin===q),fam=q.length===4?famOf(q):[];return{L:[...byPin,...fam.filter(s=>!byPin.includes(s))],fam,T:q.length===4?TL.filter(l=>(l.phone||"").replace(/\D/g,"").slice(-4)===q):[]}}
+  if(q.length<2)return{L:[],fam:[],T:[],short:true};const w=q.toLowerCase();return{L:ACT().filter(s=>name(s).toLowerCase().includes(w)).sort((a,b)=>name(a).localeCompare(name(b))).slice(0,8),fam:[],T:TL.filter(l=>name(l).toLowerCase().includes(w)).slice(0,4)}}
 function kList(){const box=$("#kRes");if(!box)return;const t=today(),r=kFind(K.q),open=r.fam.filter(s=>!checkedOn(s.id,t));
-  box.innerHTML=!K.q.trim()?"":r.L.length?`<div class="kpick">${r.L.map(s=>`<button data-a="kOne" data-id="${s.id}"><span class="bdot" style="background:${bBg(s.belt)}"></span><span class="kn">${esc(name(s))}<small>${esc(bOf(s.belt).name)} · ${esc(s.prog)}</small></span>${checkedOn(s.id,t)?'<small class="kin">already in ✓</small>':""}</button>`).join("")}</div>${open.length>1?`<button class="btn pri" data-a="kFam" style="width:100%;min-height:56px;font-size:18px">Check in all ${open.length}</button>`:""}`
+  box.innerHTML=!K.q.trim()?"":r.L.length||r.T.length?`<div class="kpick">${r.T.map(l=>`<button data-a="kLead" data-id="${l.id}"><span class="bdot" style="background:#c77700"></span><span class="kn">${esc(name(l))}<small>Trial${tVisits(l).length?" · "+tVisits(l).length+" visit"+(tVisits(l).length>1?"s":""):""}</small></span>${tVisits(l).some(v=>v.ts.slice(0,10)===t)?'<small class="kin">already in ✓</small>':""}</button>`).join("")}${r.L.map(s=>`<button data-a="kOne" data-id="${s.id}"><span class="bdot" style="background:${bBg(s.belt)}"></span><span class="kn">${esc(name(s))}<small>${esc(bOf(s.belt).name)} · ${esc(s.prog)}</small></span>${checkedOn(s.id,t)?'<small class="kin">already in ✓</small>':""}</button>`).join("")}</div>${open.length>1?`<button class="btn pri" data-a="kFam" style="width:100%;min-height:56px;font-size:18px">Check in all ${open.length}</button>`:""}`
   :r.short?`<p class="klabel" style="font-weight:500">Keep typing…</p>`:`<p class="klabel">No match. Try your first name, last name or PIN.</p>`}
 function kRender(){const el=$("#kpad");if(!el)return;const t=today();
   if(K.step==="pad"){
@@ -251,7 +251,7 @@ function kRender(){const el=$("#kpad");if(!el)return;const t=today();
     ${K.cam?kCamHTML():`<input class="kname" id="kName" data-in="kName" value="${esc(K.q)}" autocomplete="off" spellcheck="false" placeholder="Enter name or PIN" aria-label="Name or PIN"><div id="kRes"></div>`}`;
     if(K.cam)kCamStart();else{kList();const i=$("#kName");i.focus();i.setSelectionRange(i.value.length,i.value.length)}
   }else{
-    el.innerHTML=`<div class="kwel${K.done.length>1?" multi":""}">${K.done.map(({s,ok,why,over,used,lim,per,alerts})=>{const amsg=esc(D.cfg.ruleMsg||"Please see the front desk to clear an alert on your account.");const n=sinceCount(s),left=Math.max(0,reqOf(s)-n);const a=D.A.filter(x=>x.sid===s.id&&x.ts.slice(0,10)===t)[0];const c=a&&D.cfg.classes.find(c=>c.id===a.cid);
+    el.innerHTML=`<div class="kwel${K.done.length>1?" multi":""}">${K.done.map(x=>{if(x.lead)return kLeadWel(x);const {s,ok,why,over,used,lim,per,alerts}=x;const amsg=esc(D.cfg.ruleMsg||"Please see the front desk to clear an alert on your account.");const n=sinceCount(s),left=Math.max(0,reqOf(s)-n);const a=D.A.filter(x=>x.sid===s.id&&x.ts.slice(0,10)===t)[0];const c=a&&D.cfg.classes.find(c=>c.id===a.cid);
       return `${s.photo?`<img class="kph" src="${esc(s.photo)}" alt="">`:""}<div class="big">${ok?"Welcome":"Hi"}, ${esc(s.first)}!</div><div class="belt" style="background:${bBg(s.belt)}"></div><div class="msg">${ok?`You’re checked in${c?" for "+esc(cName(c))+" at "+t12(c.start):""}.`:why==="block"?amsg:"You’re already checked in today."}</div>${ok&&alerts&&alerts.length?`<div class="kalert">${amsg}</div>`:ok&&lim&&!over?`<div class="msg">${Math.max(0,lim-used-1)} class${lim-used-1===1?"":"es"} left this ${per}</div>`:""}${D.cfg.showDaysAtRank&&ok?`<div class="msg">${Math.max(0,daysAgo(s.since||s.joined))} days at ${esc(bOf(s.belt).name)} belt</div>`:""}${D.cfg.showClassesAtRank!==false&&canTest(s)?(left?`<div class="msg">${left} more class${left>1?"es":""} until belt testing 💪</div>`:`<span class="ready">Ready for belt testing!</span>`):""}`}).join('<hr style="width:60%;border-color:#333">')}<button class="btn" data-a="kReset" style="margin-top:10px">Done</button></div>`;
     clearTimeout(kt);kt=setTimeout(()=>{if(view==="checkin")kReset()},6000);
   }}
@@ -499,7 +499,7 @@ function studentsHTML(){const q=PE.q.toLowerCase(),mon=today().slice(0,7);
 function leadsHTML(){const q=PE.q.toLowerCase();const L=D.L.filter(l=>match(l,q));
   const src=SRC().map(s=>[s,D.L.filter(l=>l.source===s).length]),mx=Math.max(1,...src.map(x=>x[1]));
   const enrolled=D.L.filter(l=>l.status==="Enrolled").length,closed=D.L.filter(l=>["Enrolled","Lost"].includes(l.status)).length;
-  return `<div class="lanes">${L_STAT.map(st=>{const ls=L.filter(l=>l.status===st);return `<div class="lane"><h3>${st}<span>${ls.length}</span></h3>${ls.map(l=>`<button class="lead" data-a="openLead" data-id="${l.id}"><b>${esc(name(l))}</b><small>${esc(l.source)}${l.trial&&st==="Trial Booked"?" · Trial "+fmtD(l.trial):""}</small></button>`).join("")||'<p class="mut sm" style="margin:6px 4px">None</p>'}</div>`}).join("")}</div>
+  return `<div class="lanes">${L_STAT.map(st=>{const ls=L.filter(l=>l.status===st);return `<div class="lane"><h3>${st}<span>${ls.length}</span></h3>${ls.map(l=>`<button class="lead" data-a="openLead" data-id="${l.id}"><b>${esc(name(l))}</b><small>${esc(l.source)}${l.trial&&st==="Trial Booked"?" · Trial "+fmtD(l.trial):""}${tVisits(l).length?" · "+tVisits(l).length+" trial visit"+(tVisits(l).length>1?"s":""):""}${trialOpen(l)&&trialBlock(l)==="end"?" · ended":""}</small></button>`).join("")||'<p class="mut sm" style="margin:6px 4px">None</p>'}</div>`}).join("")}</div>
   <div class="grid2" style="margin-top:16px"><div class="card"><div class="ch"><h2>Where leads come from</h2></div><div class="src">${src.map(([s,n])=>`<div><span>${s}</span><div class="bar"><i style="width:${n/mx*100}%"></i></div><b class="mut">${n}</b></div>`).join("")}</div></div>
   <div class="card"><div class="ch"><h2>Sign-up rate</h2></div><p style="margin:0"><b class="disp" style="font-size:40px">${closed?Math.round(enrolled/closed*100):0}%</b></p><p class="mut sm" style="margin:4px 0 0">${enrolled} of ${closed} finished leads enrolled.</p></div></div>`}
 P.peTab=d=>{PE.tab=d.t;render()};P.peF=d=>{PE.f=d.f;render()};
@@ -564,10 +564,27 @@ P.delStudent=d=>{const s=byId(d.id);sheet(`<h3 style="font-size:22px">Delete ${e
 P.delStudentGo=d=>{const i=D.S.findIndex(x=>x.id===d.id);if(i<0)return;const [s]=D.S.splice(i,1);const att=D.A.filter(a=>a.sid===d.id);D.A=D.A.filter(a=>a.sid!==d.id);save();closeSheet();closePanel();render();toast(name(s)+" deleted.",()=>{D.S.splice(i,0,s);D.A.push(...att)})};
 
 /* --- lead panel / form --- */
+/* ---- trial check-in ---- */
+const TRIAL_ST=["Trial Booked","Trial Done","Follow Up"];
+const trialDays=()=>D.cfg.trialDays==null?14:+D.cfg.trialDays;
+const trialEnd=l=>l.trialEnd||(l.trial&&trialDays()?addDays(l.trial.slice(0,10),trialDays()):"");
+const tVisits=l=>l.visits||[];
+const trialOpen=l=>TRIAL_ST.includes(l.status);
+function trialBlock(l){const e=trialEnd(l),t=today();if(e&&t>e)return "end";const mx=+D.cfg.trialMax||0;if(mx&&tVisits(l).length>=mx)return "max";return ""}
+function tci(id,force){const l=lead(id),t=today(),ts=nowTs().slice(0,16);if(!l)return{l,ok:false,why:"none"};
+  if(tVisits(l).some(v=>v.ts.slice(0,10)===t))return{l,ok:false,why:"day"};const b=trialBlock(l);if(b&&!force)return{l,ok:false,why:b};
+  const mins=x=>{const [h,m]=x.split(":").map(Number);return h*60+m},hm=mins(ts.slice(11,16));const c=classesOn(t).filter(c=>/trial/i.test(c.name||"")&&hm>=mins(c.start)-40&&hm<=mins(c.end))[0];
+  (l.visits||(l.visits=[])).push({ts,cid:c?c.id:""});if(!l.trial)l.trial=t;if(l.status==="Trial Booked"){l.status="Trial Done";(l.stAt||(l.stAt={}))["Trial Done"]=t}save();return{l,ok:true,n:l.visits.length,c}}
+P.kLead=d=>{kCamStop();K.conf=null;K.done=[Object.assign({lead:true},tci(d.id))];K.step="wel";kRender()};
+function kLeadWel({l,ok,why,n,c}){const e=trialEnd(l),mx=+D.cfg.trialMax||0;const m=ok?`You’re checked in for your trial${c?" at "+t12(c.start):""}.`:why==="day"?"You’re already checked in today.":"Your free trial has ended. Please see the front desk — we’d love to get you signed up!";
+  return `<div class="big">${ok?"Welcome":"Hi"}, ${esc(l.first)}!</div><div class="msg">${m}</div>${ok?`<div class="msg">Trial class #${n}${mx?` of ${mx}`:""}${e?` · trial ends ${fmtD(e)}`:""}</div>`:""}`}
+P.leadCheckIn=d=>{const l=lead(d.id),b=trialBlock(l);const r=tci(d.id,true);if(r.why==="day")return toast("Already checked in today.");render();leadPanel(d.id);toast(`${name(l)} checked in for trial #${r.n}.`+(b?" (Trial had ended — checked in anyway.)":""),()=>{l.visits.pop();save();render();leadPanel(d.id)})};
+P.leadVisitRm=d=>{const l=lead(d.id),i=+d.i,[v]=l.visits.splice(i,1);save();render();leadPanel(d.id);toast("Trial visit removed.",()=>{l.visits.splice(i,0,v);save();render();leadPanel(d.id)})};
 function leadPanel(id){const l=lead(id);if(!l)return;
   panel(`<div class="ch"><h2>${esc(name(l))}</h2><button class="btn sm" data-close>Close</button></div>
   <div class="seg" style="width:100%">${L_STAT.map(s=>`<button data-a="leadStat" data-id="${l.id}" data-s="${s}" aria-pressed="${l.status===s}">${s}</button>`).join("")}</div>
-  <dl class="dl"><dt>Parent</dt><dd>${esc(l.parent||"—")}</dd><dt>Phone</dt><dd>${esc(l.phone)}</dd><dt>Email</dt><dd>${esc(l.email||"—")}</dd><dt>Source</dt><dd>${esc(l.source)}</dd><dt>Added</dt><dd>${fmtD(l.created,{month:"short",day:"numeric",year:"numeric"})}</dd>${l.trial?`<dt>Trial</dt><dd>${fmtD(l.trial,{weekday:"short",month:"short",day:"numeric"})}</dd>`:""}${l.notes?`<dt>Notes</dt><dd style="font-weight:500">${esc(l.notes)}</dd>`:""}</dl>
+  <dl class="dl"><dt>Parent</dt><dd>${esc(l.parent||"—")}</dd><dt>Phone</dt><dd>${esc(l.phone)}</dd><dt>Email</dt><dd>${esc(l.email||"—")}</dd><dt>Source</dt><dd>${esc(l.source)}</dd><dt>Added</dt><dd>${fmtD(l.created,{month:"short",day:"numeric",year:"numeric"})}</dd>${l.trial?`<dt>Trial</dt><dd>${fmtD(l.trial,{weekday:"short",month:"short",day:"numeric"})}</dd>`:""}${trialEnd(l)?`<dt>Trial ends</dt><dd>${fmtD(trialEnd(l),{month:"short",day:"numeric",year:"numeric"})} ${trialBlock(l)==="end"?'<span class="tag r">Ended</span>':""}</dd>`:""}${l.notes?`<dt>Notes</dt><dd style="font-weight:500">${esc(l.notes)}</dd>`:""}</dl>
+  <div class="card" style="padding:12px 14px"><div class="ch" style="margin:0"><h2 style="font-size:18px">Trial visits · ${tVisits(l).length}${+D.cfg.trialMax?` of ${D.cfg.trialMax}`:""}</h2><button class="btn sm blu" data-a="leadCheckIn" data-id="${l.id}" ${tVisits(l).some(v=>v.ts.slice(0,10)===today())?"disabled":""}>${tVisits(l).some(v=>v.ts.slice(0,10)===today())?"Checked in ✓":"Check in"}</button></div>${tVisits(l).length?`<div class="list">${tVisits(l).map((v,i)=>`<div class="li"><div class="t"><b>${fmtD(v.ts,{weekday:"short",month:"short",day:"numeric"})}</b><small>${t12(v.ts.slice(11,16))}</small></div><button class="btn sm ghost" data-a="leadVisitRm" data-id="${l.id}" data-i="${i}" aria-label="Remove visit">✕</button></div>`).join("")}</div>`:'<p class="mut sm" style="margin:6px 0 0">No trial classes yet. They can check in at the kiosk by name.</p>'}</div>
   <div class="row"><button class="btn" data-a="editLead" data-id="${l.id}">Edit</button><button class="btn pri sp" data-a="enroll" data-id="${l.id}">Enroll as student</button></div>`)}
 function leadForm(l){const n=!l;l=Object.assign({first:"",last:"",parent:"",phone:"",email:"",source:"Walk-in",status:"New Lead",trial:"",notes:""},l||{});
   panel(`<div class="ch"><h2>${n?"New lead":"Edit lead"}</h2><button class="btn sm" data-close>Close</button></div>
@@ -576,11 +593,13 @@ function leadForm(l){const n=!l;l=Object.assign({first:"",last:"",parent:"",phon
     <label>Parent / guardian<input name="parent" value="${esc(l.parent)}"></label>
     <div class="two"><label>Phone <span class="req">*</span><input name="phone" type="tel" inputmode="tel" value="${esc(l.phone)}"></label><label>Email<input name="email" type="email" value="${esc(l.email)}"></label></div>
     <div class="two"><label>How they found us<select name="source">${SRC().map(s=>`<option ${s===l.source?"selected":""}>${s}</option>`).join("")}</select></label><label>Trial date<input name="trial" type="date" value="${esc(l.trial)}"></label></div>
+    <label>Trial ends <span class="mut sm">(optional — default ${trialDays()?trialDays()+" days after the trial date":"no end"})</span><input name="trialEnd" type="date" value="${esc(l.trialEnd||"")}"></label>
     <label>Notes<textarea name="notes" placeholder="Age, goals, what they asked about">${esc(l.notes)}</textarea></label>
     <p class="err" id="fErr"></p><button class="btn pri" type="submit">${n?"Add lead":"Save"}</button></form>`)}
 P.newLead=()=>leadForm();P.editLead=d=>leadForm(lead(d.id));P.openLead=d=>leadPanel(d.id);
 P.saveLead=f=>{const v=k=>f[k].value.trim();if(!v("first"))return $("#fErr").textContent="Please enter the child’s name.";const phone=normPhone(v("phone"));if(!phone)return $("#fErr").textContent="Please enter a 10-digit phone number.";
-  const data={first:v("first"),last:v("last"),parent:v("parent"),phone,email:v("email"),source:f.source.value,trial:f.trial.value,notes:v("notes")};
+  const data={first:v("first"),last:v("last"),parent:v("parent"),phone,email:v("email"),source:f.source.value,trial:f.trial.value,trialEnd:f.trialEnd.value,notes:v("notes")};
+  if(data.trialEnd&&data.trial&&data.trialEnd<data.trial)return $("#fErr").textContent="Trial end must be after the trial date.";
   if(!f.dataset.id){const l=Object.assign({id:uid("l"),status:data.trial?"Trial Booked":"New Lead",created:today()},data);D.L.unshift(l);save();PE.tab="leads";if(view!=="people")location.hash="people";else render();leadPanel(l.id);toast("Lead added.",()=>{D.L.splice(D.L.indexOf(l),1);closePanel()})}
   else{const l=lead(f.dataset.id);Object.assign(l,data);if(data.trial&&l.status==="New Lead")l.status="Trial Booked";save();render();leadPanel(l.id);toast("Saved.")}};
 P.leadStat=d=>{const l=lead(d.id),old=l.status;l.status=d.s;(l.stAt||(l.stAt={}))[d.s]=today();save();render();leadPanel(l.id);toast(name(l)+" → "+d.s,()=>{l.status=old})};
@@ -918,7 +937,7 @@ function kpRange(per,cmp){const b=today(),d=parseD(b);let a;
   else{const y=cmp==="y1"?-12:-24;pa=shiftM(a,y);pb=shiftM(b,y)}
   return {a,b,pa,pb}}
 function kpCalc(a,b){const inR=x=>x&&x>=a&&x<=b;
-  const tri=D.L.filter(l=>inR((l.trial||"").slice(0,10))),past=tri.filter(l=>l.trial.slice(0,10)<=today()),showed=past.filter(l=>["Trial Done","Enrolled"].includes(l.status)||(l.stAt&&l.stAt["Trial Done"])).length;
+  const tri=D.L.filter(l=>inR((l.trial||"").slice(0,10))),past=tri.filter(l=>l.trial.slice(0,10)<=today()),showed=past.filter(l=>["Trial Done","Enrolled"].includes(l.status)||(l.stAt&&l.stAt["Trial Done"])||tVisits(l).length).length;
   return {act:D.S.filter(s=>!isStaffProg(s.prog)&&activeAt(s,b)).length,nw:D.S.filter(s=>!isStaffProg(s.prog)&&inR(s.joined)).length,drop:D.S.filter(s=>stat(s)==="inactive"&&inR(offDate(s))).length,
     leads:D.L.filter(l=>inR(l.created)).length,trials:tri.length,showed,rate:past.length?Math.round(showed/past.length*100):null,rev:D.pays.filter(p=>inR(p.date)).reduce((x,p)=>x+p.amount,0)}}
 function kpCard(lbl,cur,prv,o={}){const f=o.fmt||(x=>x==null?"—":x.toLocaleString("en-US"));let ch="";
@@ -1073,6 +1092,7 @@ V.settings=()=>{const cnt=(k,v)=>k==="programs"?D.S.filter(s=>s.prog===v).length
     <div class="form">${RULES.map(([k,l])=>`<label>${l}<select data-ch="cfgRule" data-k="${k}">${[["allow","Allow check-in"],["msg","Allow check-in and show message"],["block","Block check-in and show message"]].map(([v,t])=>`<option value="${v}" ${ruleOf(k)===v?"selected":""}>${t}</option>`).join("")}</select></label>`).join("")}
     <label>Alert message<input maxlength="160" value="${esc(D.cfg.ruleMsg||"Please see the front desk to clear an alert on your account.")}" data-ch="cfgText" data-k="ruleMsg"></label>
     <div class="two"><label>Check-ins per day (per student)<input type="number" min="1" max="5" value="${D.cfg.perDay||1}" data-ch="cfgNum" data-k="perDay"></label><label>Check-ins per week (per student)<input type="number" min="0" max="14" value="${+D.cfg.perWeek||""}" placeholder="No limit" data-ch="cfgNum0" data-k="perWeek"></label></div><p class="mut sm" style="margin:-4px 0 0">The weekly limit applies to everyone without a membership limit. A membership’s own limit (Memberships → Edit) always wins. Weeks run Monday–Sunday.</p>
+    <div class="two"><label>Free trial length (days)<input type="number" min="0" max="90" value="${trialDays()||""}" placeholder="No end" data-ch="trialDaysSet"></label><label>Trial classes allowed<input type="number" min="0" max="20" value="${+D.cfg.trialMax||""}" placeholder="No limit" data-ch="cfgNum0" data-k="trialMax"></label></div><p class="mut sm" style="margin:-4px 0 0">Trial students check in at the kiosk by name or last 4 of their phone. After the trial ends they see “please see the front desk.” You can change one lead’s end date in Edit lead.</p>
     <label>PIN length for new students<select data-ch="cfgSel" data-k="pinLen">${[4,5,6,7,8].map(n=>`<option value="${n}" ${(+D.cfg.pinLen||4)===n?"selected":""}>${n} digits</option>`).join("")}</select></label>
     <label class="chk"><input type="checkbox" data-ch="cfgBool" data-k="showClassesAtRank" ${D.cfg.showClassesAtRank!==false?"checked":""}> Show “classes until belt testing” on the kiosk</label>
     <label class="chk"><input type="checkbox" data-ch="cfgBool" data-k="showDaysAtRank" ${D.cfg.showDaysAtRank?"checked":""}> Show “days at current belt” on the kiosk</label></div>
@@ -1097,6 +1117,7 @@ IN.mPrice=t=>{D.cfg.mems[+t.dataset.i].price=Math.max(0,+t.value||0);save();toas
 IN.cfgRule=t=>{(D.cfg.rules||(D.cfg.rules={}))[t.dataset.k]=t.value;save();toast("Saved.")};
 IN.cfgText=t=>{D.cfg[t.dataset.k]=t.value.trim();save();toast("Saved.")};
 IN.cfgBool=t=>{D.cfg[t.dataset.k]=t.checked;save();toast("Saved.")};
+IN.trialDaysSet=t=>{D.cfg.trialDays=Math.max(0,parseInt(t.value)||0);save();toast("Saved.")};
 IN.cfgNum0=t=>{D.cfg[t.dataset.k]=Math.max(0,parseInt(t.value)||0);save();toast("Saved.")};
 IN.cfgSel=t=>{D.cfg[t.dataset.k]=t.value;save();toast("Saved.")};
 IN.cfgNum=t=>{const n=Math.max(1,parseInt(t.value)||1);D.cfg[t.dataset.k]=n;save();toast("Saved.")};
