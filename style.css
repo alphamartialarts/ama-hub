@@ -510,3 +510,35 @@ details.fx[open]{padding-bottom:12px}
 .week .cl{padding:6px 8px}
 .week .cl b{font-size:12.5px;overflow-wrap:break-word;letter-spacing:-.01em}.week .cl span{font-size:11.5px}
 .week{gap:8px}.week .day{padding-inline:6px}.week .cl{padding:6px 6px 6px 7px;border-left-width:3px}.week .cl b{font-size:12px}
+/* agreements */
+.agic{width:36px;height:36px;border-radius:10px;background:var(--soft);display:grid;place-items:center;font-size:18px}
+.agwrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+.agleft{display:grid;gap:16px}.agleft .card+.card{margin-top:0}
+.agright{position:sticky;top:84px;max-height:calc(100vh - 110px);overflow:auto}
+@media(max-width:1000px){.agwrap{grid-template-columns:1fr}.agright{position:static;max-height:none}}
+.agbar{display:flex;flex-wrap:wrap;gap:2px;align-items:center;background:var(--blk);border-radius:10px 10px 0 0;padding:6px}
+.agbar button{border:0;background:none;color:#fff;min-width:36px;height:36px;border-radius:8px;font-size:15px}.agbar button:hover{background:#ffffff22}
+.agbar span{width:1px;height:20px;background:#ffffff33;margin:0 4px}
+.page .agbar select{width:auto;min-height:36px;font-size:14px;background:#ffffff14;color:#fff;border:0;margin-left:auto}.agbar select option{color:#111}
+.aged{min-height:260px;max-height:60vh;overflow:auto;border:1px solid var(--line);border-top:0;border-radius:0 0 10px 10px;padding:14px 16px;background:#fff;color:#111;outline:none;font-size:15px;line-height:1.55}
+.aged:focus{box-shadow:0 0 0 2px var(--blue)}
+.agpv{background:#fff;color:#111;border-radius:10px;border:1px solid var(--line);min-height:300px}
+.agdoc{padding:28px 32px;font:15px/1.6 Inter,system-ui,sans-serif;color:#111;overflow-wrap:anywhere}
+.agdoc h1,.agdoc h2,.agdoc h3,.aged h1,.aged h2,.aged h3{font:italic 800 24px/1.2 Saira,sans-serif;margin:0 0 12px}
+.agdoc p,.aged p{margin:0 0 10px}.agdoc a{color:var(--blue)}
+.agtok{background:#e8effb;color:#1656b0;border-radius:5px;padding:0 4px;font-weight:600;font-size:.92em}
+.agsigp{margin-top:28px;max-width:340px}.agsigp small{color:#555;font-size:12px}
+.agline{border-bottom:1.5px solid #111;height:44px}
+.agsigimg{display:block;max-width:300px;height:auto;margin-bottom:-38px}
+.agov{position:fixed;inset:0;z-index:40;background:#0009;display:none;overflow:auto;padding:24px 12px}
+.agov.on{display:block}
+.agpaper{background:#fff;color:#111;max-width:780px;margin:0 auto;border-radius:16px;overflow:hidden}
+.agtop{display:flex;gap:8px;align-items:center;padding:12px 16px;border-bottom:1px solid #e4e6eb;position:sticky;top:-24px;background:#fff;z-index:1}
+.agtop .btn{background:#fff;color:#111}.agtop .btn.pri{background:var(--red);color:#fff}
+.agsignf{display:grid;gap:14px;padding:4px 32px 32px;border-top:1px solid #e4e6eb;padding-top:20px}
+.agsignf input:not([type=checkbox]){min-height:48px;border-radius:10px;border:1px solid #ccc;padding:0 12px;font-size:17px;width:100%;background:#fff;color:#111}
+.agsignf label{display:grid;gap:6px;font-weight:600;font-size:14px}.agsignf .chk{display:flex;font-size:16px}
+.agpad{width:100%;height:180px;border:2px dashed #bbb;border-radius:12px;touch-action:none;background:#fafafa;cursor:crosshair;display:block}
+.agdone{text-align:center;padding:48px 24px;display:grid;gap:10px;justify-items:center}.agdone .big{font-size:56px;color:var(--ok)}
+@media(max-width:600px){.agdoc{padding:20px 18px}.agsignf{padding:16px 18px 24px}}
+@media print{body.printing>*:not(#agov){display:none!important}body.printing .agov{position:static;background:none;padding:0;overflow:visible}body.printing .agpaper{border-radius:0;max-width:none}.noprint{display:none!important}}
