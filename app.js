@@ -723,6 +723,8 @@ P.passAllGo=()=>{const L=ACT().filter(isReady),us=L.map(promote);save();closeShe
 
 /* ================= CALENDAR ================= */
 const CAL={mode:"week",date:null,show:{classes:true,appts:true,events:true}};
+try{const v=JSON.parse(localStorage.getItem("amaHub.cal")||"null");if(v){if(["day","week","month"].includes(v.mode))CAL.mode=v.mode;if(v.show)Object.assign(CAL.show,v.show)}}catch(e){}
+const calKeep=()=>{try{localStorage.setItem("amaHub.cal",JSON.stringify({mode:CAL.mode,show:CAL.show}))}catch(e){}};
 const weekStart=n=>{const d=parseD(today());d.setDate(d.getDate()-((d.getDay()+6)%7)+7*n);return ymd(d)};
 const wkStartOf=s=>{const d=parseD(s);d.setDate(d.getDate()-((d.getDay()+6)%7));return ymd(d)};
 const APPTC="#0e8a7a";
@@ -749,10 +751,10 @@ V.calendar=()=>{const t=today(),d=CAL.date||t,m=CAL.mode;let range="",body="";
     <div class="row calf">${[["classes","Classes"],["appts","Appointments"],["events","Events"]].map(([k,l])=>`<label class="chk"><input type="checkbox" data-ch="calShow" data-k="${k}" ${CAL.show[k]?"checked":""}><span class="dot" style="background:${k==="classes"?"#888":k==="appts"?APPTC:"var(--red)"}"></span>${l}</label>`).join("")}</div></div>
   ${body}<p class="mut sm" style="margin-top:12px">Classes repeat every week — tap one to change it. Appointments include student tasks with a date and lead trial classes.</p>`,
   `<button class="btn" data-a="newEvent">+ Event</button><button class="btn" data-a="newClass">+ Class</button><button class="btn pri" data-a="apptNew">+ Appointment</button>`]};
-P.calMode=d=>{CAL.mode=d.m;render()};P.calToday=()=>{CAL.date=null;render()};
+P.calMode=d=>{CAL.mode=d.m;calKeep();render()};P.calToday=()=>{CAL.date=null;render()};
 P.calDay=d=>{CAL.date=d.d;CAL.mode="day";render();scrollTo(0,0)};
 P.calMove=d=>{const n=+d.n,x=CAL.date||today();if(CAL.mode==="day")CAL.date=addDays(x,n);else if(CAL.mode==="week")CAL.date=addDays(x,7*n);else{const f=parseD(x);f.setDate(1);f.setMonth(f.getMonth()+n);CAL.date=ymd(f)}render()};
-IN.calShow=t=>{CAL.show[t.dataset.k]=t.checked;render()};
+IN.calShow=t=>{CAL.show[t.dataset.k]=t.checked;calKeep();render()};
 P.calTask=d=>{PE.ptab="tasks";studentPanel(d.id);PE.ptab="tasks";render()};
 /* appointments */
 function apptForm(x){const n=!x;x=Object.assign({title:"",date:CAL.date||today(),time:"",end:"",with:me()?.name||"",who:"",notes:""},x||{});
