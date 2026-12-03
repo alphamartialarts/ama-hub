@@ -74,7 +74,7 @@ function seed(){
 }
 let D;
 function load(){if(CLOUD){D=seed();return}try{D=JSON.parse(localStorage.getItem(KEY))}catch(e){D=null}if(!D||D.v!==3)D=seed();migrate()}
-const newPin=()=>{const used=new Set(D.S.map(x=>x.pin));for(let i=0;i<2000;i++){const p=String(1000+Math.floor(Math.random()*9000));if(!used.has(p))return p}return String(Date.now()).slice(-6)};
+const newPin=()=>{const used=new Set(D.S.map(x=>x.pin));for(let i=0;i<2000;i++){const L=Math.min(8,Math.max(4,+D.cfg.pinLen||4)),lo=10**(L-1),p=String(lo+Math.floor(Math.random()*9*lo));if(!used.has(p))return p}return String(Date.now()).slice(-6)};
 function migrate(){let ch=false;if(!D.cfg.agreements){D.cfg.agreements=["Membership agreement","Liability waiver","Photo & media release"];ch=true}D.cfg.mems.forEach(m=>{if(m.len==null){m.len=/1 year/i.test(m.name)?12:/6 month/i.test(m.name)?6:0;ch=true}});if(!D.cfg.sources){D.cfg.sources=SOURCES.slice();ch=true}if(!D.team){D.team=[];ch=true}D.S.forEach(s=>{if(!s.pin){s.pin=newPin();ch=true}});if(ch)save();if(D.cfg.belts)return;D.cfg.belts=DEF_BELTS.map((b,i)=>Object.assign({id:"b"+i,name:b[0],color:b[1],req:0},b[2]?{color2:b[2]}:{}));const f=x=>typeof x==="number"?"b"+x:x;D.S.forEach(s=>{s.belt=f(s.belt);(s.hist||[]).forEach(h=>h.belt=f(h.belt))});(D.promo||[]).forEach(p=>p.belt=f(p.belt));save()}
 function save(){if(CLOUD)return cloudSave();try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){toast("This device is out of storage space. Remove some files in Settings → Library.")}}
 load();
@@ -95,7 +95,24 @@ const checkedOn=(id,day)=>D.A.some(a=>a.sid===id&&a.ts.slice(0,10)===day);
 const classesOn=day=>D.cfg.classes.filter(c=>c.day===parseD(day).getDay()).sort((a,b)=>a.start.localeCompare(b.start));
 function classFor(s,ts){const day=ts.slice(0,10),hm=ts.slice(11,16);const cs=classesOn(day);const mine=cs.filter(c=>c.prog===s.prog);const pool=mine.length?mine:cs;if(!pool.length)return null;
   const mins=x=>{const [h,m]=x.split(":").map(Number);return h*60+m};return pool.slice().sort((a,b)=>Math.abs(mins(a.start)-mins(hm))-Math.abs(mins(b.start)-mins(hm)))[0]}
-function checkIn(id,ts){ts=ts||nowTs();const s=byId(id);if(!s||checkedOn(id,ts.slice(0,10)))return false;const c=classFor(s,ts);D.A.push({sid:id,ts,cid:c?c.id:"",prog:c?c.prog:s.prog});save();return true}
+const CK={why:null,over:false,used:0,lim:0,per:"week",alerts:[]};
+const RULES=[["balance","Balance due this month","allow"],["expired","Expired membership","msg"],["unsigned","Unsigned agreement(s)","msg"],["limit","Over membership check-in limit","msg"]];
+const ruleOf=k=>(D.cfg.rules||{})[k]||RULES.find(r=>r[0]===k)[2];
+const memEnd=s=>{const m=memOf(s);return s.mEnd||(m&&+m.len?addMonths(s.mStart||s.joined,+m.len):"")};
+function alertsFor(s,ts,u){const out=[],day=ts.slice(0,10),m=memOf(s);u=u||usage(s,ts);
+  if(m&&m.price&&paidFor(s.id,day.slice(0,7))<m.price)out.push({k:"balance",t:"Balance due"});
+  const e=memEnd(s);if(e&&e<day)out.push({k:"expired",t:"Membership expired "+fmtD(e)});
+  if((s.agr||[]).some(x=>!x.signed))out.push({k:"unsigned",t:"Unsigned agreement"});
+  if(u.lim&&u.used>=u.lim)out.push({k:"limit",t:`Over ${u.lim}-a-${u.per} limit`});return out}
+function usage(s,ts){const m=memOf(s),lim=m?+m.cpw||0:0,per=m&&m.per==="month"?"month":"week";if(!lim)return {lim:0,used:0,per};
+  const d=parseD(ts.slice(0,10));let st,en;if(per==="month"){d.setDate(1);st=ymd(d);d.setMonth(d.getMonth()+1);en=ymd(d)}else{d.setDate(d.getDate()-((d.getDay()+6)%7));st=ymd(d);en=addDays(st,7)}
+  return {lim,per,used:D.A.filter(a=>a.sid===s.id&&a.ts.slice(0,10)>=st&&a.ts.slice(0,10)<en).length}}
+function checkIn(id,ts,force){ts=ts||nowTs();const s=byId(id);CK.why=null;CK.over=false;CK.used=0;CK.lim=0;if(!s)return false;const day=ts.slice(0,10);
+  if(D.A.filter(a=>a.sid===id&&a.ts.slice(0,10)===day).length>=(+D.cfg.perDay||1)){CK.why="day";return false}
+  const u=usage(s,ts);Object.assign(CK,u);const al=alertsFor(s,ts,u);CK.alerts=al.filter(a=>ruleOf(a.k)!=="allow");CK.over=al.some(a=>a.k==="limit");
+  if(!force&&al.some(a=>ruleOf(a.k)==="block")){CK.why="block";return false}
+  const c=classFor(s,ts);const a={sid:id,ts,cid:c?c.id:"",prog:c?c.prog:s.prog};if(CK.over)a.over=1;D.A.push(a);save();return true}
+const kci=id=>{const ok=checkIn(id);return {s:byId(id),ok,why:CK.why,over:CK.over,used:CK.used,lim:CK.lim,per:CK.per,alerts:CK.alerts}};
 const bday=s=>{if(!s.dob)return null;const d=parseD(s.dob),t=parseD(today());let n=new Date(t.getFullYear(),d.getMonth(),d.getDate());if(n<t)n=new Date(t.getFullYear()+1,d.getMonth(),d.getDate());return {date:ymd(n),age:n.getFullYear()-d.getFullYear(),inDays:Math.round((n-t)/864e5)}};
 const paidFor=(sid,month)=>D.pays.filter(p=>p.sid===sid&&p.month===month).reduce((a,p)=>a+p.amount,0);
 
@@ -198,15 +215,15 @@ function kRender(){const el=$("#kpad");if(!el)return;const t=today();
     ${K.cam?kCamHTML():`<input class="kname" id="kName" data-in="kName" value="${esc(K.q)}" autocomplete="off" spellcheck="false" placeholder="Enter name or PIN" aria-label="Name or PIN"><div id="kRes"></div>`}`;
     if(K.cam)kCamStart();else{kList();const i=$("#kName");i.focus();i.setSelectionRange(i.value.length,i.value.length)}
   }else{
-    el.innerHTML=`<div class="kwel${K.done.length>1?" multi":""}">${K.done.map(({s,ok})=>{const n=sinceCount(s),left=Math.max(0,reqOf(s)-n);const a=D.A.filter(x=>x.sid===s.id&&x.ts.slice(0,10)===t)[0];const c=a&&D.cfg.classes.find(c=>c.id===a.cid);
-      return `<div class="big">${ok?"Welcome":"Hi"}, ${esc(s.first)}!</div><div class="belt" style="background:${bBg(s.belt)}"></div><div class="msg">${ok?`You’re checked in${c?" for "+esc(c.prog)+" at "+t12(c.start):""}.`:"You’re already checked in today."}</div>${canTest(s)?(left?`<div class="msg">${left} more class${left>1?"es":""} until belt testing 💪</div>`:`<span class="ready">Ready for belt testing!</span>`):""}`}).join('<hr style="width:60%;border-color:#333">')}<button class="btn" data-a="kReset" style="margin-top:10px">Done</button></div>`;
+    el.innerHTML=`<div class="kwel${K.done.length>1?" multi":""}">${K.done.map(({s,ok,why,over,used,lim,per,alerts})=>{const amsg=esc(D.cfg.ruleMsg||"Please see the front desk to clear an alert on your account.");const n=sinceCount(s),left=Math.max(0,reqOf(s)-n);const a=D.A.filter(x=>x.sid===s.id&&x.ts.slice(0,10)===t)[0];const c=a&&D.cfg.classes.find(c=>c.id===a.cid);
+      return `<div class="big">${ok?"Welcome":"Hi"}, ${esc(s.first)}!</div><div class="belt" style="background:${bBg(s.belt)}"></div><div class="msg">${ok?`You’re checked in${c?" for "+esc(c.prog)+" at "+t12(c.start):""}.`:why==="block"?amsg:"You’re already checked in today."}</div>${ok&&alerts&&alerts.length?`<div class="kalert">${amsg}</div>`:ok&&lim&&!over?`<div class="msg">${Math.max(0,lim-used-1)} class${lim-used-1===1?"":"es"} left this ${per}</div>`:""}${D.cfg.showDaysAtRank&&ok?`<div class="msg">${Math.max(0,daysAgo(s.since||s.joined))} days at ${esc(bOf(s.belt).name)} belt</div>`:""}${D.cfg.showClassesAtRank!==false&&canTest(s)?(left?`<div class="msg">${left} more class${left>1?"es":""} until belt testing 💪</div>`:`<span class="ready">Ready for belt testing!</span>`):""}`}).join('<hr style="width:60%;border-color:#333">')}<button class="btn" data-a="kReset" style="margin-top:10px">Done</button></div>`;
     clearTimeout(kt);kt=setTimeout(()=>{if(view==="checkin")kReset()},6000);
   }}
 function kReset(){clearTimeout(kt);Object.assign(K,{step:"pad",q:"",done:[],conf:null});kRender()}
 P.kReset=kReset;
-P.kFam=()=>{kCamStop();const t=today(),fam=kFind(K.q).fam.filter(s=>!checkedOn(s.id,t));if(!fam.length)return;K.done=fam.map(s=>({s,ok:checkIn(s.id)}));K.step="wel";kRender()};
+P.kFam=()=>{kCamStop();const t=today(),fam=kFind(K.q).fam.filter(s=>!checkedOn(s.id,t));if(!fam.length)return;K.done=fam.map(s=>kci(s.id));K.step="wel";kRender()};
 IN.kName=t=>{K.q=t.value;kList()};
-P.kOne=d=>{kCamStop();K.conf=null;K.done=[{s:byId(d.id),ok:checkIn(d.id)}];K.step="wel";kRender()};
+P.kOne=d=>{kCamStop();K.conf=null;K.done=[kci(d.id)];K.step="wel";kRender()};
 
 
 /* ---- kiosk lock ---- */
@@ -370,7 +387,7 @@ function profileView(s){const t=PE.ptab||"overview",m=memOf(s),a=D.A.filter(x=>x
     <div class="bpath">${BL().map(x=>{const done=s.hist.some(h=>h.belt===x.id),cur=x.id===s.belt;return `<span class="${cur?"cur":done?"done":""}" title="${esc(x.name)}"><i style="background:${bBg(x.id)}"></i>${esc(x.name)}</span>`}).join("")}</div>
     <h3 class="pmon">History</h3><div class="list">${s.hist.slice().reverse().map(h=>`<div class="li">${sw(h.belt)}<div class="t"><b>${bName(h.belt)}</b></div><span class="mut sm">${dLong(h.date)}</span></div>`).join("")}</div></div>`;
   if(t==="billing"){const months=[...Array(6)].map((_,i)=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-i);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")}).filter(k=>!s.joined||k>=s.joined.slice(0,7));const pays=D.pays.filter(p=>p.sid===s.id).sort((x,y)=>y.date.localeCompare(x.date));
-    body=`<div class="grid2"><div class="col"><div class="card"><div class="ch"><h2>Membership</h2><button class="btn sm" data-a="editStudent" data-id="${s.id}">Change</button></div>${m?kv([["Plan",`${esc(m.name)}<br><small class="mut" style="font-weight:500">${memSum(m)}</small>`],["Terms",`${dLong(s.mStart||s.joined)} – ${s.mEnd?dLong(s.mEnd):(+m.len?dLong(addMonths(s.mStart||s.joined,+m.len)):"Month-to-month")}`],["Status",stat(s)==="active"?'<span class="tag g">Active</span>':`<span class="tag n">${stat(s)}</span>`],["Expires",(()=>{const e=s.mEnd||(+m.len?addMonths(s.mStart||s.joined,+m.len):"");if(!e)return"No end date";const d=-daysAgo(e);return d<0?`<span style="color:var(--red)">Expired ${-d} days ago</span>`:d<=30?`<span style="color:var(--red)">In ${d} days</span>`:`In ${d} days`})()],["What’s included",esc(m.desc||"")]]):'<p class="mut">No membership yet.</p>'}<p class="mut sm" style="margin:10px 0 0">Card payments and autopay stay in Kicksite for now.</p></div></div>
+    body=`<div class="grid2"><div class="col"><div class="card"><div class="ch"><h2>Membership</h2><button class="btn sm" data-a="editStudent" data-id="${s.id}">Change</button></div>${m?kv([["Plan",`${esc(m.name)}<br><small class="mut" style="font-weight:500">${memSum(m)}</small>`],["Terms",`${dLong(s.mStart||s.joined)} – ${s.mEnd?dLong(s.mEnd):(+m.len?dLong(addMonths(s.mStart||s.joined,+m.len)):"Month-to-month")}`],["Status",stat(s)==="active"?'<span class="tag g">Active</span>':`<span class="tag n">${stat(s)}</span>`],["Expires",(()=>{const e=s.mEnd||(+m.len?addMonths(s.mStart||s.joined,+m.len):"");if(!e)return"No end date";const d=-daysAgo(e);return d<0?`<span style="color:var(--red)">Expired ${-d} days ago</span>`:d<=30?`<span style="color:var(--red)">In ${d} days</span>`:`In ${d} days`})()],+m.cpw?["Check-ins",(()=>{const u=usage(s,nowTs());return `${u.used} of ${u.lim} this ${u.per}${u.used>=u.lim?' <span class="tag r">limit reached</span>':""}`})()]:null,["What’s included",esc(m.desc||"")]]):'<p class="mut">No membership yet.</p>'}<p class="mut sm" style="margin:10px 0 0">Card payments and autopay stay in Kicksite for now.</p></div></div>
     <div class="col"><div class="card"><div class="ch"><h2>Monthly dues</h2></div><div class="list">${months.map(k=>{const p=paidFor(s.id,k),due=m?m.price:0;return `<div class="li"><div class="t"><b>${fmtD(k+"-01",{month:"long",year:"numeric"})}</b><small>${money(p)} paid of ${money(due)}</small></div>${!due?"":p>=due?'<span class="tag g">Paid</span>':`<button class="btn sm pri" data-a="markPaid" data-id="${s.id}" data-m="${k}">Record payment</button>`}</div>`}).join("")}</div></div>
     <div class="card"><div class="ch"><h2>Payments</h2></div>${pays.length?`<div class="list">${pays.map(p=>`<div class="li"><div class="t"><b>${money(p.amount)}</b><small>${esc(p.method||"")} · for ${fmtD(p.month+"-01",{month:"short",year:"numeric"})}</small></div><span class="mut sm">${dLong(p.date)}</span></div>`).join("")}</div>`:'<p class="mut sm" style="margin:0">No payments recorded.</p>'}</div></div></div>`}
   if(t==="agreements")body=`<div class="card"><div class="ch"><h2>Agreements & waivers</h2></div><form class="row" data-form="agrSend" data-id="${s.id}" style="margin-bottom:10px"><select name="t" style="flex:1">${(D.cfg.agreements||[]).map(x=>`<option>${esc(x)}</option>`).join("")}</select><button class="btn blu">Send</button></form>
@@ -428,7 +445,7 @@ IN.peQ=t=>{PE.q=t.value;$("#peBody").innerHTML=PE.tab==="students"?studentsHTML(
 
 /* --- student panel --- */
 P.openStudent=d=>studentPanel(d.id);
-P.pCheckIn=d=>{if(checkIn(d.id)){toast(name(byId(d.id))+" checked in.");render()}};
+P.pCheckIn=d=>{if(checkIn(d.id,null,true)){toast(name(byId(d.id))+" checked in."+(CK.alerts&&CK.alerts.length?" · "+CK.alerts.map(a=>a.t).join(", "):""));render()}else toast("Already checked in today.")};
 document.addEventListener("keydown",e=>{const r=e.target.closest&&e.target.closest("tr[data-a]");if(r&&(e.key==="Enter"||e.key===" ")){e.preventDefault();r.click()}});
 
 /* --- student form --- */
@@ -441,7 +458,7 @@ function studentForm(s,fromLead){const n=!s||!s.id;s=Object.assign({first:"",las
     <div class="two"><label>Program<select name="prog">${D.cfg.programs.map(p=>`<option ${p.name===s.prog?"selected":""}>${esc(p.name)}</option>`).join("")}</select></label><label>Belt<select name="belt">${BL().map(b=>`<option value="${b.id}" ${b.id===s.belt?"selected":""}>${esc(b.name)}</option>`).join("")}</select></label></div>
     <div class="two"><label>Membership<select name="mem"><option value="">—</option>${D.cfg.mems.filter(m=>m.active!==false||m.name===s.mem).map(m=>`<option value="${esc(m.name)}" ${m.name===s.mem?"selected":""}>${esc(m.name)} · ${money(m.price)}/mo</option>`).join("")}</select></label><label>Status<select name="status">${S_STAT.map(([v,l])=>`<option value="${v}" ${v===s.status?"selected":""}>${l}</option>`).join("")}</select></label></div>
     <div class="two"><label>Birthday<input name="dob" type="date" value="${esc(s.dob)}"></label><label>Start date<input name="joined" type="date" value="${esc(s.joined)}"></label></div>
-    <label>Check-in PIN<input name="pin" inputmode="numeric" maxlength="6" value="${esc(s.pin||newPin())}" style="max-width:160px"><small class="mut" style="font-weight:400">4–6 digits. Students type this on the check-in screen.</small></label>
+    <label>Check-in PIN<input name="pin" inputmode="numeric" maxlength="8" value="${esc(s.pin||newPin())}" style="max-width:160px"><small class="mut" style="font-weight:400">4–8 digits. Students type this on the check-in screen.</small></label>
     ${D.cfg.groups.length?`<div><span style="font-size:14px;font-weight:600">Groups</span><div class="chips" style="margin-top:6px">${D.cfg.groups.map(g=>`<label class="chk"><input type="checkbox" name="grp" value="${esc(g)}" ${(s.groups||[]).includes(g)?"checked":""}>${esc(g)}</label>`).join("")}</div></div>`:""}
     <label>Alert (shows on profile)<textarea name="notes" placeholder="Allergies, medical, pickup rules">${esc(s.notes)}</textarea></label>
     <details class="fx"><summary>Bio & sizes</summary><div class="form">
@@ -467,7 +484,7 @@ P.saveStudent=f=>{const v=k=>f[k].value.trim(),err=m=>{$("#fErr").textContent=m}
   if(!v("first")||!v("last"))return err("Please enter the first and last name.");
   const phone=normPhone(v("phone"));if(!phone)return err("Please enter a 10-digit phone number.");
   if(v("email")&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v("email")))return err("That email doesn’t look right.");
-  const pin=v("pin");if(!/^\d{4,6}$/.test(pin))return err("PIN must be 4 to 6 digits.");if(D.S.some(x=>x.pin===pin&&x.id!==f.dataset.id))return err("Another student already uses that PIN. Pick a different one.");
+  const pin=v("pin");if(!/^\d{4,8}$/.test(pin))return err("PIN must be 4 to 8 digits.");if(D.S.some(x=>x.pin===pin&&x.id!==f.dataset.id))return err("Another student already uses that PIN. Pick a different one.");
   const data={pin,first:v("first"),last:v("last"),parent:v("parent"),phone,email:v("email"),prog:f.prog.value,belt:f.belt.value,mem:f.mem.value,status:f.status.value,dob:f.dob.value,joined:f.joined.value||today(),notes:v("notes"),gender:f.gender.value,src:f.src.value,addr:v("addr"),bsize:v("bsize"),usize:v("usize"),instr:v("instr"),sms:f.sms.checked,g1rel:v("g1rel"),g2n:v("g2n"),g2rel:v("g2rel"),g2p:v("g2p"),g2e:v("g2e"),e1n:v("e1n"),e1p:v("e1p"),e2n:v("e2n"),e2p:v("e2p"),mStart:f.mStart.value,mEnd:f.mEnd.value,groups:[...f.querySelectorAll("[name=grp]:checked")].map(x=>x.value)};
   const id=f.dataset.id;
   if(!id){if(D.S.some(x=>name(x).toLowerCase()===(data.first+" "+data.last).toLowerCase())&&!f.dataset.ok){f.dataset.ok=1;return err("A student with this name already exists. Tap Add again to add anyway.")}
@@ -511,7 +528,7 @@ let AD=null;
 V.attendance=()=>{const day=AD||today(),list=D.A.filter(a=>a.ts.slice(0,10)===day);
   const cls=classesOn(day),other=list.filter(a=>!cls.some(c=>c.id===a.cid));
   const days=[...Array(14)].map((_,i)=>addDays(day,i-13)).filter(d=>parseD(d).getDay()!==0);const cn=days.map(d=>D.A.filter(a=>a.ts.slice(0,10)===d).length),mx=Math.max(1,...cn);
-  const chip=a=>{const s=byId(a.sid);return s?`<span class="chip">${sw(s.belt)}<span data-a="openStudent" data-id="${s.id}" style="cursor:pointer">${esc(name(s))}</span><time>${tsTime(a.ts)}</time><button data-a="rmAtt" data-sid="${a.sid}" data-ts="${a.ts}" aria-label="Remove ${esc(name(s))}">✕</button></span>`:""};
+  const chip=a=>{const s=byId(a.sid);return s?`<span class="chip">${sw(s.belt)}<span data-a="openStudent" data-id="${s.id}" style="cursor:pointer">${esc(name(s))}</span>${a.over?'<span class="tag r">over limit</span>':""}<time>${tsTime(a.ts)}</time><button data-a="rmAtt" data-sid="${a.sid}" data-ts="${a.ts}" aria-label="Remove ${esc(name(s))}">✕</button></span>`:""};
   return ["Attendance",`
   <div class="row" style="margin-bottom:14px"><button class="btn sm" data-a="adDay" data-n="-1" aria-label="Previous day">‹</button><input type="date" value="${day}" data-ch="adPick" aria-label="Pick a date" style="width:auto"><button class="btn sm" data-a="adDay" data-n="1" aria-label="Next day">›</button>${day!==today()?'<button class="btn sm" data-a="adToday">Today</button>':""}
     <form class="row sp" data-form="adAdd" style="flex:1 1 300px;justify-content:flex-end"><input name="n" list="dlStu" placeholder="Check someone in…" aria-label="Student name" style="max-width:280px"><button class="btn blu">Add</button></form></div>
@@ -523,7 +540,7 @@ V.attendance=()=>{const day=AD||today(),list=D.A.filter(a=>a.ts.slice(0,10)===da
   <div class="card"><div class="ch"><h2>Last 2 weeks</h2></div><div class="trend">${days.map((d,i)=>`<div class="${d===day?"on":""}" title="${fmtD(d)}: ${cn[i]}"><i style="height:${cn[i]/mx*90}%"></i><span>${parseD(d).getDate()}</span></div>`).join("")}</div>
     <p class="mut sm" style="margin:8px 0 0">Average ${Math.round(cn.reduce((a,b)=>a+b,0)/cn.length)} check-ins a day.</p></div></div>`]};
 P.adDay=d=>{AD=addDays(AD||today(),+d.n);render()};P.adToday=()=>{AD=null;render()};IN.adPick=t=>{if(t.value){AD=t.value;render()}};
-P.adAdd=f=>{const v=f.n.value.trim().toLowerCase(),s=ACT().find(x=>name(x).toLowerCase()===v);if(!s)return toast("Pick a name from the list.");const day=AD||today();const ts=day===today()?nowTs():day+"T"+(classFor(s,day+"T16:00")?.start||"16:00");if(checkIn(s.id,ts)){toast(name(s)+" checked in.");render()}else toast(name(s)+" is already checked in that day.")};
+P.adAdd=f=>{const v=f.n.value.trim().toLowerCase(),s=ACT().find(x=>name(x).toLowerCase()===v);if(!s)return toast("Pick a name from the list.");const day=AD||today();const ts=day===today()?nowTs():day+"T"+(classFor(s,day+"T16:00")?.start||"16:00");if(checkIn(s.id,ts,true)){toast(name(s)+" checked in."+(CK.alerts&&CK.alerts.length?" · "+CK.alerts.map(a=>a.t).join(", "):""));render()}else toast(name(s)+" is already checked in that day.")};
 P.rmAtt=d=>{const i=D.A.findIndex(a=>a.sid===d.sid&&a.ts===d.ts);if(i<0)return;const [g]=D.A.splice(i,1);save();render();toast("Removed "+name(byId(d.sid))+"’s check-in.",()=>D.A.push(g))};
 
 /* ================= FACE CHECK-IN ================= */
@@ -567,7 +584,7 @@ function kConf(){const el=$("#kConf");if(!el)return;if(!K.conf){el.innerHTML="";
   const btn=(x,main)=>`<button class="${main?"kyes":"kalt2"}" data-a="kYes" data-id="${x.id}"><span class="bdot" style="background:${bBg(x.belt)}"></span><span class="kn">${esc(name(x))}<small>${checkedOn(x.id,t)?"Already checked in today":main?"Tap to check in":esc(bOf(x.belt).name)}</small></span></button>`;
   el.innerHTML=`<div class="kconf"><p class="klabel">Is this you?</p>${btn(s,true)}${alts.length?`<p class="klabel" style="font-weight:500;margin:4px 0 0">Or are you…</p>${alts.map(x=>btn(x)).join("")}`:""}<button class="btn" data-a="kNo">Not me</button></div>`;
   kStat("");clearTimeout(FX.ct);FX.ct=setTimeout(()=>{if(K.conf){K.conf=null;kConf();kStat("Look at the camera")}},12000)}
-P.kYes=d=>{clearTimeout(FX.ct);K.conf=null;kCamStop();K.done=[{s:byId(d.id),ok:checkIn(d.id)}];K.step="wel";kRender()};
+P.kYes=d=>{clearTimeout(FX.ct);K.conf=null;kCamStop();K.done=[kci(d.id)];K.step="wel";kRender()};
 P.kNo=()=>{clearTimeout(FX.ct);if(K.conf){FX.skip[K.conf.id]=Date.now()+8000;K.conf.alts.forEach(id=>FX.skip[id]=Date.now()+8000)}K.conf=null;FX.streak={id:null,n:0};kConf();kStat("Okay! Look at the camera again, or use the Name / PIN tab.")};
 P.kTab=d=>{if((d.t==="face")===K.cam)return;K.cam=d.t==="face";K.q="";K.conf=null;if(CLOUD)pref("kCam",K.cam?"1":"0");else{D.cfg.kCam=K.cam;save()}kCamStop();kRender()};
 IN.kPhoto=async t=>{const f=t.files[0];t.value="";if(!f)return;kStat("Checking…");try{const r=await faceRead(await imgOf(f));if(!r)return kStat("No face found. Try again, a little closer.");const m=faceMatch(r.d);if(!m.best)return kStat("We don’t know this face yet. Try again, or use the Name / PIN tab.");K.conf={id:m.best.s.id,alts:m.alts.map(a=>a.s.id)};kConf()}catch(e){kStat("Face check-in couldn’t load. Use the Name / PIN tab.")}};
@@ -748,13 +765,13 @@ P.payGo=f=>{const p={id:uid("p"),sid:f.dataset.id,month:f.dataset.m,amount:+f.am
 
 /* ---- membership editor ---- */
 const LEN=[[0,"Month-to-month"],[3,"3 months"],[6,"6 months"],[12,"1 year"],[24,"2 years"]];
-const memSum=m=>{if(!m)return"";const l=+m.len||0,parts=[`${money(m.price)}/mo`];if(l)parts.push(LEN.find(x=>x[0]===l)?.[1]||l+" months");if(m.pif)parts.push(`or ${money(m.pif)} paid in full`);if(+m.cpw)parts.push(m.cpw+"×/week");if(m.active===false)parts.push("hidden");return parts.join(" · ")};
+const memSum=m=>{if(!m)return"";const l=+m.len||0,parts=[`${money(m.price)}/mo`];if(l)parts.push(LEN.find(x=>x[0]===l)?.[1]||l+" months");if(m.pif)parts.push(`or ${money(m.pif)} paid in full`);if(+m.cpw)parts.push(m.cpw+"×/"+(m.per==="month"?"month":"week"));if(m.active===false)parts.push("hidden");return parts.join(" · ")};
 function memEd(i){const n=i==null,m=Object.assign({name:"",price:150,len:0,pif:0,cpw:0,fee:0,sib:0,progs:[],desc:"",active:true},n?{}:D.cfg.mems[i]);
   panel(`<div class="ch"><h2>${n?"New membership":"Edit membership"}</h2><button class="btn sm" data-close>Close</button></div>
   <form class="form" data-form="memSave" data-i="${n?"":i}">
   <label><span>Name <span class="req">*</span></span><input name="name" value="${esc(m.name)}" placeholder="e.g. 1 Year · 2x/week"></label>
   <div class="two"><label>Monthly price ($)<input name="price" type="number" min="0" step="1" value="${m.price}"></label><label>Length<select name="len">${LEN.map(([v,l])=>`<option value="${v}" ${v===+m.len?"selected":""}>${l}</option>`).join("")}</select></label></div>
-  <div class="two"><label>Paid-in-full price ($, optional)<input name="pif" type="number" min="0" value="${m.pif||""}" placeholder="—"></label><label>Classes per week<input name="cpw" type="number" min="0" value="${m.cpw||""}" placeholder="Unlimited"></label></div>
+  <div class="two"><label>Paid-in-full price ($, optional)<input name="pif" type="number" min="0" value="${m.pif||""}" placeholder="—"></label><label>Check-in limit<span style="display:flex;gap:6px"><input name="cpw" type="number" min="0" value="${m.cpw||""}" placeholder="Unlimited" style="flex:1"><select name="per" style="width:auto">${[["week","per week"],["month","per month"]].map(([v,l])=>`<option value="${v}" ${(m.per||"week")===v?"selected":""}>${l}</option>`).join("")}</select></span></label></div>
   <div class="two"><label>Sign-up / uniform fee ($)<input name="fee" type="number" min="0" value="${m.fee||""}" placeholder="0"></label><label>Sibling discount (%)<input name="sib" type="number" min="0" max="100" value="${m.sib||""}" placeholder="0"></label></div>
   <div><span style="font-size:14px;font-weight:600">Programs this membership is for</span><div class="chips" style="margin-top:6px">${D.cfg.programs.map(p=>`<label class="chk"><input type="checkbox" name="pg" value="${esc(p.name)}" ${(m.progs||[]).includes(p.name)?"checked":""}>${esc(p.name)}</label>`).join("")}</div><small class="mut">Leave all unchecked for any program.</small></div>
   <label>Description (what families get)<textarea name="desc" placeholder="e.g. Unlimited classes, free uniform, 10% off events">${esc(m.desc||"")}</textarea></label>
@@ -765,7 +782,7 @@ P.memEd=d=>memEd(+d.i);P.memNew=()=>memEd(null);
 P.memDup=d=>{const m=JSON.parse(JSON.stringify(D.cfg.mems[+d.i]));let nm=m.name+" (copy)";while(D.cfg.mems.some(x=>x.name===nm))nm+="+";m.name=nm;D.cfg.mems.splice(+d.i+1,0,m);save();render();memEd(+d.i+1);toast("Duplicated.")};
 P.memSave=f=>{const v=k=>f[k].value.trim(),num=k=>Math.max(0,+f[k].value||0),i=f.dataset.i===""?null:+f.dataset.i,name=v("name");
   if(!name)return $("#fErr").textContent="Please give it a name.";if(D.cfg.mems.some((x,j)=>j!==i&&x.name.toLowerCase()===name.toLowerCase()))return $("#fErr").textContent="Another membership has this name.";
-  const data={name,price:num("price"),len:+f.len.value,pif:num("pif"),cpw:num("cpw"),fee:num("fee"),sib:Math.min(100,num("sib")),progs:[...f.querySelectorAll("[name=pg]:checked")].map(x=>x.value),desc:v("desc"),active:f.active.checked};
+  const data={name,price:num("price"),len:+f.len.value,pif:num("pif"),cpw:num("cpw"),per:f.per.value,fee:num("fee"),sib:Math.min(100,num("sib")),progs:[...f.querySelectorAll("[name=pg]:checked")].map(x=>x.value),desc:v("desc"),active:f.active.checked};
   if(i==null){D.cfg.mems.push(data);save();closePanel();render();return toast(`Added “${name}”.`)}
   const m=D.cfg.mems[i],old=JSON.parse(JSON.stringify(m));if(old.name!==name)lRename("mems",old.name,name);Object.assign(m,data);save();closePanel();render();toast("Membership saved.",()=>{if(old.name!==name)lRename("mems",name,old.name);Object.keys(m).forEach(k=>delete m[k]);Object.assign(m,old)})};
 
@@ -801,6 +818,14 @@ V.settings=()=>{const cnt=(k,v)=>k==="programs"?D.S.filter(s=>s.prog===v).length
   ${listCard("programs")}${listCard("mems")}${listCard("groups")}${listCard("sources")}${listCard("agreements")}
   </div><div class="col">
   <div class="card"><div class="ch"><h2>Belts</h2><button class="btn sm" data-a="beltEd">Edit</button></div><div class="bstrip">${BL().map(b=>`<span title="${esc(b.name)}" style="background:${bBg(b.id)}"></span>`).join("")}</div><p class="mut sm" style="margin:8px 0 0">${BL().length} belts · ${esc(BL()[0]?.name||"")} → ${esc(BL()[BL().length-1]?.name||"")}. Change the order, colors and classes needed for each belt.</p></div>
+  <div class="card"><div class="ch"><h2>Check-in rules</h2></div><p class="mut sm" style="margin:0 0 10px">What the kiosk does when a student checks in with one of these. Check-ins added by staff are never blocked.</p>
+    <div class="form">${RULES.map(([k,l])=>`<label>${l}<select data-ch="cfgRule" data-k="${k}">${[["allow","Allow check-in"],["msg","Allow check-in and show message"],["block","Block check-in and show message"]].map(([v,t])=>`<option value="${v}" ${ruleOf(k)===v?"selected":""}>${t}</option>`).join("")}</select></label>`).join("")}
+    <label>Alert message<input maxlength="160" value="${esc(D.cfg.ruleMsg||"Please see the front desk to clear an alert on your account.")}" data-ch="cfgText" data-k="ruleMsg"></label>
+    <label>Check-ins allowed per day (per student)<input type="number" min="1" max="5" value="${D.cfg.perDay||1}" data-ch="cfgNum" data-k="perDay"></label>
+    <label>PIN length for new students<select data-ch="cfgSel" data-k="pinLen">${[4,5,6,7,8].map(n=>`<option value="${n}" ${(+D.cfg.pinLen||4)===n?"selected":""}>${n} digits</option>`).join("")}</select></label>
+    <label class="chk"><input type="checkbox" data-ch="cfgBool" data-k="showClassesAtRank" ${D.cfg.showClassesAtRank!==false?"checked":""}> Show “classes until belt testing” on the kiosk</label>
+    <label class="chk"><input type="checkbox" data-ch="cfgBool" data-k="showDaysAtRank" ${D.cfg.showDaysAtRank?"checked":""}> Show “days at current belt” on the kiosk</label></div>
+    <p class="mut sm" style="margin:10px 0 0">Set each membership’s check-in limit in Memberships → Edit. Balance due uses payments recorded in Money.</p></div>
   <div class="card"><div class="ch"><h2>Kiosk mode</h2><button class="btn sm" data-a="kCode">${D.cfg.kioskCode?"Change passcode":"Set passcode"}</button></div><p class="mut sm" style="margin:0">Lock a front-desk tablet to the check-in screen. Start it from <b>Check-in → Start kiosk mode</b>. ${D.cfg.kioskCode?"Staff passcode is set.":"No staff passcode yet."}</p></div>
   <div class="card"><div class="ch"><h2>Face check-in</h2></div><p class="mut sm" style="margin:0 0 10px"><b>${ACT().filter(hasFace).length}</b> of ${ACT().length} active students set up. Kids confirm with one tap, so a wrong match never checks in by itself.</p>
     <div class="form"><label>How sure before asking “Is this you?”<select data-ch="faceLvl">${[["strict","Strict — fewer wrong guesses"],["normal","Normal (recommended)"],["relaxed","Relaxed — recognizes more, more wrong guesses"]].map(([v,l])=>`<option value="${v}" ${(D.cfg.faceLvl||"normal")===v?"selected":""}>${l}</option>`).join("")}</select></label></div>
@@ -818,6 +843,10 @@ P.lDel=d=>{const k=d.k,arr=D.cfg[k],i=+d.i,x=arr[i],n=lUse(k,lnm(x));if(k==="pro
 P.lDelGo=d=>{const arr=D.cfg[d.k],i=+d.i,[x]=arr.splice(i,1);closeSheet();save();render();toast(`Removed “${lnm(x)}”.`,()=>arr.splice(i,0,x))};
 IN.pColor=t=>{D.cfg.programs[+t.dataset.i].color=t.value;save()};
 IN.mPrice=t=>{D.cfg.mems[+t.dataset.i].price=Math.max(0,+t.value||0);save();toast("Price saved.")};
+IN.cfgRule=t=>{(D.cfg.rules||(D.cfg.rules={}))[t.dataset.k]=t.value;save();toast("Saved.")};
+IN.cfgText=t=>{D.cfg[t.dataset.k]=t.value.trim();save();toast("Saved.")};
+IN.cfgBool=t=>{D.cfg[t.dataset.k]=t.checked;save();toast("Saved.")};
+IN.cfgSel=t=>{D.cfg[t.dataset.k]=t.value;save();toast("Saved.")};
 IN.cfgNum=t=>{const n=Math.max(1,parseInt(t.value)||1);D.cfg[t.dataset.k]=n;save();toast("Saved.")};
 IN.upload=t=>{[...t.files].forEach(f=>{if(f.size>(CLOUD?6.5e5:1e6))return toast(f.name+" is over 1 MB.");const r=new FileReader();r.onload=()=>{D.media.unshift({id:uid("f"),name:f.name,type:f.type||"",size:f.size,data:r.result,added:today()});save();render()};r.readAsDataURL(f)})};
 P.fDel=d=>{const i=D.media.findIndex(m=>m.id===d.id),[m]=D.media.splice(i,1);save();render();toast("File deleted.",()=>D.media.splice(i,0,m))};
