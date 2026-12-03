@@ -755,10 +755,11 @@ function calItems(d,opt={}){const out=[],sh=CAL.show;
   if(sh.events)D.E.filter(e=>e.date===d).forEach(e=>out.push({k:"event",t:e.start||"",e:e.end||"",title:e.title,sub:e.place||"",a:"openEvent",id:e.id,c:"var(--red)"}));
   if(sh.appts){D.S.forEach(s=>(s.tasks||[]).filter(x=>x.date===d).forEach(x=>out.push({k:"appt",t:x.time||"",e:"",title:x.title,sub:name(s)+(x.with?" · with "+x.with:""),a:"calTask",id:s.id,done:x.done,c:APPTC})));
     (D.appts||[]).filter(x=>x.date===d).forEach(x=>out.push({k:"appt",t:x.time||"",e:x.end||"",title:x.title,sub:[x.who,x.with&&"with "+x.with].filter(Boolean).join(" · "),a:"apptEdit",id:x.id,done:x.done,c:APPTC}));
-    D.L.filter(l=>l.trial&&l.trial.slice(0,10)===d&&l.status!=="Enrolled"&&l.status!=="Lost").forEach(l=>{const ns=isNoShow(l),ok=showedOn(l,d);out.push({k:"appt",t:l.trialTime||"",e:"",title:ns?"Trial · No-show":ok?"Trial ✓ showed up":"Trial class",sub:name(l)+" · lead",a:"openLead",id:l.id,c:ns?"#d6262d":ok?"#137a3e":"#c77700"})})}
+    D.L.filter(l=>l.trial&&l.trial.slice(0,10)===d&&l.status!=="Enrolled"&&l.status!=="Lost").forEach(l=>{const ns=isNoShow(l),ok=showedOn(l,d);out.push({k:"appt",t:l.trialTime||"",e:"",title:ns?"Trial · No-show":ok?"Trial ✓ showed up":"Trial class",sub:name(l),a:"openLead",id:l.id,c:ns?"#d6262d":ok?"#137a3e":"#c77700"})})}
   if(sh.classes&&!opt.noClasses)classesOn(d).forEach(c=>out.push({k:"class",t:c.start,e:c.end,title:cName(c),sub:"",a:"editClass",id:c.id,c:cCol(c)}));
   return out.sort((x,y)=>(x.t||"00:00").localeCompare(y.t||"00:00")||(x.k==="class")-(y.k==="class"))}
-const chipH=i=>`<button class="cl ${i.k}" style="--c:${i.c}" data-a="${i.a}" data-id="${i.id}"><b style="${i.done?"text-decoration:line-through;opacity:.6":""}">${i.k==="event"?"★ ":""}${esc(i.title)}</b><span>${i.t?t12(i.t)+(i.e?" – "+t12(i.e):""):"Any time"}${i.sub?" · "+esc(i.sub):""}</span></button>`;
+const tRange=(a,b)=>{if(!b)return t12(a);const x=t12(a),y=t12(b);return x.slice(-2)===y.slice(-2)?x.slice(0,-3)+"–"+y:x+" – "+y};
+const chipH=i=>`<button class="cl ${i.k}" style="--c:${i.c}" data-a="${i.a}" data-id="${i.id}"><b style="${i.done?"text-decoration:line-through;opacity:.6":""}">${i.k==="event"?"★ ":""}${esc(i.title)}</b><span>${i.t?tRange(i.t,i.e):"Any time"}</span>${i.sub?`<span class="cs">${esc(i.sub)}</span>`:""}</button>`;
 V.calendar=()=>{const t=today(),d=CAL.date||t,m=CAL.mode;let range="",body="";
   if(m==="day"){range=fmtD(d,{weekday:"long",month:"long",day:"numeric",year:"numeric"});const L=calItems(d);
     body=`<div class="card dayv">${L.length?L.map(i=>`<div class="drow"><time>${i.t?t12(i.t):"—"}</time>${chipH(i)}</div>`).join(""):'<p class="empty">Nothing scheduled.</p>'}</div>`}
