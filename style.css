@@ -1048,3 +1048,5 @@ body.chatv .page{padding-bottom:16px}
 .sigx{position:absolute;right:8px;top:8px;border:1px solid #e4e6eb;background:#fff;border-radius:8px;padding:3px 10px;font-size:13px;color:#444}
 .subsig{max-width:260px;background:#fff;border-radius:8px;border:1px solid var(--line)}
 .pdesc h3{font-size:17px;margin:14px 0 4px;font-style:normal;font-family:Inter,sans-serif}.pdesc ul{margin:4px 0 8px;padding-left:20px}.pdesc li{margin:3px 0}
+.sfto{background:var(--bg2,#f4f5f7);border-radius:10px;padding:10px 12px;margin:0 0 12px;font-size:14px}
+.sfrow{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid var(--line,#e4e6eb);border-radius:12px;padding:12px}
