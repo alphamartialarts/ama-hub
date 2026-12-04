@@ -729,3 +729,4 @@ details.fx[open]{padding-bottom:12px}
 .aodoc .aoleg button[aria-pressed=true]{background:var(--pc);color:#fff}.aodoc .aoleg button[aria-pressed=true]:before{background:#fff}
 .aodoc .aoladder li:before{background:var(--pc,#111)}.aodoc .aoladder li b{color:var(--pc,#111)}
 .aodoc .aotc{border-top:4px solid var(--pc)}.aodoc .aotc .aotier{background:var(--pc)}
+.aodoc .aoleg button.pall{--pc:#111}.aodoc .aoleg button.pall:before{display:none}
