@@ -1050,3 +1050,10 @@ body.chatv .page{padding-bottom:16px}
 .pdesc h3{font-size:17px;margin:14px 0 4px;font-style:normal;font-family:Inter,sans-serif}.pdesc ul{margin:4px 0 8px;padding-left:20px}.pdesc li{margin:3px 0}
 .sfto{background:var(--bg2,#f4f5f7);border-radius:10px;padding:10px 12px;margin:0 0 12px;font-size:14px}
 .sfrow{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid var(--line,#e4e6eb);border-radius:12px;padding:12px}
+.ffq{border:1px solid var(--line,#e4e6eb);border-radius:12px;padding:10px 12px}
+.ffqh{display:flex;align-items:center;gap:4px;margin-bottom:6px}
+.ffadd{display:flex;flex-wrap:wrap;gap:6px}
+.ffadd .btn span{font-size:14px}
+.ffpv{position:sticky;top:84px;align-self:start}
+@media(max-width:900px){.ffpv{position:static}}
+.ffprev{margin:0}
