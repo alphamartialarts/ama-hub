@@ -1042,10 +1042,12 @@ function kpBox(dash){const {a,b,pa,pb}=kpRange(RP.per,RP.cmp),C=kpCalc(a,b),Pv=k
     </div><p class="mut sm" style="margin:10px 0 0">Revenue counts payments entered in AMA Hub. Staff programs aren’t counted as students.</p></div>`;
   if(!canP("billing"))h=h.replace(/\s*<div class="kp"><span>Total gross revenue[\s\S]*?<\/div><\/div>/,"").replace("Revenue counts payments entered in AMA Hub. ","");
   if(!dash)return h;
-  const open=pref("kpOpen:"+(meId()||"x"))==="1";
-  return `<details class="kpdet"${open?" open":""} data-kp><summary><b>📊 KPIs</b><span class="mut sm">${open?"Hides after 1 min idle":"Hidden · tap to show"}</span></summary>${h}</details>`}
+  const pin=kpPinned(),open=pin||pref("kpOpen:"+(meId()||"x"))==="1";
+  return `<details class="kpdet"${open?" open":""} data-kp><summary><b>📊 KPIs</b><span class="mut sm">${pin?"📌 Always open on this device":open?"Hides after 1 min idle":"Hidden · tap to show"}</span></summary><div class="kppin"><button class="btn sm" data-a="kpPin">${pin?"📌 Unpin (hide again after 1 min)":"📌 Keep open on this device"}</button></div>${h}</details>`}
+const kpPinned=()=>pref("kpPin:"+(meId()||"x"))==="1";
+P.kpPin=()=>{const on=!kpPinned();pref("kpPin:"+(meId()||"x"),on?"1":"0");pref("kpOpen:"+(meId()||"x"),on?"1":"0");render();toast(on?"KPIs stay open on this device. Don’t pin on the front-desk computer.":"KPIs will hide after 1 minute again.")};
 let kpLast=Date.now();["pointerdown","keydown","scroll","mousemove","touchstart"].forEach(t=>addEventListener(t,()=>{kpLast=Date.now()},{passive:true,capture:true}));
-setInterval(()=>{const d=document.querySelector("details[data-kp][open]");if(d&&Date.now()-kpLast>60000){d.open=false;d.dataset.auto="1"}},5000);
+setInterval(()=>{const d=document.querySelector("details[data-kp][open]");if(d&&!kpPinned()&&Date.now()-kpLast>60000){d.open=false;d.dataset.auto="1"}},5000);
 document.addEventListener("toggle",e=>{const d=e.target;if(d.matches&&d.matches("details[data-kp]")){if(d.dataset.auto){delete d.dataset.auto;pref("kpOpen:"+(meId()||"x"),"0");const m=d.querySelector("summary .mut");if(m)m.textContent="Hidden after 1 min · tap to show";return}pref("kpOpen:"+(meId()||"x"),d.open?"1":"0");const m=d.querySelector("summary .mut");if(m)m.textContent=d.open?"Hides after 1 min idle":"Hidden · tap to show"}},true);
 R.overview=()=>{const t=today(),{a,b,pa,pb}=kpRange(RP.per,RP.cmp),C=kpCalc(a,b),Pv=kpCalc(pa,pb);
   const fr=(x,y)=>`${fmtD(x)} – ${fmtD(y,{month:"short",day:"numeric",year:"numeric"})}`;

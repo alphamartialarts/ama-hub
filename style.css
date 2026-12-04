@@ -1151,3 +1151,5 @@ body.chatv .page{padding-bottom:16px}
 .kpdet>summary::-webkit-details-marker{display:none}.kpdet>summary:after{content:"▾";margin-left:auto;color:var(--mut);transition:.2s}.kpdet[open]>summary:after{transform:rotate(180deg)}
 .kpdet[open]>summary{border-radius:16px 16px 0 0;border-bottom:0}.kpdet[open]>.kpwrap{border-top-left-radius:0;border-top-right-radius:0;margin-top:0}
 .kpdet .kphead h2{display:none}.kpdet .kphead{justify-content:flex-end}
+.kppin{background:var(--card);border-left:1px solid var(--line);border-right:1px solid var(--line);padding:0 16px 4px;display:flex;justify-content:flex-end}
+.kpdet[open]>.kpwrap{border-top:0}
