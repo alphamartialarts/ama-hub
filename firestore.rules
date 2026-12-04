@@ -42,7 +42,7 @@ service cloud.firestore {
         (isStaff() && request.auth.uid == uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["name", "vault", "vsalt"]))
         || (isOwner() && request.auth.uid != uid
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["role", "status"]))
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["role", "status", "ai"]))
         || (isBoss() && request.auth.uid != uid
           && resource.data.role != "owner" && request.resource.data.role != "owner"
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["role", "status"]));
@@ -198,6 +198,22 @@ service cloud.firestore {
       allow read: if isStaff();
       allow create, update: if isStaff() && request.resource.data.keys().hasOnly(["b", "n", "al"]);
       allow delete: if false;
+    }
+
+    // ===== AMA AI =====
+    // Each person's AI conversation: only themselves
+    match /aichat/{uid}/msgs/{m} {
+      allow read, write: if isStaff() && request.auth.uid == uid;
+    }
+    // Daily AI use (written only by the server)
+    match /aiuse/{d} {
+      allow read: if isStaff();
+      allow write: if false;
+    }
+    // Phone notification tokens: each person writes their own; only the server reads them
+    match /pushtok/{uid} {
+      allow create, update, delete: if isStaff() && request.auth.uid == uid;
+      allow read: if false;
     }
 
     // Everything else staff work with

@@ -1,0 +1,110 @@
+/* AMA Hub server: AMA AI (Claude) + phone notifications for Team Chat.
+   The Claude API key lives only in Google Secret Manager (ANTHROPIC_API_KEY). */
+const { onCall, HttpsError } = require("firebase-functions/v2/https");
+const { onDocumentCreated } = require("firebase-functions/v2/firestore");
+const { defineSecret } = require("firebase-functions/params");
+const admin = require("firebase-admin");
+admin.initializeApp();
+const db = admin.firestore();
+const KEY = defineSecret("ANTHROPIC_API_KEY");
+const REGION = "us-central1";
+const MODEL = "claude-sonnet-5-5";
+// USD per million tokens (Sonnet 5.5): input, output, cache read, cache write (approx. 1.25x input)
+const PRICE = { in: 2, out: 10, cread: 0.1, cwrite: 2.5 };
+
+const dayKey = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
+const prettyDay = () => new Date().toLocaleDateString("en-US", { timeZone: "America/Los_Angeles", weekday: "long", month: "long", day: "numeric", year: "numeric" });
+
+const TOOLS = [
+  { name: "quick_list", description: "Get an exact list from AMA Hub. kinds: mia (absent alert students), ends (memberships ending in 30 days), test (students close to / ready for the next belt test), bday (birthdays in the next 7 days), today (today's classes, trials, my tasks).",
+    input_schema: { type: "object", properties: { kind: { type: "string", enum: ["mia", "ends", "test", "bday", "today"] } }, required: ["kind"] } },
+  { name: "find_students", description: "Look up students by name, parent name, or program. Returns status, program, belt, classes since last test, last class, membership end, and (if allowed) parent contact.",
+    input_schema: { type: "object", properties: { query: { type: "string" } }, required: ["query"] } },
+  { name: "search_meetings", description: "Search Alpha One meeting notes (Today's Round, Weekly Report, notes) by keyword. Empty query returns the latest notes.",
+    input_schema: { type: "object", properties: { query: { type: "string" } }, required: ["query"] } },
+  { name: "channel_messages", description: "Read recent messages from a Team Chat channel (not private DMs).",
+    input_schema: { type: "object", properties: { channel: { type: "string", description: "channel name without #" }, days: { type: "number", description: "how many days back, 1-31" } }, required: ["channel"] } },
+  { name: "make_task", description: "Create an Alpha One task for a staff member (or 'everyone'). Only do this when the user asks for a task.",
+    input_schema: { type: "object", properties: { title: { type: "string" }, to: { type: "string", description: "staff member's name, or 'everyone'" }, due: { type: "string", description: "YYYY-MM-DD, default today" } }, required: ["title", "to"] } },
+];
+
+function system(staff) {
+  return `You are AMA AI, the assistant inside AMA Hub, the staff app of Alpha Martial Arts (a taekwondo school at 1919 2nd St, Livermore, CA; phone (925) 895-9337; email info@amatkdo.com).
+You are talking with ${staff.name || "a staff member"} (role: ${staff.role}). Today is ${prettyDay()} (Pacific time).
+Rules:
+- Answer in the language the person writes in (Korean or English). Be short and clear, like a helpful coworker.
+- For anything about students, attendance, memberships, belts, birthdays, classes, meeting notes or chat, use the tools. Never guess names or numbers; only use what the tools return.
+- Show lists as compact markdown tables. Offer one useful next step when it fits (draft an email, make a task).
+- Email or text drafts to families: warm, professional, brief, signed "Alpha Martial Arts". Staff send them themselves; you never send anything.
+- Only create tasks when asked. You can't read private DMs, payment card data, or staff private info.
+- You are not a lawyer, doctor or financial advisor; for injuries or medical questions, suggest the family talk to their doctor.`;
+}
+
+exports.aiAsk = onCall({ region: REGION, secrets: [KEY], timeoutSeconds: 120, memory: "256MiB" }, async (req) => {
+  if (!req.auth) throw new HttpsError("unauthenticated", "Sign in first.");
+  const uid = req.auth.uid;
+  const sd = await db.doc(`staff/${uid}`).get();
+  const staff = sd.exists ? sd.data() : null;
+  if (!staff || staff.status !== "active") throw new HttpsError("permission-denied", "No staff account.");
+  const owner = staff.role === "owner";
+  if (!owner && staff.ai !== true) throw new HttpsError("permission-denied", "AI is not turned on for this account.");
+  const messages = req.data && req.data.messages;
+  if (!Array.isArray(messages) || !messages.length) throw new HttpsError("invalid-argument", "No question.");
+  if (JSON.stringify(messages).length > 250000) throw new HttpsError("invalid-argument", "Too long.");
+
+  let limit = 1;
+  try { const c = await db.doc("config/main").get(); if (c.exists) { const j = JSON.parse(c.data().j || "{}"); if (+j.aiDay > 0) limit = +j.aiDay; } } catch (e) {}
+  const dref = db.doc(`aiuse/${dayKey()}`);
+  const used = (await dref.get()).data() || { c: 0, n: 0 };
+  if (!owner && (used.c || 0) >= limit) throw new HttpsError("resource-exhausted", "Daily AI limit reached.");
+
+  const r = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "x-api-key": KEY.value(), "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    body: JSON.stringify({
+      model: MODEL, max_tokens: 1500,
+      system: [{ type: "text", text: system(staff), cache_control: { type: "ephemeral" } }],
+      tools: TOOLS,
+      messages: messages.slice(-24),
+    }),
+  });
+  const out = await r.json();
+  if (!r.ok) { console.error("anthropic", r.status, JSON.stringify(out).slice(0, 500)); throw new HttpsError("internal", "AI service error."); }
+  const u = out.usage || {};
+  const cost = ((u.input_tokens || 0) * PRICE.in + (u.output_tokens || 0) * PRICE.out + (u.cache_read_input_tokens || 0) * PRICE.cread + (u.cache_creation_input_tokens || 0) * PRICE.cwrite) / 1e6;
+  const inc = admin.firestore.FieldValue.increment;
+  await Promise.all([dref.set({ c: inc(cost), n: inc(1) }, { merge: true }), db.doc("aiuse/total").set({ c: inc(cost), n: inc(1) }, { merge: true })]);
+  return { content: out.content, stop_reason: out.stop_reason, cost, day: { c: (used.c || 0) + cost, n: (used.n || 0) + 1 }, limit };
+});
+
+/* ---------- phone notifications for Team Chat ---------- */
+async function pushTo(uids, data) {
+  const toks = [];
+  const owners = {};
+  for (const u of uids) {
+    const d = await db.doc(`pushtok/${u}`).get();
+    (d.exists ? d.data().tokens || [] : []).forEach((t) => { toks.push(t); owners[t] = u; });
+  }
+  if (!toks.length) return;
+  const res = await admin.messaging().sendEachForMulticast({ tokens: toks, data, webpush: { headers: { Urgency: "high", TTL: "86400" } } });
+  const bad = {};
+  res.responses.forEach((x, i) => { if (!x.success && /registration-token-not-registered|invalid-registration-token|invalid-argument/.test(x.error && x.error.code || "")) (bad[owners[toks[i]]] = bad[owners[toks[i]]] || []).push(toks[i]); });
+  await Promise.all(Object.entries(bad).map(([u, ts]) => db.doc(`pushtok/${u}`).update({ tokens: admin.firestore.FieldValue.arrayRemove(...ts) }).catch(() => {})));
+}
+const nameOf = async (u) => { const d = await db.doc(`staff/${u}`).get(); return d.exists ? d.data().name || "Someone" : "Someone"; };
+const body = (m) => (m.x || ((m.a || []).length ? "📎 " + m.a.map((f) => f.n).join(", ") : "")).slice(0, 180);
+
+exports.pushChannel = onDocumentCreated({ document: "chatch/{c}/msgs/{m}", region: REGION }, async (ev) => {
+  const m = ev.data && ev.data.data(); if (!m || m.del) return;
+  const who = new Set([...(m.mt || []), ...(m.q && m.q.u ? [m.q.u] : [])]); who.delete(m.u);
+  if (!who.size) return;
+  let ch = ev.params.c; try { const c = await db.doc(`chatch/${ev.params.c}`).get(); if (c.exists) ch = JSON.parse(c.data().j).name || ch; } catch (e) {}
+  await pushTo([...who], { title: `${await nameOf(m.u)} in #${ch}`, body: body(m), k: "c_" + ev.params.c });
+});
+
+exports.pushDM = onDocumentCreated({ document: "dmconv/{c}/msgs/{m}", region: REGION }, async (ev) => {
+  const m = ev.data && ev.data.data(); if (!m || m.del) return;
+  const c = await db.doc(`dmconv/${ev.params.c}`).get(); if (!c.exists) return;
+  const who = Object.keys(c.data().mm || {}).filter((u) => u !== m.u);
+  await pushTo(who, { title: await nameOf(m.u), body: body(m), k: "d_" + ev.params.c });
+});

@@ -2090,7 +2090,7 @@ function chStart(){if(CH.on)return;if(CLOUD&&!CS.staff)return;if(!CLOUD&&hasAcco
   if(!CHC().length&&(isBoss()||!CLOUD))setTimeout(chSeed,CLOUD?2500:0);
   chSync();chFab()}
 function chSeed(){if(CLOUD&&!CS.loaded.has("chatch"))return setTimeout(chSeed,1500);if(CHC().length||!(isBoss()||!CLOUD))return;CHDEF.forEach(([n,d],i)=>CHC().push({id:n,name:n,desc:d,o:i,by:chMe(),at:nowTs()}));save();chSync();chUI()}
-function chStop(){Object.values(CH.unsub).forEach(u=>{try{u()}catch(e){}});CH.base.forEach(u=>{try{u()}catch(e){}});Object.assign(CH,{on:false,unsub:{},base:[],dms:{},msgs:{},init:{},more:{},full:{},rd:{},rdOk:false,cur:null,sec:null,peek:null,usage:{b:0,n:0,al:0}});chFab()}
+function chStop(){try{aiStop()}catch(e){}Object.values(CH.unsub).forEach(u=>{try{u()}catch(e){}});CH.base.forEach(u=>{try{u()}catch(e){}});Object.assign(CH,{on:false,unsub:{},base:[],dms:{},msgs:{},init:{},more:{},full:{},rd:{},rdOk:false,cur:null,sec:null,peek:null,usage:{b:0,n:0,al:0}});chFab()}
 function chSync(){if(!CH.on)return;const want=new Set(chConvs().map(c=>c.k));
   for(const k of want)if(!CH.unsub[k]){CH.msgs[k]=CH.msgs[k]||new Map();CH.unsub[k]=CHB().listen(k,ch=>chOnMsgs(k,ch))}
   for(const k of Object.keys(CH.unsub))if(!want.has(k)){try{CH.unsub[k]()}catch(e){}delete CH.unsub[k]}}
@@ -2159,20 +2159,21 @@ function chSideHTML(){const cs=chConvs(),cur=CH.sec?null:CH.cur,boss=isBoss();
   const tot=chTotals(),ments=chConvs().reduce((a,c)=>a+chList(c.k).filter(m=>m.t>chRd(c.k)&&!m.del&&chForMe(m)).length,0);
   const us=CH.usage,lim=(+D.cfg.chatGB||5)*1073741824,pct=Math.min(100,us.b/lim*100);
   return `<div class="chsg"><div class="chsgh">Channels${boss?`<button data-a="chNewCh" aria-label="New channel" title="New channel">＋</button>`:""}</div>${cs.filter(c=>c.t==="c").map(row).join("")||'<p class="mut sm">No channels yet.</p>'}</div>
-   <div class="chsg"><div class="chsgh">Direct messages<button data-a="chNewDM" aria-label="New message" title="New message">＋</button></div><button class="chsr${CH.sec==="quick"?" on":""}" data-a="chSec" data-s="quick"><span class="chav qkav">⚡</span><span class="chsn">Quick lists</span></button>${cs.filter(c=>c.t==="d").map(row).join("")||'<button class="chsr" data-a="chNewDM"><i class="chh">＋</i><span class="chsn mut">Message someone</span></button>'}</div>
+   <div class="chsg"><div class="chsgh">Direct messages<button data-a="chNewDM" aria-label="New message" title="New message">＋</button></div>${aiOk()?`<button class="chsr${CH.sec==="ai"?" on":""}" data-a="chSec" data-s="ai"><span class="chav aiav">✦</span><span class="chsn">AMA AI</span></button>`:`<button class="chsr${CH.sec==="quick"?" on":""}" data-a="chSec" data-s="quick"><span class="chav qkav">⚡</span><span class="chsn">Quick lists</span></button>`}${cs.filter(c=>c.t==="d").map(row).join("")||'<button class="chsr" data-a="chNewDM"><i class="chh">＋</i><span class="chsn mut">Message someone</span></button>'}</div>
    <div class="chsg"><div class="chsgh">Find</div>
     <button class="chsr${CH.sec==="ment"?" on":""}" data-a="chSec" data-s="ment"><i class="chh">@</i><span class="chsn">Mentions & replies</span>${ments?`<em class="m">${ments}</em>`:""}</button>
     <button class="chsr${CH.sec==="pins"?" on":""}" data-a="chSec" data-s="pins"><i class="chh">📌</i><span class="chsn">Pinned</span></button>
     <button class="chsr${CH.sec==="files"?" on":""}" data-a="chSec" data-s="files"><i class="chh">📎</i><span class="chsn">Files</span></button>
     <button class="chsr${CH.sec==="tasks"?" on":""}" data-a="chSec" data-s="tasks"><i class="chh">✓</i><span class="chsn">Tasks from chat</span></button>
     <button class="chsr${CH.sec==="search"?" on":""}" data-a="chSec" data-s="search"><i class="chh">🔍</i><span class="chsn">Search</span></button></div>
-   ${tcBoss()?`<button class="chuse${pct>=80?" warn":""}" data-a="chStore"><span>Chat storage</span><b>${chSize(us.b)} of ${+D.cfg.chatGB||5} GB</b><i><em style="width:${pct.toFixed(1)}%"></em></i></button>`:""}`}
+   ${pushBtnHTML()}${tcBoss()?`<button class="chuse${pct>=80?" warn":""}" data-a="chStore"><span>Chat storage</span><b>${chSize(us.b)} of ${+D.cfg.chatGB||5} GB</b><i><em style="width:${pct.toFixed(1)}%"></em></i></button>`:""}`}
 
 /* ---------- full view ---------- */
 V.chat=()=>{if(!CH.on)chStart();chMiniClose(true);chPeekHide();const cs=chConvs();if(!CH.sec&&(!CH.cur||!chConv(CH.cur)))CH.cur=(cs[0]||{}).k||null;if(CH.cur&&CH.openedK!==CH.cur){CH.openedK=CH.cur;CH.openedR=chRd(CH.cur)}if(innerWidth<=900&&!CH.cur&&!CH.sec)CH.mob="list";
   const L=innerWidth<=900?(CH.mob==="list"?" mlist":" mconv"):"";
   return ["Team Chat",`<div class="chw${L}" id="chW"><aside class="chside" id="chSide">${chSideHTML()}</aside><section class="chmain" id="chMain">${chMainHTML()}</section></div>`,""]};
 function chMainHTML(){if(!CH.sec&&(!CH.cur||!chConv(CH.cur))){CH.cur=(chConvs()[0]||{}).k||null;if(CH.cur){CH.openedK=CH.cur;CH.openedR=chRd(CH.cur)}}const back=`<button class="chback" data-a="chBack" aria-label="Back">‹</button>`;
+  if(CH.sec==="ai")return aiOk()?aiMainHTML():(CH.sec="quick",chMainHTML());
   if(CH.sec)return `<div class="chtop">${back}<b>${{ment:"@ Mentions & replies",pins:"📌 Pinned",files:"📎 Files",tasks:"✓ Tasks from chat",search:"🔍 Search",quick:"⚡ Quick lists"}[CH.sec]}</b></div><div class="chfeed chlist" id="chFeed">${chSecHTML()}</div>`;
   const c=chConv(CH.cur);if(!c)return `<div class="chempty" style="margin:auto"><div class="chbig">💬</div><b>No conversations yet</b><p class="mut">${isBoss()?"Create a channel to get started.":"Ask the owner to add a channel."}</p></div>`;
   const mem=c.t==="c"?(c.desc||"Everyone on staff"):(c.ids.length?"🔒 Private · "+[chMe(),...c.ids].map(chNm).join(", "):"🔒 Private");
@@ -2199,7 +2200,7 @@ function chSearchRes(){const cs=chConvs(),where=k=>chLabel(chConv(k)),all=[];cs.
     return q?(L.length?L.map(x=>item(...x)).join(""):'<p class="chempty mut">No matches in what’s loaded.</p>')+fullBtn:'<p class="chempty mut">Type to search every channel and DM you’re in.</p>'}}
 
 /* ---------- mounting & live refresh ---------- */
-function chMount(){const f=$("#chFeed");if(!f)return;f.addEventListener("scroll",chOnScroll,{passive:true});
+function chMount(){const af=$("#aiFeed");if(af){af.scrollTop=af.scrollHeight;if(innerWidth>900)$("#aiTx")?.focus({preventScroll:true})}const f=$("#chFeed");if(!f)return;f.addEventListener("scroll",chOnScroll,{passive:true});
   if(f.dataset.k){const k=f.dataset.k;if(CH.jump){const id=CH.jump;CH.jump=null;setTimeout(()=>chFlash(k,id),30)}else f.scrollTop=f.scrollHeight;CH.stick=true;CH.newBelow=0;chMarkRead(k)}
   const tx=$("#chTx");if(tx){chGrow(tx);if(innerWidth>900&&!CH.sec&&!document.activeElement?.closest?.("input,textarea"))tx.focus({preventScroll:true})}
   const q=$("#chQ");if(q){q.focus();q.setSelectionRange(q.value.length,q.value.length)}
@@ -2374,7 +2375,7 @@ P.chChArch=d=>{const c=CHC().find(x=>x.id===d.id);c.arch=1;save();closeSheet();c
 /* ---------- ⚡ Quick lists: instant lists computed by AMA Hub (no AI, free) ---------- */
 const QL={res:[]};
 const QLB=[["mia","🚨","Absent alerts"],["ends","📅","Memberships ending"],["test","🥋","Next belt testing"],["bday","🎂","Birthdays"],["today","📋","Today"]];
-function qlRun(k){const t=today(),ph=can("people"),stu=s=>`<a href="#" data-a="openStudent" data-id="${s.id}">${esc(name(s))}</a>`,tel=s=>ph&&s.phone?`<a href="tel:${esc(s.phone.replace(/\D/g,""))}">${esc(s.phone)}</a>`:"",act=ACT();let h="",rows=[],title="",copy=[],call=null;
+function qlRun(k,ret){if(!QLB.some(x=>x[0]===k))return null;const t=today(),ph=can("people"),stu=s=>`<a href="#" data-a="openStudent" data-id="${s.id}">${esc(name(s))}</a>`,tel=s=>ph&&s.phone?`<a href="tel:${esc(s.phone.replace(/\D/g,""))}">${esc(s.phone)}</a>`:"",act=ACT();let h="",rows=[],title="",copy=[],call=null;
   const tbl=(head,rs)=>rs.length?`<table><tr>${head.map(x=>`<th>${x}</th>`).join("")}</tr>${rs.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join("")}</tr>`).join("")}</table>`:'<p class="mut" style="padding:10px 14px;margin:0">Nobody right now 🎉</p>';
   if(k==="mia"){title=`🚨 Absent alerts · ${D.cfg.mia}+ days`;const L=act.filter(isMIA).map(s=>({s,lv:lastVisit(s)||s.joined||s.since})).sort((a,b)=>(a.lv||"").localeCompare(b.lv||""));
     h=tbl(["Student","Program","Last class"].concat(ph?["Phone"]:[]),L.map(({s,lv})=>[stu(s),esc(s.prog||""),lv?`${fmtD(lv.slice(0,10))} · ${daysAgo(lv.slice(0,10))} days`:"—"].concat(ph?[tel(s)]:[])));copy=L.map(({s,lv})=>`${name(s)} — ${s.prog||""}${lv?` — last class ${fmtD(lv.slice(0,10))}`:""}${ph&&s.phone?` — ${s.phone}`:""}`);if(L.length)call=`Call ${L.length} absent-alert ${L.length===1?"family":"families"} (${L.slice(0,4).map(x=>x.s.first).join(", ")}${L.length>4?"…":""})`}
@@ -2388,7 +2389,7 @@ function qlRun(k){const t=today(),ph=can("people"),stu=s=>`<a href="#" data-a="o
     let my=[];try{my=aoStaff(tcMe())?aoMyTasks(tcMe(),t).filter(x=>!x.done):[]}catch(e){}
     h=tbl(["Class","Time","Here"],cls.map(c=>[esc(cName(c)),`${t12(c.start)} – ${t12(c.end)}`,String(D.A.filter(a=>a.cid===c.id&&a.ts.slice(0,10)===t).length)]))+(tr.length?`<div class="qlsub">Trials today</div>`+tbl(["Name","Source"],tr.map(l=>[esc(name(l)),esc(l.source||"")])):"")+(my.length?`<div class="qlsub">My tasks</div>`+tbl(["Task","Due"],my.map(x=>[esc(x.t),x.due?fmtD(x.due):""])):"");
     copy=cls.map(c=>`${cName(c)} ${t12(c.start)}`).concat(tr.map(l=>`Trial: ${name(l)}`))}
-  QL.res.unshift({k,title,h,copy,call,at:Date.now()});QL.res=QL.res.slice(0,6)}
+  const res={k,title,h,copy,call,at:Date.now()};if(ret)return res;QL.res.unshift(res);QL.res=QL.res.slice(0,6);return res}
 function qlHTML(){return `<div class="qlb">${QLB.map(([k,i,l])=>`<button data-a="qlGo" data-k="${k}">${i} ${l}</button>`).join("")}</div><p class="mut sm" style="margin:2px 2px 10px">⚡ Instant lists from AMA Hub — always up to date, no AI used.</p>`+
   (QL.res.length?QL.res.map((r,i)=>`<div class="qlcard"><div class="h">${r.title}<small>${chTime(r.at)}</small></div>${r.h}<div class="nx">${r.call&&aoStaffIds().length?`<button data-a="qlTask" data-i="${i}">✓ Make a task</button>`:""}${r.copy.length?`<button data-a="qlCopy" data-i="${i}">📋 Copy list</button>`:""}</div></div>`).join(""):'<p class="chempty mut">Tap a button to see the list.</p>')}
 P.qlGo=d=>{qlRun(d.k);const f=$("#chFeed");if(f){f.innerHTML=chSecHTML();f.scrollTop=0}};
@@ -2396,6 +2397,109 @@ P.qlCopy=d=>{const r=QL.res[+d.i];try{navigator.clipboard.writeText(r.title.repl
 P.qlTask=d=>{const r=QL.res[+d.i],ids=aoStaffIds();sheet(`<h3 style="font-size:22px">Make a task</h3><form class="form" data-form="qlTaskGo" data-i="${d.i}"><label>Task<input name="t" value="${esc(r.call||"")}" required></label><label>To<select name="to">${ids.map(u=>`<option value="${u}">${esc(tcName(u))}</option>`).join("")}<option value="all">Everyone</option></select></label><label>Due<input name="d" type="date" value="${today()}"></label><button class="btn pri" style="width:100%">Make task</button></form>`)};
 P.qlTaskGo=f=>{const r=QL.res[+f.dataset.i],t=f.t.value.trim();if(!t)return;const to=f.to.value,tk={id:uid("tk"),t,to,due:f.d.value,note:r.copy.join("\n").slice(0,1500),by:who(),at:nowTs(),done:{}};STK().push(tk);save();closeSheet();
   if(to!==chMe())staffMail(to==="all"?aoStaffIds().map(staffMailOf):staffMailOf(to),`New task · ${t}`,`<p>${esc(who())} assigned you a task:</p><p><b>${esc(t)}</b></p><p style="white-space:pre-line">${esc(tk.note)}</p>`,"#aone");toast(`Task made for ${to==="all"?"everyone":tcName(to)}.`)};
+
+/* ================= AMA AI (18+ staff, owner turns it on) ================= */
+/* The browser runs the tools on data the person can already see; the server (Cloud Function aiAsk) holds the
+   Claude key, the fixed instructions, the model, and the daily limit. */
+const AI={msgs:[],items:[],busy:false,day:{c:0,n:0},tot:0,unsub:[],on:false,err:""};
+const aiOk=()=>{if(!CLOUD)return true;const m=me();return !!m&&(m.role==="owner"||m.ai===true)};
+const aiDayKey=()=>new Date().toLocaleDateString("en-CA",{timeZone:"America/Los_Angeles"});
+const aiLimit=()=>+D.cfg.aiDay||1;
+const aiPct=()=>Math.min(100,Math.round((AI.day.c||0)/aiLimit()*100));
+function aiStart(){if(AI.on||!CLOUD||!CS.staff||!aiOk())return;AI.on=true;const f=FB.fs,uidv=chMe();
+  AI.unsub.push(f.onSnapshot(f.query(f.collection(FB.db,"aichat",uidv,"msgs"),f.orderBy("t","desc"),f.limit(80)),s=>{s.docChanges().forEach(x=>{const i=AI.msgs.findIndex(m=>m.id===x.doc.id);if(x.type==="removed"){if(i>=0)AI.msgs.splice(i,1);return}const m=Object.assign({id:x.doc.id},x.doc.data());if(i>=0)AI.msgs[i]=m;else AI.msgs.push(m)});AI.msgs.sort((a,b)=>a.t-b.t);aiRefresh()},()=>{}));
+  AI.unsub.push(f.onSnapshot(f.doc(FB.db,"aiuse",aiDayKey()),d=>{AI.day=d.exists()?d.data():{c:0,n:0};aiRefresh(true)},()=>{}));
+  AI.unsub.push(f.onSnapshot(f.doc(FB.db,"aiuse","total"),d=>{AI.tot=d.exists()?(d.data().c||0):0;aiLowCheck();aiRefresh(true)},()=>{}))}
+function aiStop(){AI.unsub.forEach(u=>{try{u()}catch(e){}});AI.unsub=[];AI.on=false;AI.msgs=[];AI.items=[]}
+function aiLowCheck(){const cr=D.cfg.aiCredit;if(!cr||!tcBoss())return;const left=cr.amt-(AI.tot-cr.base);if(left<5&&!cr.warned){cr.warned=1;save();staffMail(ownerMails(),"AMA AI credits are running low",`<p>About <b>$${Math.max(0,left).toFixed(2)}</b> of Claude credits are left.</p><p>Add credits at platform.claude.com → Billing, then update the amount in Team Chat → AMA AI → ⚙️.</p>`,"#chat")}}
+
+/* ---------- simple markdown for answers ---------- */
+function aiMd(t){const L=String(t||"").split("\n"),out=[];let i=0;const inl=s=>esc(s).replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>").replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener">$1</a>');
+  while(i<L.length){const l=L[i];
+    if(/^\s*\|/.test(l)){const rows=[];while(i<L.length&&/^\s*\|/.test(L[i])){if(!/^\s*\|[\s:|-]+\|\s*$/.test(L[i]))rows.push(L[i].trim().replace(/^\||\|$/g,"").split("|").map(c=>c.trim()));i++}out.push(`<table>${rows.map((r,j)=>`<tr>${r.map(c=>j?`<td>${inl(c)}</td>`:`<th>${inl(c)}</th>`).join("")}</tr>`).join("")}</table>`);continue}
+    if(/^\s*[-•*]\s+/.test(l)){const it=[];while(i<L.length&&/^\s*[-•*]\s+/.test(L[i])){it.push(`<li>${inl(L[i].replace(/^\s*[-•*]\s+/,""))}</li>`);i++}out.push(`<ul>${it.join("")}</ul>`);continue}
+    if(/^#{1,4}\s/.test(l)){out.push(`<p><b>${inl(l.replace(/^#+\s/,""))}</b></p>`);i++;continue}
+    out.push(l.trim()?`<p>${inl(l)}</p>`:"");i++}
+  return out.join("")}
+
+/* ---------- tools (run here, on data this person can already see) ---------- */
+function aiTool(n,a){a=a||{};const t=today();
+  if(n==="quick_list"){const r=qlRun(a.kind,true);if(!r)return "Unknown list.";return `${r.title.replace(/^\S+\s/,"")}\n${r.copy.length?r.copy.join("\n"):"(nobody)"}`}
+  if(n==="find_students"){const q=(a.query||"").toLowerCase().trim(),ph=can("people");const L=D.S.filter(s=>!q||name(s).toLowerCase().includes(q)||(s.parent||"").toLowerCase().includes(q)||(s.prog||"").toLowerCase().includes(q)).slice(0,25);
+    return L.length?L.map(s=>{const lv=lastVisit(s);let b="";try{b=bOf(s.belt).name}catch(e){}return `${name(s)} | ${stat(s)} | ${s.prog||""} | belt ${b} | classes since last test ${sinceCount(s)}/${reqOf(s)} | last class ${lv?lv.slice(0,10):"none"} | membership ${s.mem||""} ends ${memEnd(s)||"-"}${ph?` | parent ${s.parent||""} ${s.phone||""} ${s.email||""}`:""}${s.dob?` | birthday ${s.dob}`:""}`}).join("\n"):"No students found."}
+  if(n==="search_meetings"){const q=(a.query||"").toLowerCase().trim();const strip=x=>String(x).replace(/<[^>]+>/g," ").replace(/\s+/g," ");
+    const L=MTG().map(m=>({m,s:strip(JSON.stringify(m))})).filter(x=>!q||x.s.toLowerCase().includes(q)).sort((a,b)=>String(b.m.date||b.m.id).localeCompare(String(a.m.date||a.m.id))).slice(0,5);
+    return L.length?L.map(({m,s})=>`[${m.date||""} ${m.form||"note"} ${m.title||""}] ${s.slice(0,1800)}`).join("\n\n"):"No meeting notes found."}
+  if(n==="channel_messages"){const nm=String(a.channel||"general").replace(/^#/,"").toLowerCase(),c=chConvs().find(x=>x.t==="c"&&x.name===nm);if(!c)return "No channel named #"+nm+". Channels: "+chConvs().filter(x=>x.t==="c").map(x=>"#"+x.name).join(", ");
+    const since=Date.now()-Math.min(31,+a.days||2)*864e5;const L=chList(c.k).filter(m=>m.t>=since&&!m.del);return L.length?L.map(m=>`${chNm(m.u)} (${new Date(m.t).toLocaleString("en-US",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})}): ${m.x||""}${(m.a||[]).length?" [files: "+m.a.map(f=>f.n).join(", ")+"]":""}`).join("\n").slice(-12000):"No messages in that time."}
+  if(n==="make_task"){const ids=aoStaffIds();const to=String(a.to||"").toLowerCase().trim();let u=to==="everyone"||to==="all"?"all":ids.find(id=>tcName(id).toLowerCase()===to)||ids.find(id=>tcName(id).toLowerCase().includes(to))||"";
+    if(!u)return "Couldn't find that staff member. Staff: "+ids.map(tcName).join(", ");const due=/^\d{4}-\d\d-\d\d$/.test(a.due||"")?a.due:t;const tk={id:uid("tk"),t:String(a.title||"").slice(0,160),to:u,due,note:"From AMA AI",by:who(),at:nowTs(),done:{}};if(!tk.t)return "Missing title.";
+    STK().push(tk);save();AI.lastTask=tk.id;if(u!==chMe())staffMail(u==="all"?ids.map(staffMailOf):staffMailOf(u),`New task · ${tk.t}`,`<p>${esc(who())} assigned you a task:</p><p><b>${esc(tk.t)}</b><br>Due ${esc(fmtD(due,{weekday:"short",month:"short",day:"numeric"}))}</p>`,"#aone");return `Task created for ${u==="all"?"everyone":tcName(u)}, due ${due}.`}
+  return "Unknown tool."}
+
+/* ---------- ask ---------- */
+async function aiCall(messages){const base=window.AMA_FB_BASE||`https://www.gstatic.com/firebasejs/${FBV}/`;const fn=await import(base+"firebase-functions.js");const F=fn.getFunctions(FB.app,"us-central1");if(window.AMA_FB_EMU&&!F.__emu){try{fn.connectFunctionsEmulator(F,"127.0.0.1",5001)}catch(e){}F.__emu=1}
+  return (await fn.httpsCallable(F,"aiAsk",{timeout:120000})({messages})).data}
+async function aiSave(m){if(!CLOUD){AI.msgs.push(Object.assign({id:uid("a")},m));return}try{await FB.fs.setDoc(FB.fs.doc(FB.db,"aichat",chMe(),"msgs",uid("a")),m)}catch(e){AI.msgs.push(Object.assign({id:uid("a")},m))}}
+P.aiSend=async()=>{const tx=$("#aiTx");const q=(tx?tx.value:"").trim();if(!q||AI.busy)return;if(tx){tx.value="";chGrow(tx)}
+  if(!CLOUD){await aiSave({r:"u",x:q,t:Date.now()});await aiSave({r:"a",x:"AMA AI works on the live AMA Hub after the server is set up.",t:Date.now()});return aiRefresh()}
+  if(aiPct()>=100&&!tcBoss()){toast("Today’s AI limit is used up. It resets at midnight.");if(tx)tx.value=q;return}
+  AI.busy=true;AI.err="";const t0=Date.now();await aiSave({r:"u",x:q,t:t0});aiRefresh();
+  const hist=AI.msgs.filter(m=>m.x&&m.t<t0).slice(-10).map(m=>({role:m.r==="u"?"user":"assistant",content:m.x}));const msgs=[];hist.forEach(h=>{if(msgs.length&&msgs[msgs.length-1].role===h.role)msgs[msgs.length-1].content+="\n"+h.content;else msgs.push(h)});if(msgs.length&&msgs[0].role!=="user")msgs.shift();
+  if(msgs.length&&msgs[msgs.length-1].role==="user")msgs[msgs.length-1].content+="\n"+q;else msgs.push({role:"user",content:q});
+  let cost=0,text="";AI.lastTask=null;
+  try{for(let round=0;round<5;round++){const r=await aiCall(msgs);cost+=r.cost||0;if(r.day)AI.day=r.day;
+      const tu=(r.content||[]).filter(c=>c.type==="tool_use");text=(r.content||[]).filter(c=>c.type==="text").map(c=>c.text).join("\n").trim()||text;
+      if(r.stop_reason!=="tool_use"||!tu.length)break;msgs.push({role:"assistant",content:r.content});
+      msgs.push({role:"user",content:tu.map(c=>{let out;try{out=aiTool(c.name,c.input)}catch(e){out="Tool error: "+e.message}return {type:"tool_result",tool_use_id:c.id,content:String(out).slice(0,20000)}})})}}
+  catch(e){const m=String(e&&e.message||e);AI.err=/resource-exhausted|limit/i.test(m)?"Today’s AI limit is used up. It resets at midnight.":/permission|unauthenticated/i.test(m)?"AI isn’t turned on for your account.":/not-found|internal/i.test(m)?"AMA AI isn’t set up on the server yet.":"Couldn’t reach AMA AI. Try again.";}
+  AI.busy=false;if(text)await aiSave({r:"a",x:text,t:Date.now(),pct:Math.max(1,Math.round(cost/aiLimit()*100)),task:AI.lastTask||""});aiRefresh()};
+P.aiFill=d=>{const t=$("#aiTx");if(!t)return;t.value=d.q;t.focus();t.setSelectionRange(t.value.length,t.value.length);chGrow(t)};
+P.aiQuick=d=>{const r=qlRun(d.k,true);if(r){AI.items.push({t:Date.now(),r});aiRefresh()}};
+
+/* ---------- view ---------- */
+function aiRing(){const p=aiPct(),col=p>=90?"#dc2626":p>=70?"#f59e0b":"#16a34a",c=2*Math.PI*16;return `<div class="airing" title="Today’s AI use (team total)"><svg viewBox="0 0 40 40"><circle class="bg" cx="20" cy="20" r="16"/><circle cx="20" cy="20" r="16" style="stroke:${col}" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c*(1-p/100)).toFixed(1)}"/></svg><span><b>${p}% used today</b><small>Team total · resets at midnight</small></span></div>`}
+function aiFeedHTML(){const all=AI.msgs.map(m=>({t:m.t,m})).concat(AI.items.map(i=>({t:i.t,q:i.r}))).sort((a,b)=>a.t-b.t);let pd="",h="";
+  if(!all.length)h=`<div class="chempty"><div class="chbig aibig">✦</div><b>Hi ${esc((me()?.name||"").split(" ").pop()||"there")}!</b><p class="mut">Ask about students, classes and meeting notes, or have me write an email.<br>Green ⚡ buttons are instant and free.</p></div>`;
+  all.forEach(x=>{const d=chDay(x.t);if(d!==pd){h+=`<div class="chday"><span>${d}</span></div>`;pd=d}
+    if(x.q){const r=x.q;h+=`<div class="chm"><span class="chav qkav">⚡</span><div class="chb"><div class="chhd"><b>AMA Hub</b><span>${chTime(x.t)} · instant</span></div><div class="qlcard">${`<div class="h">${r.title}<small>⚡ Free · no AI</small></div>`}${r.h}</div></div></div>`;return}
+    const m=x.m;if(m.r==="u")h+=`<div class="chm"><span class="chav" style="background:${chCol(chMe())}">${esc((chNm(chMe()).replace(/^(Master|Mr\.?|Ms\.?|Mrs\.?)\s+/i,"")[0]||"?").toUpperCase())}</span><div class="chb"><div class="chhd"><b>${esc(chNm(chMe()))}</b><span>${chTime(m.t)}</span></div><p>${esc(m.x).replace(/\n/g,"<br>")}</p></div></div>`;
+    else h+=`<div class="chm"><span class="chav aiav">✦</span><div class="chb"><div class="chhd"><b>AMA AI</b><span>${chTime(m.t)}</span></div><div class="aimsg">${aiMd(m.x)}</div>${m.task?chTaskChip({task:m.task}):""}${m.pct?`<div class="aibar">This answer <i><em style="width:${Math.min(100,m.pct)}%"></em></i> ${m.pct}% of today</div>`:""}</div></div>`});
+  if(AI.busy)h+=`<div class="chm"><span class="chav aiav">✦</span><div class="chb"><div class="chhd"><b>AMA AI</b></div><div class="aimsg aityping"><i></i><i></i><i></i></div></div></div>`;
+  if(AI.err)h+=`<p class="aierr">${esc(AI.err)}</p>`;return h}
+function aiMainHTML(){aiStart();const back=`<button class="chback" data-a="chBack" aria-label="Back">‹</button>`;
+  return `<div class="chtop">${back}<span class="chav aiav">✦</span><div class="chtt"><b>AMA AI</b><span class="mut">🔒 Only you see this chat</span></div><div class="chtools">${aiRing()}${tcBoss()?`<button class="chtl" data-a="aiSet" title="AI settings" aria-label="AI settings">⚙️</button>`:""}</div></div>
+  <div class="chfeedw"><div class="chfeed" id="aiFeed">${aiFeedHTML()}</div></div>
+  <div class="qb"><div class="qbr fast"><small>⚡ Instant · free</small>${QLB.map(([k,i,l])=>`<button data-a="aiQuick" data-k="${k}">${i} ${l}</button>`).join("")}</div>
+  <div class="qbr ai"><small>✦ Ask AI</small><button data-a="aiFill" data-q="Write an email to ">✉️ Write an email</button><button data-a="aiFill" data-q="Summarize what was said in #general in the last 2 days">🧾 Summarize a channel</button><button data-a="aiFill" data-q="Find the meeting note where we talked about ">📝 Find a meeting note</button></div></div>
+  <div class="chcomp"><div class="chbox"><textarea id="aiTx" rows="1" data-in="aiTx" placeholder="Ask AMA AI…" aria-label="Ask AMA AI"></textarea><div class="chbar"><span class="chhint">✦ Uses AI · about 2–5% of today per question</span><button class="btn pri chsend" data-a="aiSend" ${AI.busy?"disabled":""}>Ask</button></div></div></div>`}
+IN.aiTx=t=>chGrow(t);
+document.addEventListener("keydown",e=>{if(e.target&&e.target.id==="aiTx"&&e.key==="Enter"&&!e.shiftKey&&!e.isComposing&&!matchMedia("(pointer:coarse)").matches){e.preventDefault();P.aiSend()}},true);
+function aiRefresh(ringOnly){if(view!=="chat"||CH.sec!=="ai")return;const r=$(".chmain .airing");if(r)r.outerHTML=aiRing();if(ringOnly)return;const f=$("#aiFeed");if(f){f.innerHTML=aiFeedHTML();f.scrollTop=f.scrollHeight}const b=$('[data-a="aiSend"]');if(b)b.disabled=AI.busy}
+
+/* ---------- owner settings ---------- */
+P.aiSet=()=>{const st=TEAM().filter(m=>m.status==="active"&&m.role!=="owner"),cr=D.cfg.aiCredit,left=cr?cr.amt-(AI.tot-cr.base):null;
+  sheet(`<h3 style="font-size:22px">AMA AI settings</h3>
+  <p class="mut sm" style="margin:2px 0 8px">Turn AI on only for staff who are <b>18 or older</b>. Staff with it off don’t see AI at all — they get ⚡ Quick lists instead.</p>
+  <div class="chpick">${st.length?st.map(m=>`<label class="chpk"><input type="checkbox" data-ch="aiStaff" data-id="${m.id}" ${m.ai?"checked":""}>${chAv(m.id)}<b>${esc(m.name||m.email)}</b><small>18+ · AI on</small></label>`).join(""):'<p class="mut sm" style="padding:10px">No staff yet.</p>'}</div>
+  <form class="form" data-form="aiSetGo" style="margin-top:12px"><label>Daily limit for the team ($)<input name="d" type="number" min="0.1" step="0.1" value="${aiLimit()}"></label>
+  <label>Credits I added at platform.claude.com ($)<input name="c" type="number" min="0" step="1" placeholder="e.g. 20"></label>
+  <p class="mut sm" style="margin:0">${cr?`About <b>$${Math.max(0,left).toFixed(2)}</b> left of $${cr.amt} (we email you under $5). `:""}Used today: $${(AI.day.c||0).toFixed(2)}. You (owner) can keep using AI after the daily limit.</p>
+  <button class="btn pri" style="width:100%">Save</button></form>`)};
+IN.aiStaff=async t=>{try{await FB.fs.updateDoc(fdoc("staff",t.dataset.id),{ai:t.checked});toast(t.checked?"AI turned on.":"AI turned off.")}catch(e){t.checked=!t.checked;toast("Only the owner can change this.")}};
+P.aiSetGo=f=>{D.cfg.aiDay=Math.max(.1,+f.d.value||1);const c=+f.c.value;if(c>0)D.cfg.aiCredit={amt:c,base:AI.tot,at:today()};save();closeSheet();aiRefresh(true);toast("Saved.")};
+
+/* ---------- phone notifications ---------- */
+const PUSH={state:""};
+function pushCan(){return CLOUD&&"Notification" in window&&"serviceWorker" in navigator&&!!window.AMA_VAPID}
+const isIOS=()=>/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+const isStandalone=()=>matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
+function pushBtnHTML(){if(!pushCan())return "";const on=Notification.permission==="granted"&&pref("push")==="1";return `<button class="chpush${on?" on":""}" data-a="pushOn">${on?"🔔 Phone alerts on":"🔔 Turn on phone alerts"}</button>`}
+P.pushOn=async()=>{if(isIOS()&&!isStandalone())return sheet(`<h3 style="font-size:22px">Add AMA Hub to your Home Screen first</h3><p>On iPhone, alerts work only from the Home Screen app.</p><ol><li>Tap the <b>Share</b> button (square with ↑) in Safari</li><li>Tap <b>Add to Home Screen</b></li><li>Open AMA Hub from the new icon and tap 🔔 again</li></ol><button class="btn pri" style="width:100%" data-sx>OK</button>`);
+  try{const p=await Notification.requestPermission();if(p!=="granted")return toast("Alerts are blocked. Allow notifications for this site in your browser settings.");
+    const reg=await navigator.serviceWorker.register("firebase-messaging-sw.js");const base=window.AMA_FB_BASE||`https://www.gstatic.com/firebasejs/${FBV}/`;const ms=await import(base+"firebase-messaging.js");
+    const tk=await ms.getToken(ms.getMessaging(FB.app),{vapidKey:window.AMA_VAPID,serviceWorkerRegistration:reg});if(!tk)throw new Error("no token");
+    await FB.fs.setDoc(FB.fs.doc(FB.db,"pushtok",chMe()),{tokens:FB.fs.arrayUnion(tk),at:Date.now()},{merge:true});pref("push","1");chSideRefresh();toast("Phone alerts are on for this device.")}catch(e){console.warn(e);toast("Couldn’t turn on alerts on this device.")}};
 
 /* long-press on phones opens the message menu */
 (()=>{let tm=0,sx=0,sy=0;document.addEventListener("touchstart",e=>{const m=e.target.closest(".chm[data-id]");if(!m||e.target.closest("a,button,video,textarea,input"))return;sx=e.touches[0].clientX;sy=e.touches[0].clientY;tm=setTimeout(()=>{tm=0;try{navigator.vibrate&&navigator.vibrate(15)}catch(x){}P.chMore({k:m.dataset.k,id:m.dataset.id})},450)},{passive:true});
