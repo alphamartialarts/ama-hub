@@ -1,7 +1,7 @@
 /* Alpha Family Portal — parents see only their own kids. Data comes from fam/{id}, written by AMA Hub. */
 (()=>{
 const FBV="10.12.2",HUB="https://alphamartialarts.github.io/ama-hub/";
-let FB=null,ST={user:null,link:null,fam:null,tab:"home",kid:0,un:null};
+let FB=null,ST={user:null,link:null,fam:null,tab:"home",kid:0,un:null,vids:[],prac:[],vun:null,pun:null,vid:null};
 const $=s=>document.querySelector(s),app=()=>$("#app");
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pD=s=>{const [y,m,d]=String(s).slice(0,10).split("-").map(Number);return new Date(y,(m||1)-1,d||1)};
@@ -34,15 +34,15 @@ async function signedIn(u){ST.user=u;if(ST.inv){try{await claim(u)}catch(e){retu
   let l=null;try{const s=await FB.fs.getDoc(doc("plink",u.uid));l=s.exists()?s.data():null}catch(e){}
   if(!l){app().innerHTML=shell(`<h1>Not linked to a family yet</h1><p>You’re signed in as <b>${esc(u.email||"")}</b>, but this account isn’t connected to an Alpha family. Please use the invite link Alpha emailed you, or ask the front desk.</p><button class="pbtn" data-a="out">Sign out</button>`);return}
   ST.link=l;ST.tab="home";ST.kid=0;try{FB.fs.updateDoc(doc("plink",u.uid),{last:Date.now()})}catch(e){}
-  if(ST.un)ST.un();ST.un=FB.fs.onSnapshot(doc("fam",l.fam),s=>{try{ST.fam=s.exists()?JSON.parse(s.data().j):null}catch(e){ST.fam=null}draw()},()=>{app().innerHTML=shell(`<h1>Can’t open your family</h1><p>Please ask Alpha to send a new invite.</p><button class="pbtn" data-a="out">Sign out</button>`)})}
+  vStart(l.fam);if(ST.un)ST.un();ST.un=FB.fs.onSnapshot(doc("fam",l.fam),s=>{try{ST.fam=s.exists()?JSON.parse(s.data().j):null}catch(e){ST.fam=null}draw()},()=>{app().innerHTML=shell(`<h1>Can’t open your family</h1><p>Please ask Alpha to send a new invite.</p><button class="pbtn" data-a="out">Sign out</button>`)})}
 function inviteErr(e){const x=$("#er");if(x)x.textContent=e.msg||errMsg(e);else{inviteView(ST.inv.tk).then(()=>{const y=$("#er");if(y)y.textContent=e.msg||errMsg(e)})}}
 /* ---------- main app ---------- */
-const TABS=[["home","🏠","Home"],["progress","📈","Progress"],["schedule","📅","Schedule"],["more","⋯","More"]];
+const TABS=[["home","🏠","Home"],["videos","🎬","Videos"],["progress","📈","Progress"],["schedule","📅","Schedule"],["more","⋯","More"]];
 function draw(){const F=ST.fam;if(!F){app().innerHTML=shell('<h1>Almost ready</h1><p>Alpha is setting up your family page. Please check back in a few minutes.</p><button class="pbtn" data-a="out">Sign out</button>');return}
   const K=F.kids||[];if(ST.kid>=K.length)ST.kid=0;const k=K[ST.kid];
-  const body=ST.tab==="home"?home(F):ST.tab==="progress"?progress(k,K):ST.tab==="schedule"?schedule(F):more(F);
+  const body=ST.tab==="videos"?(ST.vid?player(k,K):videos(k,K,F)):ST.tab==="home"?home(F):ST.tab==="progress"?progress(k,K):ST.tab==="schedule"?schedule(F):more(F);
   const first=((F.parents||{})[(ST.user.email||"").toLowerCase()]||(ST.user.displayName||"").split(" ")[0]||"");
-  app().innerHTML=`<div class="top"><img src="logo.png" alt=""><div><b>${ST.tab==="home"?`Hi${first?", "+esc(first):""} 👋`:esc(TABS.find(t=>t[0]===ST.tab)[2])}</b><small>${esc(F.name||"")}</small></div></div><main class="main">${body}</main>
+  app().innerHTML=`<div class="top"><img src="logo.png" alt=""><div><b>${ST.tab==="home"?`Hi${first?", "+esc(first):""} 👋`:ST.vid?`<a href="#" data-a="vback" class="back">‹ Videos</a>`:esc(TABS.find(t=>t[0]===ST.tab)[2])}</b><small>${esc(F.name||"")}</small></div></div><main class="main">${body}</main>
   <nav class="tabs">${TABS.map(([id,ic,l])=>`<button data-a="tab" data-t="${id}" class="${ST.tab===id?"on":""}"><b>${ic}</b>${l}</button>`).join("")}</nav>`;scrollTo(0,0)}
 const kidTabs=K=>K.length>1?`<div class="kids">${K.map((x,i)=>`<button data-a="kid" data-i="${i}" class="${i===ST.kid?"on":""}">${esc(x.first)}</button>`).join("")}</div>`:"";
 function todo(F){const out=[];(F.kids||[]).forEach(k=>{(k.agr||[]).filter(a=>a.u).forEach(a=>out.push(`<a class="todo" href="${esc(a.u)}">✍️ <b>Sign:</b> ${esc(a.t)} (${esc(k.first)}) →</a>`));(k.inv||[]).forEach(i=>out.push(`<div class="todo">💳 <b>${money(i.left)} due</b> · ${esc(i.t)} (${esc(k.first)}) · due ${fmt(i.due)}</div>`))});return out.join("")}
@@ -71,11 +71,44 @@ function more(F){const K=F.kids||[];
   ${req?`<h3>📝 Requests</h3><div class="card">${req}</div>`:""}
   <h3>📞 Contact Alpha</h3><div class="card"><a class="li lk" href="tel:9258959337"><span>Call (925) 895-9337</span><span>›</span></a><a class="li lk" href="mailto:info@amatkdo.com"><span>Email info@amatkdo.com</span><span>›</span></a><div class="li"><span class="mut small">1919 2nd St, Livermore</span></div></div>
   <h3>👤 Account</h3><div class="card"><div class="li"><span class="small">Signed in as <b>${esc(ST.user.email||"")}</b></span></div><a class="li lk" href="#" data-a="reset"><span>Change password</span><span>›</span></a><a class="li lk" href="#" data-a="out"><span style="color:#b42318">Sign out</span><span>›</span></a></div>`}
+/* ---------- videos ---------- */
+const VTOP={poomsae:"Poomsae (forms)",oss:"One-step sparring",sparring:"Sparring",ht:"Hand techniques",sd:"Self-defense",td:"Target drills",kicks:"Kicks",falling:"Falling techniques",review:"Review & testing",other:"Other"};
+const VWEEK={1:["oss","sparring"],2:["ht","sd"],3:["poomsae","td"],4:["oss","sparring"],5:["ht","sd"],6:["poomsae","td"],7:["falling"],8:["review"]};
+const VWNAME={1:"O.S.S & Sparring",2:"Hand techniques & Self-defense",3:"Poomsae & Target drills",4:"O.S.S & Sparring",5:"Hand techniques & Self-defense",6:"Poomsae & Target drills",7:"Falling techniques",8:"Review & Belt testing"};
+const ytId=u=>{const m=String(u||"").match(/(?:youtu\.be\/|v=|\/shorts\/|\/embed\/|\/live\/)([\w-]{11})/);return m?m[1]:""};
+const week=F=>{if(!F.cyc0)return 0;const n=Math.floor((pD(today())-pD(F.cyc0))/(7*864e5));return n<0?0:(n%8)+1};
+const live=(q,map,cb)=>{const M=new Map();return FB.fs.onSnapshot(q,s=>{s.docChanges().forEach(x=>{if(x.type==="removed")M.delete(x.doc.id);else{const v=map(x.doc);if(v)M.set(x.doc.id,v)}});cb([...M.values()])},()=>{})};
+function vStart(fam){if(!ST.vun)ST.vun=live(FB.fs.collection(FB.db,"pvideos"),d=>{try{return JSON.parse(d.data().j)}catch(e){return null}},L=>{ST.vids=L;if(ST.fam&&ST.tab==="videos")draw()});
+  if(!ST.pun)ST.pun=live(FB.fs.query(FB.fs.collection(FB.db,"practice"),FB.fs.where("fam","==",fam)),d=>Object.assign({id:d.id},d.data()),L=>{ST.prac=L;if(ST.fam&&ST.tab==="videos")draw()})}
+const pracOf=(k,vid)=>ST.prac.filter(p=>p.kid===k.id&&(!vid||p.vid===vid));
+const streak=k=>{const days=new Set(pracOf(k).map(p=>p.d));let n=0,d=new Date();if(!days.has(ymd(d)))d.setDate(d.getDate()-1);while(days.has(ymd(d))){n++;d.setDate(d.getDate()-1)}return n};
+function vRow(v,k,lock){const id=ytId(v.url),done=pracOf(k,v.id).some(p=>p.d===today()),n=pracOf(k,v.id).length;
+  return lock?"":`<a class="vrow" href="#" data-a="vopen" data-id="${esc(v.id)}"><span class="vth" style="${id?`background-image:url(https://i.ytimg.com/vi/${id}/mqdefault.jpg)`:""}"><i>▶</i></span><span class="vt"><b>${esc(v.title)}</b><small>${esc(VTOP[v.topic]||"")}${n?` · practiced ${n}×`:""}</small></span><span class="ck${done?" on":""}">${done?"✓":""}</span></a>`}
+function videos(k,K,F){if(!k)return "";const V=ST.vids,w=week(F),bid=k.belt.id,nid=k.next&&k.next.id,prev=k.prev||[];
+  const at=b=>V.filter(v=>(v.belts||[]).includes(b)),all=V.filter(v=>!(v.belts||[]).length),now=[...at(bid),...all],nxt=nid?at(nid).filter(v=>!now.includes(v)):[],rev=V.filter(v=>(v.belts||[]).some(b=>prev.includes(b))&&!now.includes(v)&&!nxt.includes(v));
+  const seen=new Set([...now,...nxt,...rev]),locked=V.filter(v=>!seen.has(v)).length;
+  const wk=w?VWEEK[w]:[],focus=now.filter(v=>wk.includes(v.topic)),done=now.filter(v=>pracOf(k,v.id).length).length,st=streak(k);
+  const sec=(t,L,tag)=>L.length?`<h3>${t}${tag||""}</h3><div class="card">${L.map(v=>vRow(v,k)).join("")}</div>`:"";
+  return `${kidTabs(K)}<div class="card wk">${w?`<b>This week · Week ${w} of 8</b><div class="small">${esc(VWNAME[w])}</div>`:`<b>${esc(k.first)}’s practice videos</b>`}<div class="prog"><i style="width:${now.length?Math.round(done/now.length*100):0}%"></i></div><div class="small mut">${done} of ${now.length} practiced${st?` · 🔥 ${st}-day streak`:""}</div></div>
+  ${!V.length?'<div class="card"><p class="mut small" style="margin:0">Alpha is adding practice videos — check back soon!</p></div>':""}
+  ${sec("⭐ This week",focus)}${sec(`${beltBar(k.belt)} ${esc(k.belt.n)} · now`,now.filter(v=>!focus.includes(v)))}${sec(`${k.next?beltBar(k.next):""} ${k.next?esc(k.next.n):""} · next belt`,nxt,' <span class="tag y">Preview</span>')}${sec("↩ Review earlier belts",rev)}
+  ${locked?`<div class="card lockc">🔒 ${locked} more video${locked>1?"s":""} unlock at higher belts</div>`:""}`}
+function player(k,K){const v=ST.vids.find(x=>x.id===ST.vid);if(!v){ST.vid=null;return videos(k,K,ST.fam)}const id=ytId(v.url),done=pracOf(k,v.id).some(p=>p.d===today()),st=streak(k);
+  return `<div class="vplay">${id?`<iframe src="https://www.youtube-nocookie.com/embed/${id}?rel=0&modestbranding=1&playsinline=1" title="${esc(v.title)}" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe>`:`<a href="${esc(v.url)}" target="_blank" rel="noopener">Open video</a>`}</div>
+  <h2 class="vtitle">${esc(v.title)}</h2><div class="small mut">${esc(VTOP[v.topic]||"")}</div>${v.desc?`<p>${esc(v.desc)}</p>`:""}
+  ${K.length>1?`<div class="kids" style="margin-top:12px">${K.map((x,i)=>`<button data-a="kid" data-i="${i}" class="${i===ST.kid?"on":""}">${esc(x.first)}</button>`).join("")}</div>`:""}
+  <button class="pbtn ${done?"done":""}" data-a="prac" data-id="${esc(v.id)}">${done?`✓ ${esc(k.first)} practiced today`:`✓ ${esc(k.first)} practiced this today`}</button>
+  <p class="small mut" style="text-align:center">${st?`🔥 ${st}-day practice streak · `:""}Practiced ${pracOf(k,v.id).length}× · your instructors can see this</p>`}
+async function practice(b){const F=ST.fam,k=(F.kids||[])[ST.kid],vid=b.dataset.id,id=`${ST.link.fam}_${k.id}_${today()}_${vid}`;b.disabled=true;
+  try{const had=ST.prac.find(p=>p.id===id);if(had){await FB.fs.deleteDoc(doc("practice",id))}else{await FB.fs.setDoc(doc("practice",id),{fam:ST.link.fam,kid:k.id,vid,d:today(),at:Date.now(),uid:ST.user.uid});if(navigator.vibrate)navigator.vibrate(20)}}catch(e){alert("Couldn’t save. Please try again.")}b.disabled=false}
 /* ---------- actions ---------- */
 document.addEventListener("click",async e=>{const b=e.target.closest("[data-a]");if(!b)return;const a=b.dataset.a;
-  if(a==="tab"){ST.tab=b.dataset.t;draw()}
+  if(a==="tab"){ST.tab=b.dataset.t;ST.vid=null;draw()}
+  else if(a==="vopen"){e.preventDefault();ST.vid=b.dataset.id;draw()}
+  else if(a==="vback"){e.preventDefault();ST.vid=null;draw()}
+  else if(a==="prac"){e.preventDefault();practice(b)}
   else if(a==="kid"){ST.kid=+b.dataset.i;draw()}
-  else if(a==="out"||a==="toLogin"){e.preventDefault();if(ST.un)ST.un();ST.un=null;ST.fam=null;ST.inv=null;history.replaceState(null,"",location.pathname);await FB.au.signOut(FB.auth);loginView()}
+  else if(a==="out"||a==="toLogin"){e.preventDefault();if(ST.un)ST.un();ST.un=null;[ST.vun,ST.pun].forEach(u=>{try{u&&u()}catch(x){}});ST.vun=ST.pun=null;ST.vids=[];ST.prac=[];ST.vid=null;ST.fam=null;ST.inv=null;history.replaceState(null,"",location.pathname);await FB.au.signOut(FB.auth);loginView()}
   else if(a==="google"){e.preventDefault();const er=$("#er");try{const p=new FB.au.GoogleAuthProvider();if(ST.inv)p.setCustomParameters({login_hint:ST.inv.email});await FB.au.signInWithPopup(FB.auth,p)}catch(x){if(ST.inv&&x&&x.msg)return inviteErr(x);if(er)er.textContent=errMsg(x)}}
   else if(a==="forgot"||a==="reset"){e.preventDefault();const em=a==="reset"?ST.user.email:(document.querySelector('#lf [name=e]')||{}).value;if(!em){$("#er").textContent="Type your email above first.";return}
     try{await FB.au.sendPasswordResetEmail(FB.auth,em)}catch(x){}const m=`If ${em} has an account, a reset link is on its way. Check your email.`;if($("#er"))$("#er").textContent=m;else alert(m)}});

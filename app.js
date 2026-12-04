@@ -165,12 +165,12 @@ $("#sheet").addEventListener("click",e=>{if(e.target.id==="sheet"||e.target.clos
 addEventListener("keydown",e=>{if(e.key==="Escape"){closePanel();closeSheet();$("#more").classList.remove("on")}});
 
 /* ================= navigation ================= */
-const I={booking:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M9 15l2 2 4-4"/>',fams:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/>',home:'<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>',checkin:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 12l2 2 4-4"/>',people:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14.6c2.6.2 4.4 2 5 5.4"/>',attendance:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',belts:'<path d="M2 10h20v4H2z"/><path d="M10 14l-2 7M14 14l2 7"/>',calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',events:'<path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/>',messages:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',money:'<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',forms:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/>',more:'<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>'};
+const I={videos:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4.5-2.5z"/>',booking:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M9 15l2 2 4-4"/>',fams:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/>',home:'<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>',checkin:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 12l2 2 4-4"/>',people:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14.6c2.6.2 4.4 2 5 5.4"/>',attendance:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',belts:'<path d="M2 10h20v4H2z"/><path d="M10 14l-2 7M14 14l2 7"/>',calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',events:'<path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/>',messages:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',money:'<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',forms:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/>',more:'<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>'};
 I.memberships='<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2.2"/><path d="M5.8 16.5c.6-1.7 1.8-2.5 3.2-2.5s2.6.8 3.2 2.5M14 10h4M14 13.5h4"/>';I.programs='<path d="M4 6h16M4 12h16M4 18h10"/><circle cx="18" cy="18" r="2"/>';
 I.agreements='<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17c1.2-1.6 2.2-1.6 3 0s1.8 1.6 3-.5"/>';I.timeclock='<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>';I.reports='<path d="M4 20V4M4 20h16"/><path d="M8 15l4-4 3 3 5-6"/>';I.team='<circle cx="12" cy="8" r="3.5"/><path d="M5 20c.9-3.8 3.7-5.8 7-5.8s6.1 2 7 5.8"/><path d="M4 11.5h3M17 11.5h3"/>';I.schedule='<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M7 14h4M7 17h7"/>';I.aone='<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>';I.out='<path d="M15 4h4v16h-4"/><path d="M10 8l-4 4 4 4M6 12h10"/>';
 I.chat='<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 10.5h7M8.5 14h4.5"/>';
 const ico=k=>`<svg viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>`;
-const VIEWS=[["home","Dashboard"],["checkin","Check-in"],["timeclock","Time Clock"],["people","Students"],["attendance","Attendance"],["belts","Belts"],["calendar","Calendar"],["booking","Booking"],["events","Events"],["aone","Alpha One"],["chat","Team Chat"],["messages","Communication"],["fams","Forms"],["forms","Lead Capture"],["agreements","Agreements"],["memberships","Memberships"],["programs","Programs"],["reports","Reports"],["money","Billing"],["team","Team"],["settings","Settings"],["account","My account"]];
+const VIEWS=[["home","Dashboard"],["checkin","Check-in"],["timeclock","Time Clock"],["people","Students"],["attendance","Attendance"],["belts","Belts"],["videos","Videos"],["calendar","Calendar"],["booking","Booking"],["events","Events"],["aone","Alpha One"],["chat","Team Chat"],["messages","Communication"],["fams","Forms"],["forms","Lead Capture"],["agreements","Agreements"],["memberships","Memberships"],["programs","Programs"],["reports","Reports"],["money","Billing"],["team","Team"],["settings","Settings"],["account","My account"]];
 const TABS=["home","checkin","people","calendar"];
 document.addEventListener("click",e=>{if(e.target.closest("#moreBtn"))$("#more").classList.add("on")});
 $("#more").addEventListener("click",e=>{if(e.target.id==="more"||e.target.closest("a"))$("#more").classList.remove("on")});
@@ -285,11 +285,11 @@ P.kCode=()=>kSetCode();
 
 /* ================= TEAM & LOGIN ================= */
 const ME="alphaDesk.me";
-const ALLV=["home","checkin","timeclock","people","attendance","belts","calendar","booking","events","aone","chat","messages","fams","forms","agreements","memberships","programs","reports","money","team","settings"];
+const ALLV=["home","checkin","timeclock","people","attendance","belts","videos","calendar","booking","events","aone","chat","messages","fams","forms","agreements","memberships","programs","reports","money","team","settings"];
 const ROLES={owner:{l:"Owner",d:"Everything, including team, billing and settings.",v:ALLV},
   manager:{l:"Manager",d:"Everything except Settings. Can invite staff.",v:ALLV.filter(v=>v!=="settings")},
-  instructor:{l:"Instructor",d:"Check-in, students, attendance, belts, calendar and events.",v:["home","checkin","timeclock","people","attendance","belts","calendar","booking","events","aone","chat"]},
-  desk:{l:"Front desk",d:"Check-in, students & leads, attendance, calendar, events, emails and Lead Capture.",v:["home","checkin","timeclock","people","attendance","calendar","booking","events","aone","chat","messages","fams","forms","agreements"]}};
+  instructor:{l:"Instructor",d:"Check-in, students, attendance, belts, calendar and events.",v:["home","checkin","timeclock","people","attendance","belts","videos","calendar","booking","events","aone","chat"]},
+  desk:{l:"Front desk",d:"Check-in, students & leads, attendance, calendar, events, emails and Lead Capture.",v:["home","checkin","timeclock","people","attendance","videos","calendar","booking","events","aone","chat","messages","fams","forms","agreements"]}};
 const TEAM=()=>D.team||(D.team=[]);
 const hasAccounts=()=>CLOUD||TEAM().some(m=>m.status==="active"&&m.hash);
 const meId=()=>{if(CLOUD)return CS.user?.uid||null;try{return localStorage.getItem(ME)}catch(e){return null}};
@@ -301,7 +301,7 @@ async function hashPw(pw,salt){const b=await crypto.subtle.digest("SHA-256",new 
 const joinLink=m=>location.href.split("#")[0]+"#join-"+m.token;
 const roleOpts=(sel,owner)=>Object.entries(ROLES).filter(([k])=>owner||k!=="owner").map(([k,r])=>`<option value="${k}" ${k===sel?"selected":""}>${r.l}</option>`).join("");
 function signIn(id){try{localStorage.setItem(ME,id)}catch(e){}}
-const NAVG=[["Daily",["home","checkin","timeclock","calendar","booking","attendance"]],["Students",["people","belts","events"]],["Team",["aone","chat"]],["Engage",["messages","fams","forms","agreements"]],["Business",["memberships","programs","reports","money"]],["Admin",["team","settings"]]];
+const NAVG=[["Daily",["home","checkin","timeclock","calendar","booking","attendance"]],["Students",["people","belts","videos","events"]],["Team",["aone","chat"]],["Engage",["messages","fams","forms","agreements"]],["Business",["memberships","programs","reports","money"]],["Admin",["team","settings"]]];
 const NPK=()=>"amaHub.nav."+(meId()||"local");
 const navP=()=>{let p=null;try{p=JSON.parse(localStorage.getItem(NPK())||"null")}catch(e){}return Object.assign({fav:[],hide:[],col:{}},p||{})};
 const navSave=p=>{try{localStorage.setItem(NPK(),JSON.stringify(p))}catch(e){}buildNav();route()};
@@ -3345,7 +3345,7 @@ function ptData(fid){const K=ptKids(fid),t=today(),emails=[...new Set(K.flatMap(
     const fz=s.freeze&&!s.freeze.ended&&(s.freeze.started||s.freeze.from>t)?{from:s.freeze.from,to:s.freeze.to||""}:null;
     const pg=k=>{const p=tplPage(k);return p?BK_SITE+"#p-"+p.id+"?"+ptQ(s):""};
     return {id:s.id,first:s.first,last:s.last,prog:s.prog||"",mem:s.mem||"",status:stat(s),dob:s.dob||"",
-      belt:{n:b.name,c:b.color,c2:b.color2||""},next:nb?{n:nb.name,c:nb.color,c2:nb.color2||""}:null,cnt:sinceCount(s),req:reqOf(s),ready:isReady(s),
+      belt:{id:b.id,n:b.name,c:b.color,c2:b.color2||""},next:nb?{id:nb.id,n:nb.name,c:nb.color,c2:nb.color2||""}:null,prev:BL().slice(0,Math.max(0,bIx(s.belt))).map(x=>x.id),cnt:sinceCount(s),req:reqOf(s),ready:isReady(s),
       hist:(s.hist||[]).slice().reverse().map(h=>{const x=bOf(h.belt);return {n:x.name,c:x.color,c2:x.color2||"",d:h.date}}),att,classes:days,
       books:BKS().filter(b=>b.sid===s.id&&b.status==="booked"&&b.date>=t).map(b=>({id:b.id,n:b.tname,d:b.date,t:b.start})),
       agr:(s.agr||[]).filter(x=>!x.void).map(x=>({t:x.title,signed:x.signed||"",u:!x.signed&&x.tok?BK_SITE+"#s-"+x.tok:""})),
@@ -3355,7 +3355,7 @@ function ptData(fid){const K=ptKids(fid),t=today(),emails=[...new Set(K.flatMap(
       forms:{freeze:stat(s)==="active"?pg("freeze"):"",inact:stat(s)!=="inactive"?pg("inact"):""}}};
   const ev=D.E.filter(e=>e.date>=t&&e.date<=addDays(t,60)).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,8).map(e=>({n:e.title,d:e.date,t:e.start||"",p:e.place||""}));
   const last=(K[0]&&K[0].last)||"";const parents={};K.forEach(s=>{if(s.email)parents[s.email.trim().toLowerCase()]=(s.parent||"").trim().split(/\s+/)[0];if(s.g2e)parents[s.g2e.trim().toLowerCase()]=(s.g2n||"").trim().split(/\s+/)[0]});
-  return {emails,j:JSON.stringify({name:last?last+" family":"Your family",kids:K.map(kid),ev,parents,phone:"(925) 895-9337"})}}
+  return {emails,j:JSON.stringify({name:last?last+" family":"Your family",kids:K.map(kid),ev,parents,cyc0:D.cfg.cyc0||"",belts:BL().map(x=>({id:x.id,n:x.name,c:x.color,c2:x.color2||""})),phone:"(925) 895-9337"})}}
 function ptSoon(){if(!CLOUD||!CS.ready||!isBossRole())return;clearTimeout(PT.timer);PT.timer=setTimeout(ptSync,4000)}
 async function ptSync(force){if(!CLOUD||!CS.ready||!isBossRole())return;try{if(!PT.cache){PT.cache={};const r=await FB.fs.getDocs(FB.fs.collection(FB.db,"fam"));r.docs.forEach(x=>PT.cache[x.id]=x.data().j)}
   const fids=[...new Set(D.S.filter(s=>s.pfam&&s.portal).map(s=>s.pfam))];
@@ -3380,6 +3380,49 @@ P.ptCopy=async d=>{const s=byId(d.id),em=ptEmails(s);if(!CLOUD)return toast("Inv
   (navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>toast(`Copied — it works once, for ${em[0]}.`)).catch(()=>prompt("Copy this link:",u))};
 P.ptOut=async d=>{const s=byId(d.id),el=document.querySelector('[data-a="ptOut"]');if(el&&!el.dataset.sure){el.dataset.sure=1;el.textContent="Tap again — they’ll need a new invite";return}
   try{const L=(await ptLinks())[s.pfam]||[];for(const l of L)await FB.fs.deleteDoc(fdoc("plink",l.uid));logH(s,"Family portal: all devices signed out");save();closeSheet();toast("Signed out. Send a new invite when they’re ready.")}catch(e){toast("Couldn’t sign them out.")}};
+
+/* ==== Practice videos (staff side). Families watch them in the Family Portal. ==== */
+const VTOP=[["poomsae","Poomsae (forms)"],["oss","One-step sparring"],["sparring","Sparring"],["ht","Hand techniques"],["sd","Self-defense"],["td","Target drills"],["kicks","Kicks"],["falling","Falling techniques"],["review","Review & testing"],["other","Other"]];
+const VWEEK={1:["oss","sparring"],2:["ht","sd"],3:["poomsae","td"],4:["oss","sparring"],5:["ht","sd"],6:["poomsae","td"],7:["falling"],8:["review"]};
+const VWNAME={1:"O.S.S & Sparring",2:"Hand techniques & Self-defense",3:"Poomsae & Target drills",4:"O.S.S & Sparring",5:"Hand techniques & Self-defense",6:"Poomsae & Target drills",7:"Falling techniques",8:"Review & Belt testing"};
+const vTop=k=>(VTOP.find(x=>x[0]===k)||[,k])[1];
+const VIDS=()=>D.pvid||(D.pvid=[]);
+const ytId=u=>{const m=String(u||"").match(/(?:youtu\.be\/|v=|\/shorts\/|\/embed\/|\/live\/)([\w-]{11})/);return m?m[1]:""};
+const ytThumb=id=>id?`https://i.ytimg.com/vi/${id}/mqdefault.jpg`:"";
+const vWeek=d=>{const s=D.cfg.cyc0;if(!s)return 0;const n=Math.floor((parseD(d||today())-parseD(s))/(7*864e5));return n<0?0:(n%8)+1};
+const VV={belt:"",ed:null,prac:null,un:null};
+function vPracStart(){if(VV.un||!CLOUD)return;VV.prac=[];VV.un=FB.fs.onSnapshot(FB.fs.query(FB.fs.collection(FB.db,"practice"),FB.fs.where("d",">=",addDays(today(),-60))),s=>{s.docChanges().forEach(x=>{const i=VV.prac.findIndex(p=>p.id===x.doc.id);if(x.type==="removed"){if(i>=0)VV.prac.splice(i,1);return}const v=Object.assign({id:x.doc.id},x.doc.data());if(i>=0)VV.prac[i]=v;else VV.prac.push(v)});if(view==="videos"&&!VV.ed)try{render()}catch(e){}},()=>{})}
+const vPrac=()=>CLOUD?(VV.prac||[]):(D.prac||[]);
+V.videos=()=>{if(VV.ed)return vEditor();vPracStart();const w=vWeek(),bf=VV.belt,L=VIDS().filter(v=>!bf||(v.belts||[]).includes(bf)||!(v.belts||[]).length).sort((a,b)=>(a.belts||[""])[0].localeCompare((b.belts||[""])[0])||(a.order||0)-(b.order||0)||a.title.localeCompare(b.title));
+  const P=vPrac(),cnt=id=>P.filter(p=>p.vid===id&&p.d>=addDays(today(),-30)).length;
+  const bl=id=>{const b=bOf(id);return `<span class="vbelt" style="background:${b.color2?`linear-gradient(90deg,${b.color} 0 40%,${b.color2} 40% 60%,${b.color} 60%)`:b.color}"></span>${esc(b.name)}`};
+  return ["Videos",`<div class="card vcyc"><div><b>${w?`Week ${w} of 8 · ${esc(VWNAME[w])}`:"8-week curriculum"}</b><div class="mut sm">${w?"Families see this week’s videos first in the portal.":"Set the date Week 1 started so families see this week’s topic."}</div></div>${isBoss()?`<label class="sm" style="display:flex;gap:6px;align-items:center;white-space:nowrap">Week 1 started<input type="date" data-ch="vCyc" value="${esc(D.cfg.cyc0||"")}" style="width:auto"></label>`:""}</div>
+  <div class="vchips"><button class="${!bf?"on":""}" data-a="vBelt" data-b="">All belts</button>${BL().map(b=>`<button class="${bf===b.id?"on":""}" data-a="vBelt" data-b="${b.id}">${bl(b.id)}</button>`).join("")}</div>
+  ${L.length?`<div class="vgrid">${L.map(v=>{const id=ytId(v.url);return `<div class="vcard" data-a="vEd" data-id="${v.id}"><div class="vth" style="${id?`background-image:url(${ytThumb(id)})`:""}">${id?"":"🎬"}<span>▶</span></div><div class="vb"><b>${esc(v.title)}</b><div class="mut sm">${(v.belts||[]).length?(v.belts||[]).map(x=>esc(bOf(x).name)).join(", "):"All belts"} · ${esc(vTop(v.topic))}</div><div class="sm" style="margin-top:4px">✓ ${cnt(v.id)} practiced · 30 days</div></div></div>`}).join("")}</div>`:`<div class="card"><p class="empty">No videos${bf?" for this belt":""} yet. Upload to YouTube as <b>Unlisted</b>, then tap <b>+ Add video</b>.</p></div>`}
+  <p class="mut sm">Tip: on YouTube choose <b>Unlisted</b> — only people with the link (your families) can watch, and it won’t show up in search.</p>`,
+  `<button class="btn pri" data-a="vNew">+ Add video</button>`]};
+IN.vCyc=x=>{D.cfg.cyc0=x.value;save();render();toast("Curriculum week updated.")};
+P.vBelt=d=>{VV.belt=d.b;render()};
+P.vNew=()=>{VV.ed={id:"",title:"",url:"",belts:VV.belt?[VV.belt]:[],topic:"poomsae",desc:"",order:0};render();scrollTo(0,0)};
+P.vEd=d=>{VV.ed=JSON.parse(JSON.stringify(VIDS().find(v=>v.id===d.id)));render();scrollTo(0,0)};
+function vEditor(){const v=VV.ed,id=ytId(v.url),P=vPrac().filter(p=>p.vid===v.id),who=[...new Set(P.map(p=>p.kid))].map(byId).filter(Boolean);
+  return [v.id?"Edit video":"Add video",`<div class="grid2"><div class="col"><div class="card form">
+  <label><span>YouTube link <span class="req">*</span></span><input data-in="veU" value="${esc(v.url)}" placeholder="https://youtu.be/…"></label>
+  <label><span>Title <span class="req">*</span></span><input data-in="veT" value="${esc(v.title)}" placeholder="e.g. Taegeuk 5 — step by step"></label>
+  <label>Topic<select data-ch="veP">${VTOP.map(([k,l])=>`<option value="${k}" ${v.topic===k?"selected":""}>${l}</option>`).join("")}</select></label>
+  <div><span style="font-size:14px;font-weight:600">Belt levels</span> <span class="mut sm">(none = everyone)</span><div class="vchips" style="margin-top:6px">${BL().map(b=>`<button class="${(v.belts||[]).includes(b.id)?"on":""}" data-a="veB" data-b="${b.id}"><span class="vbelt" style="background:${b.color2?`linear-gradient(90deg,${b.color} 0 40%,${b.color2} 40% 60%,${b.color} 60%)`:b.color}"></span>${esc(b.name)}</button>`).join("")}</div></div>
+  <label>What to focus on <span class="mut sm">(optional)</span><textarea data-in="veD" placeholder="e.g. Watch once, then follow along slowly. Chamber before each block.">${esc(v.desc||"")}</textarea></label></div>
+  <div class="row"><button class="btn" data-a="veX">Cancel</button>${v.id?`<button class="btn ghost" style="color:var(--red)" data-a="veDel">Delete</button>`:""}<button class="btn pri sp" data-a="veSave">Save</button></div></div>
+  <div class="col"><div class="card"><div class="ch"><h2>Preview</h2></div><div id="vePrev">${vPrevH(id)}</div></div>
+  ${v.id?`<div class="card"><div class="ch"><h2>Practiced · 60 days</h2></div>${who.length?who.map(s=>`<div class="li"><div class="t"><b>${esc(name(s))}</b><small>${P.filter(p=>p.kid===s.id).length} time(s) · last ${fmtD(P.filter(p=>p.kid===s.id).map(p=>p.d).sort().pop(),{month:"short",day:"numeric"})}</small></div></div>`).join(""):'<p class="mut sm" style="margin:0">Nobody yet.</p>'}</div>`:""}</div></div>`]}
+const vPrevH=id=>id?`<div class="vplay"><iframe src="https://www.youtube-nocookie.com/embed/${id}?rel=0&modestbranding=1&playsinline=1" title="Video" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>`:'<p class="mut sm" style="margin:0">Paste a YouTube link to see it here.</p>';
+IN.veU=x=>{VV.ed.url=x.value.trim();const p=$("#vePrev");if(p)p.innerHTML=vPrevH(ytId(VV.ed.url))};IN.veT=x=>VV.ed.title=x.value;IN.veD=x=>VV.ed.desc=x.value;IN.veP=x=>VV.ed.topic=x.value;
+P.veB=d=>{const a=VV.ed.belts||(VV.ed.belts=[]),i=a.indexOf(d.b);if(i>=0)a.splice(i,1);else a.push(d.b);const y=scrollY;render();scrollTo(0,y)};
+P.veX=()=>{VV.ed=null;render()};
+P.veSave=()=>{const v=VV.ed;if(!ytId(v.url))return toast("Please paste a YouTube link (youtu.be/… or youtube.com/watch?v=…).");if(!v.title.trim())return toast("Please add a title.");
+  v.title=v.title.trim();if(!v.id){v.id=uid("vd");v.at=nowTs();v.by=who();VIDS().push(v)}else{const i=VIDS().findIndex(x=>x.id===v.id);VIDS()[i]=v}save();VV.ed=null;render();toast("Saved — families at those belts can watch it now.")};
+P.veDel=()=>sheet(`<h3 style="font-size:22px">Delete this video?</h3><p class="mut" style="margin:0">Families won’t see it anymore. The YouTube video itself stays on YouTube.</p><div class="row"><button class="btn sp" data-sx>Cancel</button><button class="btn pri" data-a="veDelGo">Delete</button></div>`);
+P.veDelGo=()=>{D.pvid=VIDS().filter(x=>x.id!==VV.ed.id);save();closeSheet();VV.ed=null;render();toast("Deleted.")};
 
 /* ==== Automations (automatic emails) — the server sends them; settings live in "autos" ==== */
 const AUTOT=[
@@ -3520,7 +3563,7 @@ P.pubSubmit=async fm=>{const f=formOf(fm.dataset.f),p=fm.dataset.p&&pageOf(fm.da
 /* ================= start ================= */
 /* ================= CLOUD (Firebase) ================= */
 const FBV="10.12.2";
-const CC={S:"students",A:"attendance",L:"leads",E:"events",pays:"payments",promo:"promotions",mail:"mail",media:"media",forms:"forms",pages:"pages",subs:"submissions",appts:"appointments",shifts:"shifts",ao:"aone",aock:"aoneck",stk:"stasks",aop:"aopriv",sch:"sched",tor:"timeoff",evsub:"evsub",mtg:"meetings",pres:"presence",chch:"chatch",inv:"invoices",bcfg:"bookcfg",autos:"autos"};
+const CC={S:"students",A:"attendance",L:"leads",E:"events",pays:"payments",promo:"promotions",mail:"mail",media:"media",forms:"forms",pages:"pages",subs:"submissions",appts:"appointments",shifts:"shifts",ao:"aone",aock:"aoneck",stk:"stasks",aop:"aopriv",sch:"sched",tor:"timeoff",evsub:"evsub",mtg:"meetings",pres:"presence",chch:"chatch",inv:"invoices",bcfg:"bookcfg",autos:"autos",pvid:"pvideos"};
 const CS={user:null,staff:null,ready:false,base:{},unsub:[],timer:0,rt:0,ownerExists:null,creating:false,pw:null,loaded:new Set(),staffDocs:{},invites:{}};
 let FB=null;
 const isBossRole=()=>["owner","manager"].includes(CS.staff?.role);

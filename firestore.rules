@@ -106,6 +106,23 @@ service cloud.firestore {
       allow update: if request.auth != null && request.auth.uid == uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["last"]);
     }
+    // Practice videos: staff add them, families with a portal account watch them
+    match /pvideos/{id} {
+      allow read: if isStaff() || (request.auth != null && exists(/databases/$(database)/documents/plink/$(request.auth.uid)));
+      allow create, update: if isStaff() && okRecord();
+      allow delete: if isStaff();
+    }
+    // "Practiced today" marks from families
+    match /practice/{id} {
+      allow read: if isStaff()
+        || (request.auth != null && exists(/databases/$(database)/documents/plink/$(request.auth.uid))
+            && resource.data.fam == get(/databases/$(database)/documents/plink/$(request.auth.uid)).data.fam);
+      allow create: if request.auth != null && exists(/databases/$(database)/documents/plink/$(request.auth.uid))
+        && request.resource.data.keys().hasOnly(["fam", "kid", "vid", "d", "at", "uid"])
+        && request.resource.data.fam == get(/databases/$(database)/documents/plink/$(request.auth.uid)).data.fam
+        && request.resource.data.uid == request.auth.uid;
+      allow delete: if isStaff() || (request.auth != null && resource.data.uid == request.auth.uid);
+    }
     match /fam/{id} {
       allow read: if isStaff()
         || (request.auth != null && exists(/databases/$(database)/documents/plink/$(request.auth.uid))

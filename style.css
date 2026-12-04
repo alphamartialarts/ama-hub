@@ -1098,3 +1098,12 @@ body.chatv .page{padding-bottom:16px}
 .bnvw{position:relative}.bnvw>button{border:0;background:none;color:var(--ink);font-weight:600;cursor:pointer;padding:4px 8px;border-radius:8px}.bnvm{position:absolute;right:0;top:36px;z-index:20;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.35);padding:4px;display:grid;grid-template-columns:1fr 1fr;gap:2px;min-width:300px}.bnvm[hidden]{display:none}.bnvm button{border:0;background:none;color:var(--ink);text-align:left;padding:7px 10px;font-size:13px!important;border-radius:8px;cursor:pointer;font:inherit}.bnvm button:hover{background:var(--soft)}
 .vchip{display:inline-block;background:var(--soft);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:0 8px;line-height:1.7;font-size:.92em;margin:0 1px;user-select:all;white-space:nowrap}
 .chip2{display:inline-flex;align-items:center;gap:6px;background:var(--blbg);color:light-dark(#1d4ed8,#8fb3ff);border-radius:999px;padding:4px 6px 4px 12px;font-weight:600;font-size:13px}.chip2 button{border:0;background:var(--card);color:var(--ink);border-radius:50%;width:20px;height:20px;cursor:pointer;font-size:11px}
+/* videos */
+.vcyc{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.vchips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}.vchips button{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 12px;font:600 13px inherit;font-family:inherit;cursor:pointer}.vchips button.on{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.vbelt{display:inline-block;width:20px;height:8px;border-radius:4px;border:1px solid rgba(0,0,0,.15)}
+.vgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin-bottom:12px}
+.vcard{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;cursor:pointer}.vcard:hover{border-color:var(--mut)}
+.vth{aspect-ratio:16/9;background:#1b1d23 center/cover;display:grid;place-items:center;color:#fff;font-size:28px;position:relative}.vth span{width:44px;height:44px;border-radius:50%;background:rgba(0,0,0,.55);display:grid;place-items:center;font-size:18px}
+.vb{padding:10px 12px}
+.vplay{position:relative;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#000}.vplay iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
