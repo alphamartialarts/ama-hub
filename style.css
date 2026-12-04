@@ -782,3 +782,5 @@ details.fx[open]{padding-bottom:12px}
 .scg .scn{box-shadow:1px 0 0 var(--line)}
 .scg .scn>.scnm{display:flex}.scseg{margin-right:6px}.scseg button{min-height:34px;padding:0 12px}
 .scbadge{display:inline-block;background:var(--red);color:#fff;border-radius:99px;font-size:11px;padding:0 6px;margin-left:4px}
+.aocov{border:1.5px dashed color-mix(in srgb,var(--blue) 45%,var(--line));background:color-mix(in srgb,var(--blue) 4%,var(--card))}
+.aocvr{background:color-mix(in srgb,var(--blue) 4%,transparent)}.aocvi{background:var(--blbg)!important;color:var(--blue)!important;font-size:18px!important}
