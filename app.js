@@ -2861,7 +2861,7 @@ function listCard(k){const arr=D.cfg[k],L=LK[k];return `<div class="card"><div c
   <button class="btn sm ghost" data-a="lDel" data-k="${k}" data-i="${i}" aria-label="Remove ${esc(lnm(x))}">✕</button></div>`).join("")}</div>
   ${k==="mems"?`<button class="btn blu" data-a="memNew" style="margin-top:8px;width:100%">+ Add membership</button>`:`<form class="row" data-form="lAdd" data-k="${k}" style="margin-top:8px"><input name="v" placeholder="${L.ph}" style="flex:1"><button class="btn blu">Add</button></form>`}</div>`}
 function lRename(k,o,n){const key={programs:"pg:",groups:"gr:",mems:"mb:"}[k];
-  if(k==="programs"){D.S.forEach(s=>{if(s.prog===o)s.prog=n});D.cfg.classes.forEach(c=>{if(c.prog===o)c.prog=n;if(c.progs)c.progs=c.progs.map(x=>x===o?n:x)});D.A.forEach(a=>{if(a.prog===o)a.prog=n});(D.cfg.belts||[]).forEach(b=>{if(b.prog===o)b.prog=n})}
+  if(k==="programs"){D.S.forEach(s=>{if(s.prog===o)s.prog=n});D.cfg.classes.forEach(c=>{if(c.prog===o)c.prog=n;if(c.progs)c.progs=c.progs.map(x=>x===o?n:x)});D.A.forEach(a=>{if(a.prog===o)a.prog=n});CS.jc=null;(D.cfg.belts||[]).forEach(b=>{if(b.prog===o)b.prog=n})}
   if(k==="mems")D.S.forEach(s=>{if(s.mem===o)s.mem=n});
   if(k==="groups")D.S.forEach(s=>{s.groups=(s.groups||[]).map(g=>g===o?n:g)});
   if(k==="sources")D.L.forEach(l=>{if(l.source===o)l.source=n});if(k==="agreements")D.S.forEach(s=>(s.agr||[]).forEach(x=>{if(x.title===o)x.title=n}));
@@ -3764,7 +3764,7 @@ function cloudSave(){clearTimeout(CS.timer);CS.timer=setTimeout(cloudPush,350)}
 async function cloudPush(){if(!FB)return;const pubOnly=!CS.staff;const ops=[];
   for(const [k,c] of Object.entries(CC)){if(pubOnly&&c!=="submissions")continue;if((c==="payments"||c==="invoices")&&!isBossRole())continue;if(c==="aopriv"&&CS.staff?.role!=="owner")continue;
     const base=CS.base[c]||(CS.base[c]={}),seen=new Set();
-    for(const r of D[k]||[]){if(!r.id)r.id=recId(k,r);const j=JSON.stringify(r);seen.add(r.id);if(base[r.id]!==j)ops.push({c,id:r.id,j})}
+    const jc=k==="A"?(CS.jc||(CS.jc=new WeakMap())):null;for(const r of D[k]||[]){if(!r.id)r.id=recId(k,r);let j=jc&&jc.get(r);if(!j){j=JSON.stringify(r);if(jc)jc.set(r,j)}seen.add(r.id);if(base[r.id]!==j)ops.push({c,id:r.id,j})}
     if(!pubOnly&&CS.loaded.has(c))for(const id of Object.keys(base))if(!seen.has(id))ops.push({c,id,del:1})}
   if(!pubOnly&&isBossRole()&&CS.loaded.has("config")){const j=JSON.stringify(D.cfg);if(CS.base.cfg!==j)ops.push({c:"config",id:"main",j})}
   if(!ops.length)return;
@@ -3778,9 +3778,13 @@ function remoteChanged(){clearTimeout(CS.rt);CS.rt=setTimeout(()=>{if(!CS.ready)
   const a=document.activeElement;if($("#ov").classList.contains("on")||$("#sheet").classList.contains("on")||(a&&a.closest&&a.closest("#page")&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)))return remoteChanged();
   const y=scrollY;render();scrollTo(0,y)},300)}
 function listenCol(k,c){return FB.fs.onSnapshot(FB.fs.collection(FB.db,c),snap=>{const base=CS.base[c]||(CS.base[c]={});let ch=false;
-    snap.docChanges().forEach(x=>{const id=x.doc.id;const arr=D[k]||(D[k]=[]);
-      if(x.type==="removed"){delete base[id];const i=arr.findIndex(r=>r.id===id);if(i>=0){arr.splice(i,1);ch=true}return}
-      const j=x.doc.data().j;if(base[id]===j)return;base[id]=j;let r;try{r=JSON.parse(j)}catch(e){return}const i=arr.findIndex(y=>y.id===id);if(c==="meetings"&&i>=0&&typeof mtMerge==="function"){r=mtMerge(arr[i],r);if(JSON.stringify(r)!==j)CS.rePush=1}if(i>=0)arr[i]=r;else arr.push(r);ch=true});
+    const chg=snap.docChanges(),arr=D[k]||(D[k]=[]);let pos=null,rm=null;
+    if(chg.length>20){pos=new Map();arr.forEach((r,i)=>pos.set(r.id,i))}
+    const idx=id=>{if(pos){const i=pos.get(id);return i===undefined?-1:i}return arr.findIndex(y=>y.id===id)};
+    chg.forEach(x=>{const id=x.doc.id;
+      if(x.type==="removed"){delete base[id];const i=idx(id);if(i>=0){if(pos){(rm||(rm=new Set())).add(i);pos.delete(id)}else arr.splice(i,1);ch=true}return}
+      const j=x.doc.data().j;if(base[id]===j)return;base[id]=j;let r;try{r=JSON.parse(j)}catch(e){return}const i=idx(id);if(c==="meetings"&&i>=0&&typeof mtMerge==="function"){r=mtMerge(arr[i],r);if(JSON.stringify(r)!==j)CS.rePush=1}if(i>=0)arr[i]=r;else{arr.push(r);if(pos)pos.set(id,arr.length-1)}if(CS.jc)CS.jc.set(r,j);ch=true});
+    if(rm){const keep=arr.filter((_,i)=>!rm.has(i));arr.length=0;arr.push(...keep)}
     CS.loaded.add(c);if(ch){AIX=null;if(c==="submissions")autoLeads();if(c==="submissions"||c==="students")autoReq();if((c==="meetings"||c==="presence")&&typeof mtLive==="function")mtLive();if(CS.rePush){CS.rePush=0;cloudSave()}remoteChanged()}cloudStep()},err=>{CS.loaded.add(c);cloudStep()})}
 function teamMirror(){D.team=[...Object.entries(CS.staffDocs).map(([id,x])=>Object.assign({id},x)),...Object.entries(CS.invites).map(([id,x])=>({id:"inv-"+id,token:id,name:x.name||"",email:x.email,role:x.role,pos:x.pos||"",acc:x.acc||null,status:"invited",invited:x.invited,by:x.by}))]}
 function autoLeads(){if(!CS.staff)return;let n=0;(D.subs||[]).forEach(s=>{const f=formOf(s.formId);if(f&&f.toLead&&!s.leadId&&!s.leadDone){toLead(s);s.leadDone=1;n++}
