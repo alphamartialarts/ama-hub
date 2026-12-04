@@ -1042,8 +1042,12 @@ function kpBox(dash){const {a,b,pa,pb}=kpRange(RP.per,RP.cmp),C=kpCalc(a,b),Pv=k
     </div><p class="mut sm" style="margin:10px 0 0">Revenue counts payments entered in AMA Hub. Staff programs aren’t counted as students.</p></div>`;
   if(!canP("billing"))h=h.replace(/\s*<div class="kp"><span>Total gross revenue[\s\S]*?<\/div><\/div>/,"").replace("Revenue counts payments entered in AMA Hub. ","");
   if(!dash)return h;
-  const pin=kpPinned(),open=pin||pref("kpOpen:"+(meId()||"x"))==="1";
-  return `<details class="kpdet"${open?" open":""} data-kp><summary><b>📊 KPIs</b><span class="mut sm">${pin?"📌 Always open on this device":open?"Hides after 1 min idle":"Hidden · tap to show"}</span></summary><div class="kppin"><button class="btn sm" data-a="kpPin">${pin?"📌 Unpin (hide again after 1 min)":"📌 Keep open on this device"}</button></div>${h}</details>`}
+  const pin=kpPinned(),open=pin||pref("kpOpen:"+(meId()||"x"))==="1",grid=(h.match(/<div class="kps">[\s\S]*?<\/div>\s*<p class="mut sm"/)||[""])[0].replace(/<p class="mut sm"$/,"");
+  const PS=PERS.map(([k,l])=>`<button data-a="kpPer" data-p="${k}" aria-pressed="${RP.per===k}">${({half:"6M",quarter:"Qtr"})[k]||l}</button>`).join("");
+  return `<details class="kpdet"${open?" open":""} data-kp><summary><b>📊 KPIs</b><span class="mut sm">${pin?"📌 Pinned on this device":open?"Hides after 1 min idle":"Hidden · tap to show"}</span></summary>
+  <div class="kpbody"><div class="kpbar"><span class="kprng">${fmtD(a)} – ${fmtD(b)} <i>vs</i> ${fmtD(pa)} – ${fmtD(pb)}</span><div class="kpbtns"><div class="seg kpseg">${PS}</div>
+  <select class="kpsel" data-ch="kpCmp" aria-label="Compare with">${[["prev","vs "+pl],["y1","vs last year"],["y2","vs 2 yrs ago"]].map(([k,l])=>`<option value="${k}" ${RP.cmp===k?"selected":""}>${l}</option>`).join("")}</select>
+  <button class="kppinb${pin?" on":""}" data-a="kpPin" title="${pin?"Unpin":"Keep open on this device"}" aria-label="${pin?"Unpin":"Keep open on this device"}">📌</button></div></div>${grid}</div></details>`}
 const kpPinned=()=>pref("kpPin:"+(meId()||"x"))==="1";
 P.kpPin=()=>{const on=!kpPinned();pref("kpPin:"+(meId()||"x"),on?"1":"0");pref("kpOpen:"+(meId()||"x"),on?"1":"0");render();toast(on?"KPIs stay open on this device. Don’t pin on the front-desk computer.":"KPIs will hide after 1 minute again.")};
 let kpLast=Date.now();["pointerdown","keydown","scroll","mousemove","touchstart"].forEach(t=>addEventListener(t,()=>{kpLast=Date.now()},{passive:true,capture:true}));
