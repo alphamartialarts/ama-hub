@@ -542,3 +542,7 @@ details.fx[open]{padding-bottom:12px}
 .agdone{text-align:center;padding:48px 24px;display:grid;gap:10px;justify-items:center}.agdone .big{font-size:56px;color:var(--ok)}
 @media(max-width:600px){.agdoc{padding:20px 18px}.agsignf{padding:16px 18px 24px}}
 @media print{body.printing>*:not(#agov){display:none!important}body.printing .agov{position:static;background:none;padding:0;overflow:visible}body.printing .agpaper{border-radius:0;max-width:none}.noprint{display:none!important}}
+.sgwrap{max-width:780px;margin:0 auto;padding:16px 0 40px;display:grid;gap:14px}
+.sghead{display:flex;align-items:center;gap:10px;justify-content:center;font:italic 800 20px Saira,sans-serif}
+.sghead img{width:44px;height:44px;border-radius:50%;background:#fff}
+.sgwrap .agpaper{box-shadow:0 2px 16px #0002}

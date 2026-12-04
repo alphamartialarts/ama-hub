@@ -94,6 +94,22 @@ service cloud.firestore {
       allow update: if isStaff() && okRecord();
     }
 
+    // Agreement signing links: anyone with the (long random) link can read that one request
+    match /signreq/{t} {
+      allow get: if true;
+      allow list, delete: if isStaff();
+      allow create, update: if isStaff() && okRecord();
+    }
+    // The family's signature: create once per link, only staff can read it
+    match /signdone/{t} {
+      allow create: if exists(/databases/$(database)/documents/signreq/$(t))
+        && request.resource.data.keys().hasOnly(["j", "at"])
+        && request.resource.data.j is string
+        && request.resource.data.j.size() < 120000;
+      allow read, delete: if isStaff();
+      allow update: if false;
+    }
+
     // Everything else staff work with
     match /{col}/{id} {
       allow read, delete: if isStaff()
