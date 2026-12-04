@@ -29,8 +29,8 @@ async function inviteView(tk){app().innerHTML=shell('<p class="mut">Checking you
   <div class="or"><span>or</span></div>${gBtn}<p class="small mut">With Google, use the Google account for ${esc(v.email)}.</p>`)}
 async function claim(u){const i=ST.inv;if(!i)return;if((u.email||"").toLowerCase()!==i.email){await FB.au.signOut(FB.auth);ST.inv=i;throw {code:"x",msg:`Please use ${i.email} — that’s the email Alpha invited.`}}
   let done=false;try{const base=window.AMA_FB_BASE||`https://www.gstatic.com/firebasejs/${FBV}/`;const fn=await import(base+"firebase-functions.js");const r=await fn.httpsCallable(fn.getFunctions(FB.ap,"us-central1"),"portalClaim")({tk:i.tk});done=!!(r.data&&r.data.ok)}
-  catch(e){if(/^(Please|This invite)/.test((e&&e.message)||""))throw {code:String(e.code||""),msg:e.message}}
-  if(!done){await FB.fs.setDoc(doc("plink",u.uid),{fam:i.fam,email:i.email,tok:i.tk,at:Date.now(),last:Date.now()});try{await FB.fs.updateDoc(doc("pinv",i.tk),{used:true,usedBy:u.uid})}catch(e){}}ST.inv=null;history.replaceState(null,"",location.pathname)}
+  catch(e){if(/^(Please|This invite)/.test((e&&e.message)||""))throw {code:String(e.code||""),msg:e.message};ST.cErr=String((e&&(e.code||e.message))||"?")}
+  if(!done){try{await FB.fs.setDoc(doc("plink",u.uid),{fam:i.fam,email:i.email,tok:i.tk,at:Date.now(),last:Date.now()})}catch(e){throw {code:"x",msg:"Couldn’t link your account yet. Please send this to Alpha: "+(ST.cErr||"")+" / "+(e.code||e.message||"")}}try{await FB.fs.updateDoc(doc("pinv",i.tk),{used:true,usedBy:u.uid})}catch(e){}}ST.inv=null;history.replaceState(null,"",location.pathname)}
 async function signedIn(u){ST.user=u;if(ST.inv){try{await claim(u)}catch(e){return inviteErr(e)}}
   let l=null;try{const s=await FB.fs.getDoc(doc("plink",u.uid));l=s.exists()?s.data():null}catch(e){}
   if(!l){app().innerHTML=shell(`<h1>Not linked to a family yet</h1><p>You’re signed in as <b>${esc(u.email||"")}</b>, but this account isn’t connected to an Alpha family. Please use the invite link Alpha emailed you, or ask the front desk.</p><button class="pbtn" data-a="out">Sign out</button>`);return}
