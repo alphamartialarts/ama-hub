@@ -120,7 +120,7 @@ const ACT=()=>D.S.filter(s=>stat(s)==="active");
 const prog=n=>D.cfg.programs.find(p=>p.name===n)||{name:n,color:"#888"};
 const memOf=s=>D.cfg.mems.find(m=>m.name===s.mem);
 const sinceCount=s=>D.A.filter(a=>a.sid===s.id&&a.ts.slice(0,10)>=s.since).length;
-const lastVisit=s=>{let m="";for(const a of D.A)if(a.sid===s.id&&a.ts>m)m=a.ts;return m};
+const lastVisit=s=>{let m=s.lastSeen||"";for(const a of D.A)if(a.sid===s.id&&a.ts>m)m=a.ts;return m};
 const isMIA=s=>stat(s)==="active"&&daysAgo(lastVisit(s)||s.joined||s.since)>=D.cfg.mia;
 const isReady=s=>stat(s)==="active"&&canTest(s)&&sinceCount(s)>=reqOf(s);
 const checkedOn=(id,day)=>D.A.some(a=>a.sid===id&&a.ts.slice(0,10)===day);
@@ -240,7 +240,7 @@ V.checkin=()=>["Check-in",`<div class="kiosk"><div class="khero"><img src="logo.
   <p class="mut sm ktip" style="margin-top:10px">Tip: put a tablet at the front desk on this screen. Each student’s PIN is on their profile. Parents can also type the last 4 digits of their phone to check in the whole family.</p>`,`<button class="btn pri" data-a="kStart">Start kiosk mode</button>`];
 const famOf=code=>ACT().filter(s=>s.phone.replace(/\D/g,"").slice(-4)===code);
 function kFind(q){q=q.trim();if(!q)return{L:[],fam:[],T:[]};const TL=D.L.filter(trialOpen);
-  if(/^\d+$/.test(q)){if(q.length<4)return{L:[],fam:[],T:[],short:true};const byPin=ACT().filter(s=>s.pin===q),fam=q.length===4?famOf(q):[];return{L:[...byPin,...fam.filter(s=>!byPin.includes(s))],fam,T:TL.filter(l=>l.pin===q||(q.length===4&&(l.phone||"").replace(/\D/g,"").slice(-4)===q))}}
+  if(/^\d+$/.test(q)){const byPin=ACT().filter(s=>s.pin===q),fam=q.length===4?famOf(q):[],T=TL.filter(l=>l.pin===q||(q.length===4&&(l.phone||"").replace(/\D/g,"").slice(-4)===q));if(!byPin.length&&!fam.length&&!T.length&&q.length<4)return{L:[],fam:[],T:[],short:true};return{L:[...byPin,...fam.filter(s=>!byPin.includes(s))],fam,T}}
   if(q.length<2)return{L:[],fam:[],T:[],short:true};const w=q.toLowerCase();return{L:ACT().filter(s=>name(s).toLowerCase().includes(w)).sort((a,b)=>name(a).localeCompare(name(b))).slice(0,8),fam:[],T:TL.filter(l=>name(l).toLowerCase().includes(w)).slice(0,4)}}
 function kList(){const box=$("#kRes");if(!box)return;const t=today(),r=kFind(K.q),open=r.fam.filter(s=>!checkedOn(s.id,t));
   box.innerHTML=!K.q.trim()?"":r.L.length||r.T.length?`<div class="kpick">${r.T.map(l=>`<button data-a="kLead" data-id="${l.id}"><span class="bdot" style="background:#c77700"></span><span class="kn">${esc(name(l))}<small>Trial${tVisits(l).length?" · "+tVisits(l).length+" visit"+(tVisits(l).length>1?"s":""):""}</small></span>${tVisits(l).some(v=>v.ts.slice(0,10)===t)?'<small class="kin">already in ✓</small>':""}</button>`).join("")}${r.L.map(s=>`<button data-a="kOne" data-id="${s.id}"><span class="bdot" style="background:${bBg(s.belt)}"></span><span class="kn">${esc(name(s))}<small>${esc(bOf(s.belt).name)} · ${esc(s.prog)}</small></span>${checkedOn(s.id,t)?'<small class="kin">already in ✓</small>':""}</button>`).join("")}</div>${open.length>1?`<button class="btn pri" data-a="kFam" style="width:100%;min-height:56px;font-size:18px">Check in all ${open.length}</button>`:""}`
@@ -396,7 +396,7 @@ const who=()=>me()?.name||"Staff";
 function logH(s,ev){(s.log||(s.log=[])).push({at:nowTs(),by:who(),ev})}
 const dLong=d=>d?fmtD(d,{month:"short",day:"numeric",year:"numeric"}):"—";
 const kv=(rows)=>`<dl class="dl">${rows.filter(r=>r).map(([k,v])=>`<dt>${k}</dt><dd>${v||'<span class="mut" style="font-weight:500">—</span>'}</dd>`).join("")}</dl>`;
-const sibsOf=s=>D.S.filter(x=>x.id!==s.id&&x.phone&&x.phone===s.phone);
+const sibsOf=s=>D.S.filter(x=>x.id!==s.id&&((x.phone&&x.phone===s.phone)||(x.fam&&x.fam===s.fam)));
 const pinned=s=>(s.cmt||[]).filter(c=>c.pin);
 const openTasks=s=>(s.tasks||[]).filter(t=>!t.done).sort((a,b)=>(a.date||"9").localeCompare(b.date||"9"));
 function studentPanel(id){if(!byId(id))return;closePanel();if(PE.open!==id)PE.ptab="overview";PE.open=id;if(view!=="people"){PE.keep=true;location.hash="people"}else{render();scrollTo(0,0)}}
@@ -567,7 +567,7 @@ P.saveStudent=f=>{const v=k=>f[k].value.trim(),err=m=>{$("#fErr").textContent=m}
   if(!v("first")||!v("last"))return err("Please enter the first and last name.");
   const phone=normPhone(v("phone"));if(!phone)return err("Please enter a 10-digit phone number.");
   if(v("email")&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v("email")))return err("That email doesn’t look right.");
-  const pin=v("pin");if(!/^\d{4,8}$/.test(pin))return err("PIN must be 4 to 8 digits.");if((f.cper.value==="week"||f.cper.value==="month")&&!(parseInt(f.scpw.value)>0))return err("Enter how many check-ins this student can have, or pick Unlimited.");if(D.S.some(x=>x.pin===pin&&x.id!==f.dataset.id)||D.L.some(l=>l.pin===pin&&l.id!==f.dataset.lead&&["Trial Booked","Trial Done","Follow Up"].includes(l.status)))return err("Another student or trial already uses that PIN. Pick a different one.");
+  const pin=v("pin");if(!/^\d{1,8}$/.test(pin))return err("PIN must be 1 to 8 digits.");if((f.cper.value==="week"||f.cper.value==="month")&&!(parseInt(f.scpw.value)>0))return err("Enter how many check-ins this student can have, or pick Unlimited.");if(D.S.some(x=>x.pin===pin&&x.id!==f.dataset.id)||D.L.some(l=>l.pin===pin&&l.id!==f.dataset.lead&&["Trial Booked","Trial Done","Follow Up"].includes(l.status)))return err("Another student or trial already uses that PIN. Pick a different one.");
   const data={pin,first:v("first"),last:v("last"),parent:v("parent"),phone,email:v("email"),prog:f.prog.value,belt:f.belt.value,mem:f.mem.value,status:f.status.value,dob:f.dob.value,joined:f.joined.value||today(),notes:v("notes"),gender:f.gender.value,src:f.src.value,addr:v("addr"),bsize:v("bsize"),usize:v("usize"),instr:v("instr"),sms:f.sms.checked,g1rel:v("g1rel"),g2n:v("g2n"),g2rel:v("g2rel"),g2p:v("g2p"),g2e:v("g2e"),e1n:v("e1n"),e1p:v("e1p"),e2n:v("e2n"),e2p:v("e2p"),mStart:f.mStart.value,mEnd:f.mEnd.value,cper:f.cper.value,cpw:(f.cper.value==="week"||f.cper.value==="month")?Math.max(0,parseInt(f.scpw.value)||0):0,groups:(f.dataset.id&&byId(f.dataset.id)?.groups)||[]};
   const id=f.dataset.id;
   if(!id){if(D.S.some(x=>name(x).toLowerCase()===(data.first+" "+data.last).toLowerCase())&&!f.dataset.ok){f.dataset.ok=1;return err("A student with this name already exists. Tap Add again to add anyway.")}
@@ -624,7 +624,7 @@ function leadForm(l){const n=!l;l=Object.assign({first:"",last:"",parent:"",phon
 P.newLead=()=>leadForm();P.editLead=d=>leadForm(lead(d.id));P.openLead=d=>leadPanel(d.id);
 P.saveLead=f=>{const v=k=>f[k].value.trim();if(!v("first"))return $("#fErr").textContent="Please enter the child’s name.";const phone=normPhone(v("phone"));if(!phone)return $("#fErr").textContent="Please enter a 10-digit phone number.";
   const data={first:v("first"),last:v("last"),parent:v("parent"),phone,email:v("email"),source:f.source.value,trial:f.trial.value,trialTime:f.trial.value?f.trialTime.value:"",trialEnd:f.trialEnd.value,notes:v("notes")};
-  const lp=v("lpin");if(lp&&!/^\d{4,8}$/.test(lp))return $("#fErr").textContent="PIN must be 4 to 8 digits.";if(lp&&(D.S.some(x=>x.pin===lp)||D.L.some(x=>x.pin===lp&&x.id!==f.dataset.id)))return $("#fErr").textContent="That PIN is already used. Pick a different one.";
+  const lp=v("lpin");if(lp&&!/^\d{1,8}$/.test(lp))return $("#fErr").textContent="PIN must be 1 to 8 digits.";if(lp&&(D.S.some(x=>x.pin===lp)||D.L.some(x=>x.pin===lp&&x.id!==f.dataset.id)))return $("#fErr").textContent="That PIN is already used. Pick a different one.";
   data.pin=lp||(data.trial?newPin():"");if(!data.pin)delete data.pin;
   if(data.trialEnd&&data.trial&&data.trialEnd<data.trial)return $("#fErr").textContent="Trial end must be after the trial date.";
   if(!f.dataset.id){const l=Object.assign({id:uid("l"),status:data.trial?"Trial Booked":"New Lead",created:today()},data);D.L.unshift(l);save();PE.tab="leads";if(view!=="people")location.hash="people";else render();leadPanel(l.id);toast("Lead added.",()=>{D.L.splice(D.L.indexOf(l),1);closePanel()})}
@@ -1227,6 +1227,60 @@ function signApply(t,res){for(const s of D.S)for(const x of s.agr||[])if(x.tok==
 function signDoneSnap(snap){const todo=snap.docChanges().filter(c=>c.type!=="removed"&&c.doc.exists()).map(c=>[c.doc.id,c.doc.data().j]);if(!todo.length)return;const go=()=>{if(!CS.loaded.has("students"))return setTimeout(go,800);
   todo.forEach(async([t,j])=>{let r;try{r=JSON.parse(j)}catch(e){return}const s=signApply(t,r);if(s){render();toast(`${name(s)}’s agreement was signed online.`)}
     if(s||!D.S.some(x=>(x.agr||[]).some(a=>a.tok===t)))try{await FB.fs.deleteDoc(fdoc("signdone",t));await FB.fs.deleteDoc(fdoc("signreq",t))}catch(e){}})};go()}
+/* ================= KICKSITE IMPORT ================= */
+function csvParse(t){const rows=[];let row=[],f="",q=false;t=t.replace(/^﻿/,"");for(let i=0;i<t.length;i++){const c=t[i];
+  if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
+  else if(c==='"')q=true;else if(c===","){row.push(f);f=""}else if(c==="\n"||c==="\r"){if(c==="\r"&&t[i+1]==="\n")i++;row.push(f);f="";if(row.some(x=>x!==""))rows.push(row);row=[]}else f+=c}
+  row.push(f);if(row.some(x=>x!==""))rows.push(row);const h=rows.shift()||[];return rows.map(r=>Object.fromEntries(h.map((k,i)=>[k.trim(),(r[i]||"").trim()])))}
+const KS_PROG={"little alpha":"Little Alpha","alpha warrior":"Alpha Warrior","alpha warrior int":"Alpha Intermediate","alpha warrior adv":"Alpha Advanced","alpha warrior adv plus":"Alpha Advanced Plus","alpha black belt":"Black Belt Club","instructor/staff":"Alpha One","alpha teen/adult":"Teen & Adult","alpha power fitness":"Fitness"};
+const KS_PRI=["Black Belt Club","Alpha Advanced Plus","Alpha Advanced","Alpha Intermediate","Alpha Warrior","Little Alpha","Teen & Adult","Fitness","Alpha One"];
+const progFind=n=>{const P=D.cfg.programs,l=n.toLowerCase();return (P.find(p=>p.name.toLowerCase()===l)||P.find(p=>p.name.toLowerCase().replace(/^alpha /,"")===l.replace(/^alpha /,""))||{}).name};
+const bNorm=x=>String(x||"").toLowerCase().replace(/ - midterm passed/,"").replace(/\bbelt\b/g,"").replace(/\s+/g," ").trim();
+function ksBelt(rank,prog){const r=bNorm(rank),B=BL(),little=prog&&/little/i.test(prog);
+  const deg=r.match(/(\d)(st|nd|rd|th) degree/);if(deg||r==="black"){const n=deg?+deg[1]:1,want=["1st Degree","2nd Degree","3rd Degree","4th Degree","5th Degree"][n-1];const b=B.find(b=>bNorm(b.name).startsWith(bNorm(want)));if(b)return b.id}
+  if(!r||r==="n/a")return (B.find(b=>little?b.track==="little":b.track!=="little")||B[0]||{}).id;
+  const pool=B.filter(b=>little?b.track==="little":b.track!=="little");const hit=pool.find(b=>bNorm(b.name)===r)||pool.find(b=>bNorm(b.name)===r+" stripe")||B.find(b=>bNorm(b.name)===r)||B.find(b=>bNorm(b.name)===r+" stripe");return hit?hit.id:null}
+let KSI=null;
+function ksPlan(rows){const today_=today(),out=[],warn=[],need=new Set();const keyN=s=>(s.first+" "+s.last).toLowerCase().replace(/\s+/g," ").trim();
+  for(const r of rows){const first=r["First Name"]||"",last=r["Last Name"]||"",nm=(first+" "+last).trim();if(!nm)continue;
+    const progs=(r["Programs"]||"").split(",").map(x=>x.trim()),ranks=(r["Current Ranks"]||"").split(",").map(x=>x.trim());
+    let pi=-1,pn="";progs.forEach((p,i)=>{const m=KS_PROG[p.toLowerCase()];if(m&&(pi<0||KS_PRI.indexOf(m)<KS_PRI.indexOf(pn))){pi=i;pn=m}});
+    const age=+r["Age"]||0;if(!pn){pn=age&&age<=6?"Little Alpha":"Alpha Warrior";warn.push(`${nm}: no program in Kicksite → ${pn}`)}
+    const prog=progFind(pn)||pn;if(!progFind(pn))need.add(pn);
+    const rank=pi>=0?ranks[pi]||"":"";let belt=ksBelt(rank,prog);if(!belt){belt=ksBelt("",prog);if(rank)warn.push(`${nm}: belt “${rank}” not found → ${bOf(belt).name}`)}
+    const emails=(r["Email Address(es)"]||"").split(/[;,]/).map(x=>x.trim()).filter(Boolean).filter((x,i,a)=>a.findIndex(y=>y.toLowerCase()===x.toLowerCase())===i);
+    const phone=normPhone(r["Phone Number"]||"")||normPhone(r["SMS Phone"]||"")||"";
+    const guard=(r["Guardian(s)"]||"").split(";").map(x=>x.trim()).filter(Boolean)[0]||"";
+    const frozen=/frozen/i.test(r["Status"]||""),lc=(r["Last Class"]||"").slice(0,10);
+    if(/\d/.test(last)||!last)warn.push(`${nm}: check the last name`);if(!phone)warn.push(`${nm}: no phone`);if(!emails.length)warn.push(`${nm}: no email`);
+    const src=r["Student Source"]||"";
+    const data={pin:(r["PIN"]||"").replace(/\D/g,""),first,last,parent:guard,phone,email:emails[0]||"",emails2:emails.slice(1),gender:/^m/i.test(r["Sex"]||"")?"Male":/^f/i.test(r["Sex"]||"")?"Female":"",dob:/^\d{4}-\d\d-\d\d$/.test(r["Birthdate"]||"")?r["Birthdate"]:"",
+      joined:(r["Date Added"]||"").slice(0,10)||today_,status:frozen?"frozen":"active",prog,belt,src,addr:r["Full Address"]||"",bsize:/^n\/?a$/i.test(r["Belt Size"]||"")?"":(r["Belt Size"]||""),sms:/^yes$/i.test(r["Send SMS"]||""),
+      e1n:(r["Emergency Contact(s)"]||"").replace(/^[;\s]+|[;\s]+$/g,""),fam:r["Family Name"]||"",lastSeen:lc,ks:{programs:r["Programs"]||"",ranks:r["Current Ranks"]||"",note:r["Pinned Comments"]||"",freezeUntil:r["Freeze Until"]||""}};
+    const ex=D.S.find(s=>(data.pin&&s.pin===data.pin)||keyN(s)===keyN(data))||(pn==="Alpha One"?D.S.find(s=>isStaffProg(s.prog)):null);
+    out.push({data,ex,mid:/midterm passed/i.test(rank),rank})}
+  const pins={};out.forEach(o=>{if(o.data.pin)(pins[o.data.pin]=pins[o.data.pin]||[]).push(o)});Object.values(pins).filter(a=>a.length>1).forEach(a=>a.slice(1).forEach(o=>{warn.push(`${o.data.first} ${o.data.last}: PIN ${o.data.pin} is used twice → new PIN`);o.data.pin=""}));
+  return {out,warn,need:[...need]}}
+IN.ksFile=async t=>{const f=t.files[0];t.value="";if(!f)return;let rows;try{rows=csvParse(await f.text())}catch(e){return toast("Couldn’t read that file.")}
+  if(!rows.length||!("First Name" in rows[0])||!("PIN" in rows[0]))return toast("This doesn’t look like a Kicksite People export.");
+  KSI=ksPlan(rows);const o=KSI.out,nw=o.filter(x=>!x.ex).length,up=o.length-nw,cnt={};o.forEach(x=>cnt[x.data.prog]=(cnt[x.data.prog]||0)+1);
+  sheet(`<h3 style="font-size:22px">Import ${o.length} students from Kicksite</h3>
+  <div class="kps" style="grid-template-columns:repeat(3,minmax(0,1fr))"><div class="kp"><span>New</span><b>${nw}</b></div><div class="kp"><span>Update</span><b>${up}</b></div><div class="kp"><span>Frozen</span><b>${o.filter(x=>x.data.status==="frozen").length}</b></div></div>
+  <div><b style="font-size:14px">Programs</b>${hbars(Object.entries(cnt).sort((a,b)=>b[1]-a[1]).map(([k,v])=>[k+(KSI.need.includes(k)?" (new)":""),v,prog(k).color]))}</div>
+  ${KSI.warn.length?`<details><summary class="mut sm" style="cursor:pointer">${KSI.warn.length} things to tidy up later (it still imports)</summary><ul class="sm" style="max-height:200px;overflow:auto;margin:6px 0;padding-left:18px">${KSI.warn.map(w=>`<li>${esc(w)}</li>`).join("")}</ul></details>`:""}
+  <p class="mut sm" style="margin:0">Kicksite PINs, belts, families and last class dates come over. Memberships, attendance history and promotion dates aren’t in this file. Frozen students stay frozen with no end date. You can undo right after.</p>
+  <div class="row"><button class="btn sp" data-sx>Cancel</button><button class="btn pri" data-a="ksGo" data-go>Import ${o.length} students</button></div>`)};
+P.ksGo=()=>{if(!KSI)return;const snap=JSON.stringify({S:D.S,programs:D.cfg.programs,classes:D.cfg.classes,sources:D.cfg.sources});
+  KSI.need.forEach(n=>{if(!progFind(n))D.cfg.programs.push(Object.assign({name:n,color:n==="Fitness"?"#646a78":n==="Teen & Adult"?"#0f8a8a":"#888"},/alpha one/i.test(n)?{staff:true}:{}))});
+  D.cfg.classes.forEach(c=>{if(!cProgs(c).length&&c.name){const p=progFind(c.name);if(p){c.progs=[p];c.prog=p}}});
+  const srcs=D.cfg.sources||(D.cfg.sources=SOURCES.slice());let n=0,u=0;
+  for(const o of KSI.out){const d=o.data;if(d.src&&!srcs.includes(d.src))srcs.push(d.src);if(!progFind(d.prog)){const p=progFind(d.prog);if(p)d.prog=p}
+    if(o.ex){const s=o.ex,keep=isStaffProg(s.prog)?{first:s.first,last:s.last}:{};if(d.belt!==s.belt){s.hist=s.hist||[];s.hist.push({belt:d.belt,date:today()});s.since=today()}Object.assign(s,d,keep);if(!s.pin)s.pin=newPin();logH(s,"Updated from Kicksite");u++}
+    else{const s=Object.assign({id:uid("s"),since:today(),hist:[{belt:d.belt,date:d.joined}]},d);if(!s.pin)s.pin=newPin();
+      if(d.status==="frozen")s.freeze={from:today(),to:"",why:"From Kicksite",started:1};
+      if(d.ks.note)s.cmt=[{id:uid("c"),text:d.ks.note,pin:true,at:nowTs(),by:"Kicksite"}];
+      logH(s,`Imported from Kicksite${o.mid?" · "+o.rank:""}`);D.S.push(s);n++}}
+  save();closeSheet();KSI=null;render();toast(`Imported ${n} new · updated ${u}.`,()=>{const x=JSON.parse(snap);D.S=x.S;D.cfg.programs=x.programs;D.cfg.classes=x.classes;D.cfg.sources=x.sources;save();render()})};
 V.memberships=()=>["Memberships",`<p class="mut sm" style="margin:0 0 12px">What families can sign up for. Changes here also show in Settings, student profiles and the Billing page.</p><div style="max-width:760px">${listCard("mems")}<div class="card"><div class="ch"><h2>Membership terms</h2></div><textarea data-ch="cfgText" data-k="memNote" placeholder="e.g. All memberships are non-refundable…" aria-label="Membership terms">${esc(D.cfg.memNote||"")}</textarea><small class="mut">Shown under your plans. Saves when you tap outside the box.</small></div></div>`,`<button class="btn pri" data-a="memNew">+ Membership</button>`];
 V.programs=()=>["Programs",`<p class="mut sm" style="margin:0 0 12px">Your class programs. Renaming one updates the schedule, students and attendance everywhere.</p><div style="max-width:760px">${listCard("programs")}<div class="card"><div class="ch"><h2>Staff programs</h2></div><p class="mut sm" style="margin:-4px 0 6px">Turn on for staff-only programs. Their check-ins are recorded but never counted in a class.</p><div class="list">${D.cfg.programs.map((p,i)=>`<label class="li" style="cursor:pointer"><span class="dot" style="background:${p.color}"></span><div class="t"><b>${esc(p.name)}</b></div><input type="checkbox" class="pstf" data-ch="progStaff" data-i="${i}" ${p.staff?"checked":""} aria-label="${esc(p.name)} is a staff program"></label>`).join("")}</div></div></div>`];
 IN.progStaff=t=>{const p=D.cfg.programs[+t.dataset.i];p.staff=t.checked;save();render();toast(p.name+(p.staff?" is now a staff program.":" counts in classes again."))};
@@ -1261,6 +1315,7 @@ V.settings=()=>{const cnt=(k,v)=>k==="programs"?D.S.filter(s=>s.prog===v).length
     <div class="two"><label>Sends from<input value="${esc(D.cfg.mailFrom||"info@amatkdo.com")}" data-ch="cfgText" data-k="mailFrom"></label><label>Replies go to<input value="${esc(D.cfg.replyTo||"info@amatkdo.com")}" data-ch="cfgText" data-k="replyTo"></label></div>
     <p class="mut sm" style="margin:0">“Sends from” is just a reminder here — the real sender is set in the Firebase extension.</p>
     ${mailLive()?'<button class="btn" data-a="mailTest">Send me a test email</button>':""}</div></div>
+  <div class="card"><div class="ch"><h2>Import from Kicksite</h2></div><p class="mut sm" style="margin:-4px 0 10px">In Kicksite, export People as CSV, then choose the file here. You’ll see a preview before anything changes.</p><label class="btn" style="cursor:pointer">Choose Kicksite CSV…<input type="file" accept=".csv,text/csv" data-ch="ksFile" hidden></label></div>
   ${listCard("programs")}${listCard("mems")}${listCard("groups")}${listCard("sources")}<div class="card"><div class="ch"><h2>Agreements</h2></div><p class="mut sm" style="margin:0">Agreement templates now live on the <a href="#agreements">Agreements</a> page.</p></div>
   </div><div class="col">
   <div class="card"><div class="ch"><h2>Belts</h2><button class="btn sm" data-a="beltEd">Edit</button></div><div class="bstrip">${BL().map(b=>`<span title="${esc(b.name)}" style="background:${bBg(b.id)}"></span>`).join("")}</div><p class="mut sm" style="margin:8px 0 0">${BL().length} belts · ${esc(BL()[0]?.name||"")} → ${esc(BL()[BL().length-1]?.name||"")}. Change the order, colors and classes needed for each belt.</p></div>
