@@ -1998,12 +1998,12 @@ document.addEventListener("focusin",e=>{if(MT.edit&&e.target.closest&&e.target.c
 /* ================= BILLING (student profile) ================= */
 /* Invoices + payments in one place. Card charging and autopay come later through the payment processor (BASYS or Stripe). */
 const INV=()=>D.inv||(D.inv=[]);
-const BIL={f:"all",ln:{},how:{},disc:{},due:{},meth:{},note:{}};
+const BIL={f:"all",ln:{},how:{},disc:{},due:{},meth:{},note:{},cr:{}};
 const QI0=[["Belt test fee",60],["Uniform",45],["Sparring gear",120],["Camp day",75]];
 const qItems=()=>Array.isArray(D.cfg.qitems)&&D.cfg.qitems.length?D.cfg.qitems:QI0.map(([n,p])=>({n,p}));
 const money2=n=>"$"+(+n||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
 const invSub=i=>(i.items||[]).reduce((a,x)=>a+(+x.q||1)*(+x.p||0),0);
-const invTotal=i=>Math.max(0,invSub(i)-(+i.disc||0));
+const invTotal=i=>Math.max(0,invSub(i)-(+i.disc||0)-(+i.cr||0));
 const invPaid=i=>D.pays.filter(p=>p.inv===i.id).reduce((a,p)=>a+(+p.amount||0),0);
 const invLeft=i=>Math.max(0,Math.round((invTotal(i)-invPaid(i))*100)/100);
 function invStat(i){if(i.void)return {k:"void",l:"Void"};if(invLeft(i)<=0)return {k:"paid",l:"Paid"};const d=-daysAgo(i.due||i.date);if(d<0)return {k:"late",l:`Overdue ${-d} day${d===-1?"":"s"}`};if(d<=3)return {k:"soon",l:d===0?"Due today":`Due in ${d} day${d===1?"":"s"}`};return {k:"open",l:"Open"}}
@@ -2026,19 +2026,20 @@ function billTab(s){if(!isBoss())return '<div class="card"><p class="mut" style=
     <div class="bk"><small>Plan</small><b>${m?esc(m.name):"No plan"}</b><span>${m?memSum(m):"Set a membership"} · <a href="#" data-a="editStudent" data-id="${s.id}">Change</a></span></div>
     <div class="bk"><small>Autopay</small><b class="mut">Not set up</b><span>Card & ACH autopay coming soon</span></div>
     <div class="bk ${bal>0?"due":"ok"}"><small>Balance due</small><b>${money2(bal)}</b><span>${openN?`${openN} open item${openN>1?"s":""}`:"All paid up"}</span></div>
+    <div class="bk${crOf(s)>0?" ok":""}"><small>Credit</small><b>${money2(crOf(s))}</b><span><a href="#" data-a="crOpen" data-id="${s.id}">Add / remove</a> · <a href="#" data-a="prOpen" data-id="${s.id}" data-mode="leave">Prorate</a></span></div>
     <div class="bk"><small>Paid this year</small><b>${money2(paidYr.reduce((a,p)=>a+(+p.amount||0),0))}</b><span>${paidYr.length} payment${paidYr.length===1?"":"s"}</span></div></div>
   <div class="bw"><div class="card bcard"><div class="bh"><h2>Activity</h2>${[["all","All"],["open","Open"],["paid","Paid"]].map(([k,l])=>`<button class="bchip${F===k?" on":""}" data-a="blF" data-f="${k}">${l}</button>`).join("")}</div>
     ${shown.length?shown.map(r=>r.h).join(""):'<p class="mut" style="padding:16px;margin:0">Nothing here yet.</p>'}</div>
     ${billForm(s)}</div>`}
 
-function billForm(s){const id=s.id,L=BIL.ln[id]||(BIL.ln[id]=[]),how=BIL.how[id]||"invoice",disc=+BIL.disc[id]||0,sub=L.reduce((a,x)=>a+(+x.q||1)*(+x.p||0),0),tot=Math.max(0,sub-disc);
+function billForm(s){const id=s.id,L=BIL.ln[id]||(BIL.ln[id]=[]),how=BIL.how[id]||"invoice",disc=+BIL.disc[id]||0,sub=L.reduce((a,x)=>a+(+x.q||1)*(+x.p||0),0),crU=BIL.cr[id]?Math.min(crOf(s),Math.max(0,sub-disc)):0,tot=Math.max(0,sub-disc-crU);
   const sibs=sibsOf(s).filter(x=>stat(x)==="active"),m=memOf(s),sibPct=m?(+m.sib||0):0;
   return `<div class="card bnew"><h2>+ New</h2>
   <div class="bseg"><button class="on">Charge</button><button disabled title="After the card processor is connected">Autopay plan <i>soon</i></button><button disabled title="After the card processor is connected">Card invite <i>soon</i></button></div>
   <div class="blbl">Quick items <a href="#" data-a="qiEdit">Edit</a></div>
-  <div class="bpre">${qItems().map((q,i)=>`<button data-a="blAdd" data-id="${id}" data-i="${i}">${esc(q.n)} ${money(q.p)}</button>`).join("")}<button data-a="blAdd" data-id="${id}" data-i="-1">+ Custom</button>${m&&mDue(m)?`<button data-a="blAdd" data-id="${id}" data-i="-2">Monthly tuition ${money(mDue(m))}</button>`:""}</div>
+  <div class="bpre">${qItems().map((q,i)=>`<button data-a="blAdd" data-id="${id}" data-i="${i}">${esc(q.n)} ${money(q.p)}</button>`).join("")}<button data-a="prOpen" data-id="${id}" data-mode="back">⚖️ Prorate</button><button data-a="blAdd" data-id="${id}" data-i="-1">+ Custom</button>${m&&mDue(m)?`<button data-a="blAdd" data-id="${id}" data-i="-2">Monthly tuition ${money(mDue(m))}</button>`:""}</div>
   ${L.length?L.map((x,i)=>`<div class="bli"><input class="inp" data-in="blLn" data-id="${id}" data-i="${i}" data-k="n" value="${esc(x.n)}" placeholder="Item" aria-label="Item"><input class="inp q" type="number" min="1" data-in="blLn" data-id="${id}" data-i="${i}" data-k="q" value="${x.q||1}" aria-label="Quantity"><input class="inp p" type="number" min="0" step="0.01" data-in="blLn" data-id="${id}" data-i="${i}" data-k="p" value="${x.p}" aria-label="Price"><button class="bxl" data-a="blRm" data-id="${id}" data-i="${i}" aria-label="Remove">✕</button></div>`).join(""):'<p class="mut sm" style="margin:6px 0 2px">Tap an item above to start.</p>'}
-  ${L.length?`<div class="bli disc"><span>Discount${sibs.length&&sibPct?` <a href="#" data-a="blSib" data-id="${id}" data-p="${sibPct}">family ${sibPct}%</a>`:""}</span><input class="inp p" type="number" min="0" step="0.01" data-in="blDisc" data-id="${id}" value="${disc||""}" placeholder="0.00" aria-label="Discount"><span></span></div>
+  ${L.length?`<div class="bli disc"><span>Discount${sibs.length&&sibPct?` <a href="#" data-a="blSib" data-id="${id}" data-p="${sibPct}">family ${sibPct}%</a>`:""}</span><input class="inp p" type="number" min="0" step="0.01" data-in="blDisc" data-id="${id}" value="${disc||""}" placeholder="0.00" aria-label="Discount"><span></span></div>${crOf(s)>0?`<label class="bli crl"><span><input type="checkbox" data-ch="blCr" data-id="${id}" ${BIL.cr[id]?"checked":""}> Use credit <span class="mut sm">(${money2(crOf(s))} available)</span></span><b style="color:var(--ok)">${crU?"−"+money2(crU):""}</b><span></span></label>`:""}
   <div class="btot"><span>Total</span><b id="blTot">${money2(tot)}</b></div>
   <div class="blbl">How</div><div class="bhow">
     <div class="o dis" aria-disabled="true"><span class="rd"></span><span>Charge card now<em>Turns on after the card processor is connected</em></span></div>
@@ -2054,38 +2055,38 @@ P.blAdd=d=>{const s=byId(d.id),L=BIL.ln[d.id]||(BIL.ln[d.id]=[]);const i=+d.i;if
 P.blRm=d=>{BIL.ln[d.id].splice(+d.i,1);blRe()};
 P.blHow=(d,el,e)=>{if(e&&e.target.closest("input,select"))return;BIL.how[d.id]=d.h;blRe()};
 P.blSib=(d,el,e)=>{const L=BIL.ln[d.id]||[],sub=L.reduce((a,x)=>a+(+x.q||1)*(+x.p||0),0);BIL.disc[d.id]=Math.round(sub*(+d.p)/100*100)/100;blRe()};
-function blTotUI(id){const L=BIL.ln[id]||[],t=Math.max(0,L.reduce((a,x)=>a+(+x.q||1)*(+x.p||0),0)-(+BIL.disc[id]||0)),el=$("#blTot");if(el)el.textContent=money2(t);const b=$('[data-a="blGo"]');if(b)b.textContent=(BIL.how[id]==="person"?"Record "+money2(t)+" paid":"Create invoice · "+money2(t))}
+function blTotUI(id){const L=BIL.ln[id]||[],s0=Math.max(0,L.reduce((a,x)=>a+(+x.q||1)*(+x.p||0),0)-(+BIL.disc[id]||0)),t=Math.max(0,s0-(BIL.cr[id]?Math.min(crOf(byId(id)),s0):0)),el=$("#blTot");if(el)el.textContent=money2(t);const b=$('[data-a="blGo"]');if(b)b.textContent=(BIL.how[id]==="person"?"Record "+money2(t)+" paid":"Create invoice · "+money2(t))}
 IN.blLn=t=>{const x=BIL.ln[t.dataset.id][+t.dataset.i];x[t.dataset.k]=t.dataset.k==="n"?t.value:+t.value;blTotUI(t.dataset.id)};
-IN.blDisc=t=>{BIL.disc[t.dataset.id]=+t.value||0;blTotUI(t.dataset.id)};
+IN.blDisc=t=>{BIL.disc[t.dataset.id]=+t.value||0;blTotUI(t.dataset.id)};IN.blCr=t=>{BIL.cr[t.dataset.id]=t.checked;blRe()};
 IN.blDue=t=>{BIL.due[t.dataset.id]=Math.max(0,+t.value||0)};
 IN.blNote=t=>{BIL.note[t.dataset.id]=t.value};
 IN.blMeth=t=>{BIL.meth[t.dataset.id]=t.value};
 P.blGo=async d=>{const s=byId(d.id),L=(BIL.ln[d.id]||[]).filter(x=>x.n.trim()&&(+x.p||0)>=0);if(!L.length)return toast("Add at least one item with a name.");
-  const how=BIL.how[d.id]||"invoice",t=today(),i={id:uid("iv"),no:invNo(),sid:s.id,date:t,due:how==="person"?t:addDays(t,BIL.due[d.id]??7),items:L.map(x=>({n:x.n.trim(),q:+x.q||1,p:+x.p||0,...(x.mo?{mo:x.mo}:{})})),disc:+BIL.disc[d.id]||0,note:(BIL.note[d.id]||"").trim(),by:who(),at:nowTs()};
+  const how=BIL.how[d.id]||"invoice",t=today(),i={id:uid("iv"),no:invNo(),sid:s.id,date:t,due:how==="person"?t:addDays(t,BIL.due[d.id]??7),items:L.map(x=>({n:x.n.trim(),q:+x.q||1,p:+x.p||0,...(x.mo?{mo:x.mo}:{})})),disc:+BIL.disc[d.id]||0,note:(BIL.note[d.id]||"").trim(),by:who(),at:nowTs()};if(BIL.cr[d.id]){const c=Math.min(crOf(s),Math.max(0,invSub(i)-i.disc));if(c>0)i.cr=c}
   if(invTotal(i)<=0&&how==="person")return toast("The total is $0.");
-  INV().push(i);
+  INV().push(i);if(i.cr)crAdd(s,-i.cr,`Used on invoice #${i.no}`);
   if(how==="person"){const mo=(i.items.find(x=>x.mo)||{}).mo;D.pays.push({id:uid("p"),sid:s.id,inv:i.id,amount:invTotal(i),date:t,method:BIL.meth[d.id]||"Cash",...(mo?{month:mo}:{})})}
-  BIL.ln[d.id]=[];BIL.disc[d.id]=0;BIL.note[d.id]="";save();blRe();
+  BIL.ln[d.id]=[];BIL.disc[d.id]=0;BIL.note[d.id]="";BIL.cr[d.id]=false;save();blRe();
   if(how==="person")return toast(`Recorded ${money2(invTotal(i))} paid · Invoice #${i.no}.`);
   if(s.email&&mailLive()){await invMail(i);toast(`Invoice #${i.no} emailed to ${s.email}.`)}else{toast(`Invoice #${i.no} created.${s.email?" Email is off — turn it on in Settings, or print it.":" No email on file — print it."}`);invOpenSheet(i)}};
 
 /* ---------- invoice view ---------- */
 function invOpenSheet(i){const s=byId(i.sid),st=invStat(i),pays=D.pays.filter(p=>p.inv===i.id);
   sheet(`<div class="ivh"><div><h3 style="font-size:22px">Invoice #${i.no}</h3><p class="mut sm" style="margin:2px 0 0">${esc(s?name(s):"")} · issued ${fmtD(i.date)} · due ${fmtD(i.due||i.date)}</p></div><span class="bst ${st.k}">${st.l}</span></div>
-  <div class="ivt">${(i.items||[]).map(x=>`<div><span>${esc(x.n)}${x.q>1?` <i>×${x.q}</i>`:""}</span><b>${money2(x.q*x.p)}</b></div>`).join("")}${i.disc?`<div><span>Discount</span><b style="color:var(--ok)">−${money2(i.disc)}</b></div>`:""}<div class="tt"><span>Total</span><b>${money2(invTotal(i))}</b></div>${pays.map(p=>`<div class="pd"><span>Paid ${fmtD(p.date)} · ${esc(p.method||"")}</span><b>−${money2(p.amount)}</b></div>`).join("")}${!i.void?`<div class="tt"><span>Balance</span><b>${money2(invLeft(i))}</b></div>`:""}</div>
+  <div class="ivt">${(i.items||[]).map(x=>`<div><span>${esc(x.n)}${x.q>1?` <i>×${x.q}</i>`:""}</span><b>${money2(x.q*x.p)}</b></div>`).join("")}${i.disc?`<div><span>Discount</span><b style="color:var(--ok)">−${money2(i.disc)}</b></div>`:""}${i.cr?`<div><span>Credit applied</span><b style="color:var(--ok)">−${money2(i.cr)}</b></div>`:""}<div class="tt"><span>Total</span><b>${money2(invTotal(i))}</b></div>${pays.map(p=>`<div class="pd"><span>Paid ${fmtD(p.date)} · ${esc(p.method||"")}</span><b>−${money2(p.amount)}</b></div>`).join("")}${!i.void?`<div class="tt"><span>Balance</span><b>${money2(invLeft(i))}</b></div>`:""}</div>
   ${i.note?`<p class="mut sm">Note: ${esc(i.note)}</p>`:""}
   <div class="row" style="flex-wrap:wrap">${!i.void&&invLeft(i)>0?`<button class="btn pri" data-a="invPay" data-id="${i.id}">Record payment</button>`:""}${!i.void&&s&&s.email?`<button class="btn" data-a="invMailGo" data-id="${i.id}">${i.sent?"Email again":"Email to family"}</button>`:""}<button class="btn" data-a="invPrint" data-id="${i.id}">Print / PDF</button>${!i.void&&!pays.length?`<button class="btn ghost" data-a="invVoid" data-id="${i.id}">Void</button>`:""}</div>`)}
 P.invOpen=d=>{const i=INV().find(x=>x.id===d.id);if(i)invOpenSheet(i)};
 P.invPay=d=>{const i=INV().find(x=>x.id===d.id);sheet(`<h3 style="font-size:22px">Record payment · #${i.no}</h3><form class="form" data-form="invPayGo" data-id="${i.id}"><div class="two"><label>Amount ($)<input type="number" name="amt" step="0.01" min="0.01" value="${invLeft(i)}" class="inp"></label><label>Paid by<select name="how" class="inp"><option>Cash</option><option>Check</option><option>Card at desk</option><option>Zelle / Venmo</option></select></label></div><button class="btn pri" style="width:100%">Save payment</button></form>`)};
 P.invPayGo=f=>{const i=INV().find(x=>x.id===f.dataset.id),a=+f.amt.value||0;if(a<=0)return;const mo=(i.items.find(x=>x.mo)||{}).mo;D.pays.push({id:uid("p"),sid:i.sid,inv:i.id,amount:a,date:today(),method:f.how.value,...(mo?{month:mo}:{})});save();closeSheet();blRe();toast(invLeft(i)<=0?`Invoice #${i.no} is paid. 🎉`:`Payment saved. ${money2(invLeft(i))} left.`)};
-P.invVoid=d=>{const i=INV().find(x=>x.id===d.id);i.void=1;save();closeSheet();blRe();toast(`Invoice #${i.no} voided.`,()=>{delete i.void})};
+P.invVoid=d=>{const i=INV().find(x=>x.id===d.id);i.void=1;if(i.cr&&byId(i.sid))crAdd(byId(i.sid),i.cr,`Returned from voided invoice #${i.no}`);save();closeSheet();blRe();toast(`Invoice #${i.no} voided.`,()=>{delete i.void})};
 P.invMailGo=async d=>{const i=INV().find(x=>x.id===d.id);if(!mailLive())return toast("Email is off. Turn it on in Settings → Email.");await invMail(i);closeSheet();blRe();toast("Invoice emailed.")};
 function invDocHTML(i,web){const s=byId(i.sid)||{},pays=D.pays.filter(p=>p.inv===i.id),st=invStat(i);
   const row=(a,b,c="")=>`<tr><td style="padding:8px 0;border-bottom:1px solid #eee;${c}">${a}</td><td style="padding:8px 0;border-bottom:1px solid #eee;text-align:right;${c}">${b}</td></tr>`;
   return `<div style="font-family:Arial,Helvetica,sans-serif;color:#121318;font-size:14px;line-height:1.5">
   <table style="width:100%;margin-bottom:14px"><tr><td><b style="font-size:20px">Invoice #${i.no}</b><br><span style="color:#646a78">Issued ${fmtD(i.date,{month:"long",day:"numeric",year:"numeric"})} · Due ${fmtD(i.due||i.date,{month:"long",day:"numeric",year:"numeric"})}</span></td><td style="text-align:right;vertical-align:top"><b style="color:${st.k==="paid"?"#137a3e":st.k==="void"?"#646a78":"#d6262d"}">${st.l.toUpperCase()}</b></td></tr></table>
   <p style="margin:0 0 12px"><b>Bill to:</b> ${esc(s.parent||"")}${s.parent?" · ":""}${esc(name(s))}<br>${esc(s.email||"")}${s.phone?" · "+esc(s.phone):""}</p>
-  <table style="width:100%;border-collapse:collapse">${(i.items||[]).map(x=>row(`${esc(x.n)}${x.q>1?` × ${x.q}`:""}`,money2(x.q*x.p))).join("")}${i.disc?row("Discount","−"+money2(i.disc),"color:#137a3e"):""}${row("<b>Total</b>","<b>"+money2(invTotal(i))+"</b>")}${pays.map(p=>row(`Paid ${fmtD(p.date)} · ${esc(p.method||"")}`,"−"+money2(p.amount),"color:#646a78")).join("")}${row("<b>Balance due</b>","<b>"+money2(invLeft(i))+"</b>","font-size:16px")}</table>
+  <table style="width:100%;border-collapse:collapse">${(i.items||[]).map(x=>row(`${esc(x.n)}${x.q>1?` × ${x.q}`:""}`,money2(x.q*x.p))).join("")}${i.disc?row("Discount","−"+money2(i.disc),"color:#137a3e"):""}${i.cr?row("Credit applied","−"+money2(i.cr),"color:#137a3e"):""}${row("<b>Total</b>","<b>"+money2(invTotal(i))+"</b>")}${pays.map(p=>row(`Paid ${fmtD(p.date)} · ${esc(p.method||"")}`,"−"+money2(p.amount),"color:#646a78")).join("")}${row("<b>Balance due</b>","<b>"+money2(invLeft(i))+"</b>","font-size:16px")}</table>
   ${i.note?`<p style="margin:14px 0 0">${esc(i.note)}</p>`:""}
   ${invLeft(i)>0&&web?`<p style="margin:16px 0 0">You can pay at the front desk (cash, check or card), or reply to this email with any questions. Online card payment is coming soon.</p>`:""}</div>`}
 async function invMail(i){const s=byId(i.sid);if(!s||!s.email)return;try{await FB.fs.setDoc(fdoc("outbox","inv_"+i.id+"_"+Date.now()),{to:s.email,replyTo:D.cfg.replyTo||"info@amatkdo.com",message:{subject:`Alpha Martial Arts · Invoice #${i.no} · ${money2(invLeft(i))} due ${fmtD(i.due||i.date,{month:"short",day:"numeric"})}`,html:mailHTML({body:`<p>Hi ${esc((s.parent||"").split(" ")[0]||"there")},</p><p>Here is an invoice for ${esc(s.first)}.</p>`+invDocHTML(i,true)+`<p>Thank you!<br>Alpha Martial Arts</p>`},{})},by:CS.user?.uid||"",at:nowTs()});i.sent=nowTs();save()}catch(e){console.warn(e);toast("Couldn’t send the email.")}}
@@ -3074,7 +3075,7 @@ function autoReq(){if(CLOUD&&(!CS.staff||!CS.loaded.has("students")||!CS.loaded.
 setInterval(()=>{try{if(autoThaw()){save();if(!/^[fpk]-/.test(location.hash.slice(1)))render()}}catch(e){}},36e5);
 function reqBan(s){const t=today(),o=s.offPlan,z=s.freeze,out=[];
   if(o&&!o.done&&stat(s)!=="inactive")out.push(`<div class="rqban"><b>📝 Leaving ${fmtD(o.date,{month:"short",day:"numeric",year:"numeric"})}</b><span>${o.sub?"Inactivation form":"Scheduled"}${o.why?" · “"+esc(o.why.slice(0,80))+"”":""}. Becomes inactive automatically.</span><span class="row" style="gap:6px;margin-left:auto"><button class="btn sm" data-a="rqOffEdit" data-id="${s.id}">Change date</button><button class="btn sm" data-a="rqOffCancel" data-id="${s.id}">Cancel</button></span></div>`);
-  if(z&&!z.ended&&(z.started||z.from>t))out.push(`<div class="rqban b"><b>${z.started?"❄ Frozen":"⏸️ Freeze scheduled"}</b><span>${fmtD(z.from,{month:"short",day:"numeric"})} → ${z.to?fmtD(z.to,{month:"short",day:"numeric",year:"numeric"}):"no return date"}${z.sub?" · from the freeze form":""}${z.ext?` · agreement +${z.ext} days`:""}. ${z.to?"Unfreezes automatically.":""}</span><span class="row" style="gap:6px;margin-left:auto"><button class="btn sm" data-a="rqFzEdit" data-id="${s.id}">Change dates</button>${z.started?"":`<button class="btn sm" data-a="rqFzCancel" data-id="${s.id}">Cancel</button>`}</span></div>`);
+  if(z&&!z.ended&&(z.started||z.from>t))out.push(`<div class="rqban b"><b>${z.started?"❄ Frozen":"⏸️ Freeze scheduled"}</b><span>${fmtD(z.from,{month:"short",day:"numeric"})} → ${z.to?fmtD(z.to,{month:"short",day:"numeric",year:"numeric"}):"no return date"}${z.sub?" · from the freeze form":""}${z.ext?` · agreement +${z.ext} days`:""}. ${z.to?"Unfreezes automatically.":""}</span><span class="row" style="gap:6px;margin-left:auto">${isBoss()?`<button class="btn sm" data-a="prOpen" data-id="${s.id}" data-mode="leave">Credit unused days</button>${z.to?`<button class="btn sm" data-a="prOpen" data-id="${s.id}" data-mode="back">Prorate return</button>`:""}`:""}<button class="btn sm" data-a="rqFzEdit" data-id="${s.id}">Change dates</button>${z.started?"":`<button class="btn sm" data-a="rqFzCancel" data-id="${s.id}">Cancel</button>`}</span></div>`);
   return out.join("")}
 P.rqOffEdit=d=>{const s=byId(d.id);sheet(`<h3 style="font-size:22px">Change ${esc(s.first)}’s last day</h3><form class="form" data-form="rqOffGo" data-id="${s.id}"><label>Becomes inactive on<input type="date" name="d" value="${s.offPlan.date}" required></label><div class="row"><button type="button" class="btn sp" data-sx>Cancel</button><button class="btn pri">Save</button></div></form>`)};
 P.rqOffGo=f=>{const s=byId(f.dataset.id);if(!f.d.value)return;s.offPlan.date=f.d.value;logH(s,`Inactivation date changed to ${fmtD(f.d.value)}`);autoThaw();save();closeSheet();render();toast("Saved.")};
@@ -3086,6 +3087,38 @@ P.rqFzCancel=d=>{const s=byId(d.id),z=s.freeze;if(z.ext&&s.mEnd)s.mEnd=addDays(s
 const reqSubLine=(sub,f)=>{if(!tplOf(f))return "";const a=sub.apl;if(!a)return `<dt>Student</dt><dd class="mut">Will be matched shortly…</dd>`;
   return `<dt>Applied to</dt><dd>${a.ids.map(id=>byId(id)?`<a href="#" data-a="openStu" data-id="${id}">${esc(name(byId(id)))} ›</a>`:"").join(", ")||"—"}${a.miss.map(nm=>`<div style="margin-top:4px"><span style="color:var(--red)">Couldn’t find “${esc(nm)}”.</span> <select data-ch="rqPick" data-id="${sub.id}" data-n="${esc(nm)}" style="width:auto;padding:4px 8px"><option value="">Apply to…</option>${D.S.filter(s=>stat(s)!=="inactive"&&!isStaffProg(s.prog)).sort((x,y)=>name(x).localeCompare(name(y))).map(s=>`<option value="${s.id}">${esc(name(s))}</option>`).join("")}</select></div>`).join("")}</dd>`};
 IN.rqPick=t=>{const sub=D.subs.find(x=>x.id===t.dataset.id),st=byId(t.value);if(!sub||!st)return;applyReq(sub,formOf(sub.formId),tplOf(formOf(sub.formId)),st);sub.apl.ids.push(st.id);sub.apl.miss=sub.apl.miss.filter(n=>n!==t.dataset.n);autoThaw();save();render();toast(`Applied to ${name(st)}.`)};
+
+/* ---- prorate + account credit ---- */
+const crOf=s=>Math.round((+s.credit||0)*100)/100;
+function crAdd(s,amt,note){s.credit=Math.round(((+s.credit||0)+amt)*100)/100;(s.crLog||(s.crLog=[])).push({at:nowTs(),amt,note,by:who()});logH(s,`${amt>=0?"Credit added":"Credit used"} ${money2(Math.abs(amt))}${note?" · "+note:""}`)}
+const dimOf=d=>{const x=parseD(d);return new Date(x.getFullYear(),x.getMonth()+1,0).getDate()};
+const eomOf=d=>d.slice(0,8)+String(dimOf(d)).padStart(2,"0");
+const PR={};
+function prCalc(){const mode=PR.mode,d=PR.d,rate=+PR.rate||0;if(!d)return null;const dim=dimOf(d),day=+d.slice(8,10);let end=eomOf(d),days=dim-day+1;
+  if(mode==="leave"&&PR.back&&PR.back>d&&PR.back.slice(0,7)===d.slice(0,7)){days=Math.round((parseD(PR.back)-parseD(d))/864e5);end=addDays(PR.back,-1)}
+  return {dim,days,end,amt:Math.round(rate/dim*days*100)/100}}
+function prBody(){const r=prCalc(),s=byId(PR.sid),back=PR.mode==="back";
+  return r?`<div class="prres"><small>${back?"Charge for":"Credit for unused days"} · ${fmtD(PR.d,{month:"short",day:"numeric"})} – ${fmtD(r.end,{month:"short",day:"numeric"})}</small><b>${money2(r.amt)}</b><span>${money2(+PR.rate||0)} ÷ ${r.dim} days × ${r.days} day${r.days===1?"":"s"}</span></div>
+  <div class="row"><button class="btn sp" data-sx>Close</button>${back?`<button class="btn pri" data-a="prCharge">Add to charge</button>`:`<button class="btn pri" data-a="prCredit">Add ${money2(r.amt)} credit</button>`}</div>`:'<p class="mut">Pick a date.</p>'}
+P.prOpen=d=>{const s=byId(d.id),m=memOf(s),z=s.freeze;PR.sid=s.id;PR.mode=d.mode||"back";const lp=D.pays.filter(p=>p.sid===s.id&&p.month&&+p.amount>0).sort((a,b)=>(b.date||"").localeCompare(a.date||""))[0];PR.rate=lp?+lp.amount:(mDue(m)||(m?+m.price||0:0));PR.src=lp?"last tuition payment":"membership price";
+  PR.d=d.d||(PR.mode==="back"?(z&&z.to&&!z.ended?z.to:today()):(z&&!z.ended&&z.from?z.from:today()));PR.back=PR.mode==="leave"&&z&&!z.ended?z.to||"":"";prSheet()};
+function prSheet(){const back=PR.mode==="back",s=byId(PR.sid);sheet(`<h3 style="font-size:22px">Prorate ${esc(s.first)}’s tuition</h3>
+  <div class="seg" style="margin:4px 0 12px"><button data-a="prMode" data-m="back" aria-pressed="${back}">Starting or coming back</button><button data-a="prMode" data-m="leave" aria-pressed="${!back}">Freezing or leaving</button></div>
+  <div class="form"><div class="two"><label>${back?"First class day":"Freeze or last day"}<input type="date" data-in="prD" value="${PR.d}"></label><label>Monthly tuition ($) <span class="mut sm" style="font-weight:400">from ${PR.src}</span><input type="number" min="0" step="0.01" data-in="prRate" value="${PR.rate}"></label></div>
+  ${back?"":`<label>Back on <span class="mut sm">(only if they return this same month)</span><input type="date" data-in="prBack" value="${PR.back||""}"></label>`}</div>
+  <p class="mut sm" style="margin:4px 0 10px">${back?"They pay only for the days left in the month.":"Use this when they already paid this month — the unused days become credit for later."}</p>
+  <div id="prOut">${prBody()}</div>`)}
+P.prMode=d=>{const s=byId(PR.sid),z=s.freeze;PR.mode=d.m;PR.d=PR.mode==="back"?(z&&z.to&&!z.ended?z.to:today()):(z&&!z.ended&&z.from?z.from:today());PR.back=PR.mode==="leave"&&z&&!z.ended?z.to||"":"";prSheet()};
+const prRe=()=>{const o=$("#prOut");if(o)o.innerHTML=prBody()};
+IN.prD=t=>{PR.d=t.value;prRe()};IN.prRate=t=>{PR.rate=t.value;prRe()};IN.prBack=t=>{PR.back=t.value;prRe()};
+P.prCharge=()=>{const r=prCalc(),s=byId(PR.sid);if(!r)return;const L=BIL.ln[s.id]||(BIL.ln[s.id]=[]);L.push({n:`Prorated tuition · ${fmtD(PR.d,{month:"short",day:"numeric"})}–${fmtD(r.end,{month:"short",day:"numeric"})} (${r.days} of ${r.dim} days)`,q:1,p:r.amt,mo:PR.d.slice(0,7)});
+  closeSheet();if(view!=="people"||PE.open!==s.id||PE.ptab!=="billing"){PE.ptab="billing";studentPanel(s.id);PE.ptab="billing";render()}else blRe();toast("Added to the charge. Check it, then create the invoice.")};
+P.prCredit=()=>{const r=prCalc(),s=byId(PR.sid);if(!r||!r.amt)return;crAdd(s,r.amt,`Unused days ${fmtD(PR.d,{month:"short",day:"numeric"})}–${fmtD(r.end,{month:"short",day:"numeric"})}`);save();closeSheet();render();toast(`${money2(r.amt)} credit added. It can be used on ${s.first}’s next charge.`)};
+P.crOpen=d=>{const s=byId(d.id),L=(s.crLog||[]).slice(-6).reverse();sheet(`<h3 style="font-size:22px">${esc(s.first)}’s credit · ${money2(crOf(s))}</h3><p class="mut sm" style="margin:2px 0 10px">Credit comes off the next charge when you tick “Use credit”.</p>
+  <form class="form" data-form="crGo" data-id="${s.id}"><div class="two"><label>Amount ($)<input type="number" name="a" min="0.01" step="0.01" required></label><label>Add or remove<select name="k"><option value="1">+ Add credit</option><option value="-1">− Remove credit</option></select></label></div><label>Why<input name="n" maxlength="120" placeholder="e.g. Missed classes in December"></label>
+  <div class="row"><button type="button" class="btn sp" data-sx>Close</button><button class="btn pri">Save</button></div></form>
+  ${L.length?`<div class="list" style="margin-top:10px">${L.map(x=>`<div class="li"><div class="t"><b>${x.amt>=0?"+":"−"}${money2(Math.abs(x.amt))}</b><small>${esc(x.note||"")} · ${fmtD(x.at.slice(0,10),{month:"short",day:"numeric"})}</small></div></div>`).join("")}</div>`:""}`)};
+P.crGo=f=>{const s=byId(f.dataset.id),a=Math.round(+f.a.value*100)/100*(+f.k.value);if(!a)return;if(a<0&&-a>crOf(s))return toast(`Only ${money2(crOf(s))} credit available.`);crAdd(s,a,f.n.value.trim());save();closeSheet();render();toast("Credit updated.")};
 
 /* ---- landing page editor ---- */
 P.newPage=()=>{FO.edit={kind:"page",x:{id:"",title:"",status:"active",formId:D.forms[0]?.id||"",headline:"",desc:"",img:"",fee:0,agree:{on:false,text:"I give permission for my child to take part in martial arts activities."},thanks:"Thank you! We’ll be in touch soon.",redirect:"",notify:true}};render();scrollTo(0,0)};

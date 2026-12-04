@@ -991,7 +991,7 @@ body.chatv .page{padding-bottom:16px}
 .chmini .aimsg{font-size:13.5px}.chmini .qlcard table{font-size:12.5px}.chmini .qlcard td,.chmini .qlcard th{padding:5px 8px}
 
 /* Billing */
-.bsum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.bsum{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:14px}
 .bk{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}.bk small{display:block;color:var(--mut);font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:.05em}.bk b{font-size:19px;display:block;margin-top:2px}.bk span{font-size:12.5px;color:var(--mut)}.bk a{color:var(--blue)}
 .bk.due b{color:var(--red)}.bk.ok b{color:var(--ok)}
 .bw{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:16px;align-items:start}
@@ -1060,3 +1060,7 @@ body.chatv .page{padding-bottom:16px}
 .rqban{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--rdbg);border:1px solid color-mix(in srgb,var(--red) 30%,transparent);border-radius:14px;padding:10px 14px;margin-bottom:14px}
 .rqban b{color:var(--red)}
 .rqban.b{background:color-mix(in srgb,var(--blue,#1d4ed8) 8%,transparent);border-color:color-mix(in srgb,var(--blue,#1d4ed8) 30%,transparent)}.rqban.b b{color:var(--blue,#1d4ed8)}
+.prres{background:var(--bg2,#f4f5f7);border-radius:14px;padding:14px 16px;margin-bottom:12px;display:grid;gap:2px}
+.prres small{color:var(--mut)}.prres b{font-size:30px;font-style:italic;font-weight:900}.prres span{color:var(--mut);font-size:13px}
+.bli.crl{display:grid;grid-template-columns:1fr auto 28px;align-items:center;font-size:14px;cursor:pointer}
+.bli.crl input{width:auto;margin-right:6px;vertical-align:-2px}
