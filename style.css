@@ -620,3 +620,4 @@ details.fx[open]{padding-bottom:12px}
 .nst{border:0;background:none;font-size:20px;color:var(--line);width:36px;height:36px;border-radius:8px;cursor:pointer}.nst.on{color:#e0a800}.nst:hover{background:var(--soft)}
 .neye{border:1px solid var(--line);background:var(--card);border-radius:99px;font-size:12px;font-weight:600;padding:4px 10px;color:var(--ink);min-width:66px;cursor:pointer}.neye[aria-pressed=false]{color:var(--mut);background:var(--soft)}
 #moreNav .mgh{grid-column:1/-1;padding:10px 4px 2px}
+.nav{scrollbar-width:thin;scrollbar-color:#ffffff26 transparent}.nav::-webkit-scrollbar{width:6px}.nav::-webkit-scrollbar-thumb{background:#ffffff26;border-radius:6px}.nav::-webkit-scrollbar-track{background:transparent}
