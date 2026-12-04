@@ -1469,7 +1469,7 @@ function aoToday(){const u=tcMe(),d=today(),st=aoStaff(u),o=tcOpen(u),br=onBreak
     <div class="aolock">🔒</div><h2 style="margin:4px 0">Clock in to start your day</h2><p class="mut" style="margin:0 0 14px">${st?`${p.tot} daily items`:"Your checklist"}${tasks.length?` · ${tasks.length} task${tasks.length>1?"s":""} assigned`:""} will show here.</p>
     <button class="btn pri tcbtn" data-a="tcToggle">Clock in</button>${boss?'<p style="margin:12px 0 0"><button class="btn sm ghost" data-a="aoPeek">Just look without clocking in</button></p>':""}</div>`;
   if(!st)return hd+`<div class="grid2"><div class="col">${aoTaskCard(u,d)}</div><div class="col">${aoKits(null)}</div></div>`;
-  return hd+`<div class="grid2"><div class="col">${aoList(u,"daily",d)}${aoCovCards(u,d)}${aoList(u,"asneeded",d)}${aoMyTeam(u,d)}</div><div class="col">${aoTaskCard(u,d)}${aoList(u,"weekly",d)}${aoList(u,"monthly",d)}${aoList(u,"quarterly",d)}${aoKits(st)}</div></div>`}
+  return hd+`<div class="grid2"><div class="col">${aoList(u,"daily",d)}${aoCovCards(u,d)}${aoList(u,"asneeded",d)}${aoMyTeam(u,d)}</div><div class="col">${svCard(u)}${aoTaskCard(u,d)}${aoList(u,"weekly",d)}${aoList(u,"monthly",d)}${aoList(u,"quarterly",d)}${aoKits(st)}</div></div>`}
 function aoStaffIds(){const T=TEAM().filter(m=>m.status==="active"&&m.role!=="owner").map(m=>m.id);AOD().filter(x=>x.k==="staff").forEach(x=>{if(!T.includes(x.uid)&&!aoIsOwner(x.uid)&&TEAM().some(m=>m.id===x.uid&&m.status==="active"))T.push(x.uid)});return T.filter(id=>aoStaff(id))}
 function aoRate(u,per){const t=today(),st=aoStaff(u);if(!st)return null;const T=parseD(t);let from=per==="week"?wkStartOf(t):per==="month"?t.slice(0,8)+"01":per==="quarter"?ymd(new Date(T.getFullYear(),Math.floor(T.getMonth()/3)*3,1)):t.slice(0,4)+"-01-01";
   const S=SH().filter(s=>s.uid===u).map(s=>s.in.slice(0,10)),first=S.length?S.reduce((a,b)=>a<b?a:b):null;if(!first)return null;if(first>from)from=first;if(from>t)return null;
@@ -1554,7 +1554,7 @@ P.aoImp=()=>{const f=document.createElement("input");f.type="file";f.accept=".js
   D.ao=[...keep,...add];save();render();toast(`Imported ${j.positions.length} positions, ${j.items.length} checklist items and ${j.docs.length} manual pages.`)};r.readAsText(x)};f.click()};
 V.aone=()=>{const boss=isBoss();if(window.__aoTab){AO.tab=window.__aoTab;window.__aoTab=null}if(AOD().some(x=>x.k==="staff"&&aoIsOwner(x.uid))&&tcBoss()){D.ao=AOD().filter(x=>!(x.k==="staff"&&aoIsOwner(x.uid)));save()}if(!AO.tab)AO.tab=boss&&!aoStaff(tcMe())?"team":"today";if((!boss&&(AO.tab==="team"||AO.tab==="setup"))||(AO.tab==="owner"&&!tcBoss()))AO.tab="today";
   const tabs=[["today","Today"],...(boss?[["team","Team today"]]:[]),["schedule","Schedule"+(tcBoss()&&TOR().some(r=>r.status==="pending")?" •":"")],["manual","Manual & Kits"],...(tcBoss()?[["owner","Owner 🔒"]]:[]),...(boss?[["setup","Setup"]]:[])];
-  const body=AO.tab==="schedule"?V.schedule()[1]:AO.tab==="owner"?owOwner():AO.tab==="team"?aoTeam():AO.tab==="manual"?aoManual():AO.tab==="setup"?aoSetup():aoToday();
+  const body=AO.tab==="today"&&SV.open?svForm():AO.tab==="schedule"?V.schedule()[1]:AO.tab==="owner"?owOwner():AO.tab==="team"?aoTeam():AO.tab==="manual"?aoManual():AO.tab==="setup"?aoSetup():aoToday();
   return ["Alpha One",`<div class="ptabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" data-a="aoTab" data-t="${k}" aria-selected="${k===AO.tab}">${l}</button>`).join("")}</div>${body}`]};
 /* clock in → open checklist; clock out → remind about unfinished items */
 {const _tg=P.tcToggle;P.tcToggle=()=>{const u=tcMe(),o=tcOpen(u);
@@ -1566,11 +1566,16 @@ P.aoOutAnyway=()=>{closeSheet();AO.force=true;P.tcToggle()};
 /* ---------- Alpha One · Owner (Beast evaluation, staff evaluation, 1:1 meetings) — owner only ---------- */
 const AOP=()=>D.aop||(D.aop=[]);
 const OW={tab:"beast",bs:null,bcur:null,btab:"all",bq:"",bsum:false,cp:null,ecur:null,eq:"",mstaff:null,mdate:null,mq:"",setup:null};
-const owGet=(kind,key)=>(AOP().find(r=>r.id===kind+"~"+key)||{}).data;
-function owPut(kind,key,data){let r=AOP().find(x=>x.id===kind+"~"+key);if(!r){r={id:kind+"~"+key,kind,key};AOP().push(r)}data.updatedAt=new Date().toISOString();r.data=data;save()}
-const owAll=kind=>AOP().filter(r=>r.kind===kind);
+const EVS=()=>D.evsub||(D.evsub=[]);
+const owGet=(kind,key)=>(AOP().find(r=>r.id===kind+"~"+key)||(kind==="submit"&&EVS().find(r=>r.id==="sb~"+key))||{}).data;
+function owPut(kind,key,data){let r=AOP().find(x=>x.id===kind+"~"+key);if(!r){r={id:kind+"~"+key,kind,key};AOP().push(r)}data.updatedAt=new Date().toISOString();r.data=data;if(kind==="prereq"){let m=AOD().find(x=>x.id==="evset-"+key);if(!m){m={id:"evset-"+key,k:"evset",hid:key};AOD().push(m)}Object.assign(m,{mode:data.mode||"prereq",items:data.items||[],target:data.target||""})}save()}
+const owAll=kind=>[...AOP().filter(r=>r.kind===kind),...(kind==="submit"?EVS().filter(r=>!AOP().some(x=>x.id==="submit~"+r.key)):[])];
 const owSaved=()=>{const el=$("#owSaved");if(el)el.textContent="Saved "+new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})};
-const owStaff=()=>AOD().filter(x=>x.k==="hint").sort((a,b)=>a.team.localeCompare(b.team)||b.rank-a.rank);
+const owPosRank=pos=>(aoPosL().find(p=>p.name===pos)||{}).rank??0;
+const aoHid=u=>{const n=aoNorm(tcName(u)),h=n&&AOD().find(x=>x.k==="hint"&&aoNorm(x.name)===n);return h?h.hid:u};
+function owStaff(){const H=AOD().filter(x=>x.k==="hint").map(h=>{const u=TEAM().find(m=>m.status==="active"&&aoNorm(m.name)===aoNorm(h.name)),st=u&&aoStaff(u.id);return {...h,...(st?{pos:st.pos,lv:st.lv}:{}),uid:u?.id,rank:owPosRank(st?st.pos:h.pos),team:(aoPosL().find(p=>p.name===(st?st.pos:h.pos))||{}).team||h.team}});
+  aoStaffIds().filter(u=>!H.some(h=>h.uid===u)).forEach(u=>{const st=aoStaff(u),P=aoPosL().find(p=>p.name===st.pos)||{};H.push({hid:u,uid:u,name:tcName(u),pos:st.pos,lv:st.lv,team:P.team||"",rank:P.rank??0})});
+  return H.sort((a,b)=>String(a.team).localeCompare(String(b.team))||b.rank-a.rank)}
 const owS=hid=>owStaff().find(x=>x.hid===hid);
 const owTitle=s=>s?s.pos+(s.lv?" "+s.lv:""):"";
 const owIni=s=>s.ini||aoIni(s.name);
@@ -1815,6 +1820,56 @@ P.scToGo=f=>{const a=f.a.value,b=f.b.value||a;if(b<a)return $("#scErr").textCont
 P.scDec=d=>{const r=TOR().find(x=>x.id===d.id);if(!r||!tcBoss())return;r.status=d.s;r.decidedBy=who();r.decidedAt=nowTs();save();render();staffMail(staffMailOf(r.uid),`Time off ${d.s} · ${scRange(r)}`,`<p>Hi ${esc(String(tcName(r.uid)).split(" ")[0])},</p><p>Your time off request (${esc(r.type)} · ${esc(scRange(r))}) was <b>${d.s}</b> by ${esc(who())}.</p>`,"#schedule");toast(d.s==="approved"?`Approved. ${tcName(r.uid)} shows as off on the schedule.`:"Request denied.")};
 P.scToRm=d=>{const i=TOR().findIndex(x=>x.id===d.id);if(i<0)return;const [x]=TOR().splice(i,1);save();closeSheet();render();toast("Removed.",()=>{TOR().push(x);save();render()})};
 P.scOffV=(d,b,e)=>{e.stopPropagation();const r=TOR().find(x=>x.id===d.id);if(!r)return;sheet(`<h3 style="font-size:22px;margin:0">🌴 ${esc(tcName(r.uid))} · ${esc(r.type)}</h3><p class="mut" style="margin:4px 0 12px">${scRange(r)}${tcBoss()&&r.note?" · "+esc(r.note):""}</p>${tcBoss()?`<button class="btn" style="width:100%;color:var(--red)" data-a="scToRm" data-id="${r.id}">Remove time off</button>`:""}<button class="btn" style="width:100%;margin-top:8px" data-a="closeSheet">Close</button>`)};
+
+/* ---------- Team leaders fill out evaluations and send them to the owner ---------- */
+const SV={open:null,confirm:false};
+function svCp(){const t=today(),fin=evCps().filter(c=>c.kind==="final"&&c.date<=t).pop();return fin&&addDays(fin.date,60)>=t?fin:null}
+const svDue=cp=>addDays(cp.date,12);
+function svList(u){const st=aoStaff(u),P=st&&aoPosL().find(p=>p.name===st.pos);if(!P)return [];const S=owStaff(),team=S.filter(x=>x.team===P.team);
+  if(team.some(x=>x.uid!==u&&x.rank>P.rank))return [];return team.filter(x=>x.uid!==u&&x.rank<P.rank)}
+const svDK=(hid,cp)=>"amaHub.evdraft."+tcMe()+"."+hid+"_"+cp;
+const svDraft=(hid,cp)=>{try{return JSON.parse(localStorage.getItem(svDK(hid,cp)))||{}}catch(e){return {}}};
+function svSet(fn){const k=svDK(SV.open,SV.cp.date),d=svDraft(SV.open,SV.cp.date);fn(d);try{localStorage.setItem(k,JSON.stringify(d))}catch(e){}SV.confirm=false}
+const svSent=(hid,cp)=>AOD().find(x=>x.id==="evdone-"+hid+"_"+cp);
+function svItemRate(uid,it,from,to){if(!uid)return {pct:null,done:0,due:0};const en=[to,today()].sort()[0];let due=0,done=0;const work=new Set(SH().filter(s=>s.uid===uid).map(s=>s.in.slice(0,10)));if(!work.size)return {pct:null,done:0,due:0};const first=[...work].sort()[0];if(first>from)from=first;if(from>en)return {pct:null,done:0,due:0};
+  if(it.f==="daily"){for(let d=from;d<=en;d=addDays(d,1)){if(!work.has(d))continue;due++;if(aoMark(uid,it,d))done++}}
+  else{const seen=new Set();for(let d=from;d<=en;d=addDays(d,1)){const k=aoPk(it.f,d);if(seen.has(k))continue;seen.add(k);if(aoMark(uid,it,d)){due++;done++}else if(aoDue(it.f,d)<today())due++}}
+  return {pct:due?Math.round(done/due*100):null,done,due}}
+const evSug=p=>p==null?"":p>=90?"A":p>=70?"B":"C";
+function svCard(u){const L=svList(u),cp=svCp();if(!L.length||!cp)return "";const due=svDue(cp),od=today()>due;
+  return `<div class="card svcard"><div class="ch"><h2>📝 Evaluations</h2><span class="tag ${od?"r":"n"}">${od?"Past due":"Due"} ${owSd(due)}</span></div><p class="mut sm" style="margin:-4px 0 8px">${esc(cp.label)} · Grade each person on your team and send it to Master Woo. Only Master Woo can see it after you send it.</p>
+  <div class="list">${L.map(x=>{const sent=svSent(x.hid,cp.date),dr=Object.keys(svDraft(x.hid,cp.date)).length;return `<button class="li rowb aodl" data-a="svOpen" data-id="${x.hid}"><div class="aoav" style="width:34px;height:34px;font-size:12px;background:${aoCol(x.name)}">${esc(owIni(x))}</div><div class="t"><b>${esc(x.name)}</b><small>${esc(owTitle(x))}</small></div>${sent?`<span class="tag g">Sent ${owSd(sent.at.slice(0,10))}</span>`:dr?'<span class="tag b">Draft</span>':'<span class="tag n">Not started</span>'}<span class="mut">›</span></button>`}).join("")}</div></div>`}
+const svSeg=(attr,val,opts)=>`<div class="owseg">${opts.map(([v,l])=>`<button data-a="svPick" ${attr} data-v="${v}" aria-pressed="${val===v}" class="ev${v}">${l}</button>`).join("")}</div>`;
+function svForm(){const cp=SV.cp=svCp(),s=owStaff().find(x=>x.hid===SV.open);if(!cp||!s){SV.open=null;return aoToday()}
+  const set=AOD().find(x=>x.id==="evset-"+s.hid)||{},md=set.mode||"prereq",ps=set.items||[],e=svDraft(s.hid,cp.date),g=e.grades||{},gn=e.gnotes||{},pst=e.prereq||{},pn=e.pnotes||{},its=owItems(s),sent=svSent(s.hid,cp.date);
+  const R=its.map(it=>svItemRate(s.uid,it,cp.from,cp.to)),tot=R.reduce((a,r)=>({done:a.done+r.done,due:a.due+r.due}),{done:0,due:0});
+  const gi=(()=>{const cnt={A:0,B:0,C:0},cs=[];let n=its.length,gr=0,sum=0;its.forEach(it=>{const v=g[it.id];if(cnt[v]!=null){cnt[v]++;gr++;sum+={A:3,B:2,C:1}[v];if(v==="C")cs.push(it.t)}});
+    if(md==="perf"){n+=EV_PERF.length;EV_PERF.forEach(q=>{const v=(e.perf||{})[q[0]];if(cnt[v]!=null){cnt[v]++;gr++;sum+={A:3,B:2,C:1}[v];if(v==="C")cs.push(q[1])}})}const avg=gr?sum/gr:null;return {n,gr,avg,letter:avg==null?"":avg>=2.5?"A":avg>=1.5?"B":"C",result:cs.length?"fail":gr&&gr===n?"pass":gr?"progress":"",cs}})();
+  const ABC=[["A","A"],["B","B"],["C","C"]];let n=1;
+  let h=`<div class="card"><button class="btn sm" data-a="svOpen" data-id="">‹ Back</button><div class="aotierh">EVALUATION · ${esc(cp.label)}</div><h2 style="margin:2px 0">${esc(s.name)}</h2>
+   <div class="mut sm">${esc(owTitle(s))} · Review period <b>${owSd(cp.from)} – ${owSd(cp.to)}</b> · Checklist ${tot.due?"<b>"+Math.round(tot.done/tot.due*100)+"%</b> ("+tot.done+"/"+tot.due+")":"– (no records yet)"}</div>
+   ${sent?`<p class="tag g" style="margin:8px 0 0;display:inline-block">Sent ${owSd(sent.at.slice(0,10))} · sending again replaces it</p>`:""}</div>
+  ${md!=="feedback"?`<div class="card"><div class="ch"><h2>${n++}. Checklist items</h2><span class="mut sm">A 90%+ · B 70–89% · C under 70%</span></div>${its.map((it,i)=>{const r=R[i],sg=evSug(r.pct);return `<div class="owrow"><div><b style="font-weight:500">${esc(it.t)}</b><small>${it.f} · ${r.pct==null?"no data yet":r.pct+"% ("+r.done+"/"+r.due+")"}${sg?" · suggests <b>"+sg+"</b>":""}</small></div>${svSeg(`data-k="grades" data-i="${it.id}"`,g[it.id]||"",ABC)}</div>${gn[it.id]||g[it.id]==="B"||g[it.id]==="C"?`<input class="inp" data-in="svTxt" data-k="gnotes" data-i="${it.id}" maxlength="300" placeholder="What needs to improve? (optional)" value="${esc(gn[it.id]||"")}">`:""}`}).join("")}</div>`:""}`;
+  if(md==="perf"){const pf=e.perf||{},pfn=e.perfn||{};h+=`<div class="card"><div class="ch"><h2>${n++}. Job performance</h2></div>${EV_PERF.map(([k,l])=>`<div class="owrow"><div><b>${l}</b></div>${svSeg(`data-k="perf" data-i="${k}"`,pf[k]||"",ABC)}</div>${pfn[k]||pf[k]==="B"||pf[k]==="C"?`<input class="inp" data-in="svTxt" data-k="perfn" data-i="${k}" maxlength="300" placeholder="Example / what needs to improve (optional)" value="${esc(pfn[k]||"")}">`:""}`).join("")}</div>`}
+  else if(md==="prereq")h+=`<div class="card"><div class="ch"><h2>${n++}. Prerequisites${set.target?" · for "+esc(set.target):""}</h2></div><p class="mut sm" style="margin:-4px 0 6px">If things keep going like this, will ${esc(s.name)} meet each one by the next evaluation?</p>${ps.length?ps.map(p=>`<div class="owrow"><div><b style="font-weight:500">${esc(p.t)}</b></div>${svSeg(`data-k="prereq" data-i="${p.id}"`,pst[p.id]||"",[["on","On track"],["risk","At risk"],["fail","Likely to fail"]])}</div>${pn[p.id]||pst[p.id]==="risk"||pst[p.id]==="fail"?`<input class="inp" data-in="svTxt" data-k="pnotes" data-i="${p.id}" maxlength="300" placeholder="What is missing? (optional)" value="${esc(pn[p.id]||"")}">`:""}`).join(""):'<p class="mut sm" style="margin:0">Master Woo hasn’t added prerequisites for this person yet.</p>'}</div>`;
+  h+=`<div class="card"><div class="ch"><h2>${n}. Summary & goals</h2></div><div class="owgrid" style="margin-top:0"><label>Strengths<textarea data-in="svTxt" data-k="strengths">${esc(e.strengths||"")}</textarea></label><label>Areas to grow<textarea data-in="svTxt" data-k="grow">${esc(e.grow||"")}</textarea></label></div>
+   <h3 class="pmon">Goals for next period</h3>${[0,1,2].map(i=>{const gl=(e.goals||[])[i]||{};return `<div class="row" style="gap:6px;margin-bottom:6px;flex-wrap:nowrap"><b style="width:16px">${i+1}</b><input class="inp" style="flex:1" data-in="svGoal" data-i="${i}" data-f="t" maxlength="300" placeholder="Goal" value="${esc(gl.t||"")}"><input type="date" class="inp" style="width:auto" data-in="svGoal" data-i="${i}" data-f="by" value="${esc(gl.by||"")}"></div>`}).join("")}
+   <label class="mut sm">Support needed<textarea data-in="svTxt" data-k="support">${esc(e.support||"")}</textarea></label>
+   ${md!=="feedback"?`<div class="svout ${gi.result}">Average <b>${gi.letter?gi.letter+" ("+gi.avg.toFixed(1)+")":"–"}</b> · Result <b>${gi.result==="fail"?"FAIL ("+gi.cs.length+" graded C)":gi.result==="pass"?"PASS":gi.result==="progress"?"In progress ("+(gi.n-gi.gr)+" not graded)":"Not graded yet"}</b><small>A = 3, B = 2, C = 1. Any C = Fail.</small></div>`:""}
+   <div class="row" style="justify-content:space-between;margin-top:12px;flex-wrap:wrap;gap:10px"><span class="mut sm">Saved on this device until you send it.</span><button class="btn pri" data-a="svSend" data-id="${s.hid}">${SV.confirm?"Some items aren’t graded · tap again to send":"Send to Master Woo"}</button></div></div>`;
+  return h}
+P.svOpen=d=>{SV.open=d.id||null;SV.confirm=false;render();scrollTo(0,0)};
+P.svPick=d=>{svSet(e=>{e[d.k]=e[d.k]||{};e[d.k][d.i]=e[d.k][d.i]===d.v?"":d.v});const y=scrollY;render();scrollTo(0,y)};
+IN.svTxt=t=>svSet(e=>{if(t.dataset.i){e[t.dataset.k]=e[t.dataset.k]||{};e[t.dataset.k][t.dataset.i]=t.value}else e[t.dataset.k]=t.value});
+IN.svGoal=t=>svSet(e=>{const i=+t.dataset.i;e.goals=e.goals||[{},{},{}];e.goals[i]=Object.assign({},e.goals[i]||{},{[t.dataset.f]:t.value})});
+P.svSend=d=>{const cp=SV.cp,s=owStaff().find(x=>x.hid===d.id),set=AOD().find(x=>x.id==="evset-"+d.id)||{},md=set.mode||"prereq",e=svDraft(d.id,cp.date);
+  const n=owItems(s).length+(md==="perf"?EV_PERF.length:0),gr=Object.values(e.grades||{}).filter(Boolean).length+(md==="perf"?Object.values(e.perf||{}).filter(Boolean).length:0);
+  if(md!=="feedback"&&gr<n&&!SV.confirm){SV.confirm=true;render();return}
+  const key=d.id+"_"+cp.date,at=new Date().toISOString(),data=Object.assign({},e,{mode:md,prereqItems:set.items||[],by:aoHid(tcMe()),submittedAt:at});
+  let r=EVS().find(x=>x.id==="sb~"+key);if(!r){r={id:"sb~"+key,key};EVS().push(r)}r.data=data;
+  let m=AOD().find(x=>x.id==="evdone-"+key);if(!m){m={id:"evdone-"+key,k:"evdone",key};AOD().push(m)}m.at=at;m.by=tcMe();
+  save();try{localStorage.removeItem(svDK(d.id,cp.date))}catch(x){}SV.open=null;SV.confirm=false;render();scrollTo(0,0);toast(`Evaluation for ${s.name} sent to Master Woo.`);
+  staffMail(ownerMails(),`Evaluation submitted · ${s.name}`,`<p><b>${esc(tcName(tcMe()))}</b> sent the ${esc(cp.label)} evaluation for <b>${esc(s.name)}</b>.</p><p>Open Alpha One → Owner → Alpha One Evaluation to see it.</p>`,"#aone")};
 
 V.memberships=()=>["Memberships",`<p class="mut sm" style="margin:0 0 12px">What families can sign up for. Changes here also show in Settings, student profiles and the Billing page.</p><div style="max-width:760px">${listCard("mems")}<div class="card"><div class="ch"><h2>Membership terms</h2></div><textarea data-ch="cfgText" data-k="memNote" placeholder="e.g. All memberships are non-refundable…" aria-label="Membership terms">${esc(D.cfg.memNote||"")}</textarea><small class="mut">Shown under your plans. Saves when you tap outside the box.</small></div></div>`,`<button class="btn pri" data-a="memNew">+ Membership</button>`];
 V.programs=()=>["Programs",`<p class="mut sm" style="margin:0 0 12px">Your class programs. Renaming one updates the schedule, students and attendance everywhere.</p><div style="max-width:760px">${listCard("programs")}<div class="card"><div class="ch"><h2>Staff programs</h2></div><p class="mut sm" style="margin:-4px 0 6px">Turn on for staff-only programs. Their check-ins are recorded but never counted in a class.</p><div class="list">${D.cfg.programs.map((p,i)=>`<label class="li" style="cursor:pointer"><span class="dot" style="background:${p.color}"></span><div class="t"><b>${esc(p.name)}</b></div><input type="checkbox" class="pstf" data-ch="progStaff" data-i="${i}" ${p.staff?"checked":""} aria-label="${esc(p.name)} is a staff program"></label>`).join("")}</div></div></div>`];
@@ -2174,7 +2229,7 @@ P.pubSubmit=fm=>{const f=formOf(fm.dataset.f),p=fm.dataset.p&&pageOf(fm.dataset.
 /* ================= start ================= */
 /* ================= CLOUD (Firebase) ================= */
 const FBV="10.12.2";
-const CC={S:"students",A:"attendance",L:"leads",E:"events",pays:"payments",promo:"promotions",mail:"mail",media:"media",forms:"forms",pages:"pages",subs:"submissions",appts:"appointments",shifts:"shifts",ao:"aone",aock:"aoneck",stk:"stasks",aop:"aopriv",sch:"sched",tor:"timeoff"};
+const CC={S:"students",A:"attendance",L:"leads",E:"events",pays:"payments",promo:"promotions",mail:"mail",media:"media",forms:"forms",pages:"pages",subs:"submissions",appts:"appointments",shifts:"shifts",ao:"aone",aock:"aoneck",stk:"stasks",aop:"aopriv",sch:"sched",tor:"timeoff",evsub:"evsub"};
 const CS={user:null,staff:null,ready:false,base:{},unsub:[],timer:0,rt:0,ownerExists:null,creating:false,pw:null,loaded:new Set(),staffDocs:{},invites:{}};
 let FB=null;
 const isBossRole=()=>["owner","manager"].includes(CS.staff?.role);
@@ -2225,7 +2280,7 @@ async function loadUser(user){stopListen();D=emptyD();CS.ready=false;
   CS.unsub.push(FB.fs.onSnapshot(FB.fs.collection(FB.db,"staff"),s=>{s.docChanges().forEach(x=>{if(x.type==="removed")delete CS.staffDocs[x.doc.id];else CS.staffDocs[x.doc.id]=x.doc.data()});
       const mine=CS.staffDocs[user.uid];if(!mine||mine.status!=="active"){if(CS.ready){toast("Your account was turned off.");P.logout()}return}CS.staff=Object.assign({id:user.uid},mine);teamMirror();CS.loaded.add("staff");remoteChanged();cloudStep()},()=>{CS.loaded.add("staff");cloudStep()}));
   if(isBossRole())CS.unsub.push(FB.fs.onSnapshot(FB.fs.collection(FB.db,"invites"),s=>{s.docChanges().forEach(x=>{if(x.type==="removed")delete CS.invites[x.doc.id];else CS.invites[x.doc.id]=x.doc.data()});teamMirror();remoteChanged()},()=>{}));
-  for(const [k,c] of Object.entries(CC)){if((c==="payments"&&!isBossRole())||(c==="aopriv"&&CS.staff?.role!=="owner")){CS.loaded.add(c);continue}CS.unsub.push(listenCol(k,c))}
+  for(const [k,c] of Object.entries(CC)){if((c==="payments"&&!isBossRole())||((c==="aopriv"||c==="evsub")&&CS.staff?.role!=="owner")){CS.loaded.add(c);continue}CS.unsub.push(listenCol(k,c))}
   CS.unsub.push(FB.fs.onSnapshot(FB.fs.collection(FB.db,"signdone"),signDoneSnap,()=>{}))}
 function loadPublic(){if(CS.pubListening)return;CS.pubListening=1;["forms","pages"].forEach(c=>{const k=c;FB.fs.onSnapshot(FB.fs.collection(FB.db,c),snap=>{const arr=D[k]||(D[k]=[]),base=CS.base[c]||(CS.base[c]={});snap.docChanges().forEach(x=>{const j=x.doc.data().j;base[x.doc.id]=j;try{const r=JSON.parse(j),i=arr.findIndex(y=>y.id===r.id);if(i>=0)arr[i]=r;else arr.push(r)}catch(e){}});CS.loaded.add(c);if(CS.loaded.has("forms")&&CS.loaded.has("pages")&&/^[fpk]-/.test(location.hash.slice(1))){document.body.classList.remove("gate");pubRender()}},()=>{})})}
 const fbErr=e=>({"auth/invalid-credential":"Wrong email or password.","auth/wrong-password":"Wrong password.","auth/user-not-found":"We couldn’t find an account with that email.","auth/email-already-in-use":"This email already has an account — sign in instead.","auth/weak-password":"Use at least 8 characters.","auth/too-many-requests":"Too many tries. Wait a minute and try again.","auth/network-request-failed":"No internet connection.","auth/invalid-email":"Please enter a valid email."}[e&&e.code]||"Something went wrong. Please try again.");

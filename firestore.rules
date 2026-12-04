@@ -139,6 +139,12 @@ service cloud.firestore {
       allow create, update: if isStaff() && okRecord();
     }
 
+    // Evaluations team leaders send to the owner: staff can send, only the owner can read
+    match /evsub/{id} {
+      allow create, update: if isStaff() && okRecord();
+      allow read, delete: if isOwner();
+    }
+
     // Everything else staff work with
     match /{col}/{id} {
       allow read, delete: if isStaff()
