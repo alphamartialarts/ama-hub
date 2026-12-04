@@ -126,6 +126,19 @@ service cloud.firestore {
       allow create, update: if isOwner() && okRecord();
     }
 
+    // Staff schedule: everyone reads, only the owner changes it
+    match /sched/{id} {
+      allow read: if isStaff();
+      allow delete: if isOwner();
+      allow create, update: if isOwner() && okRecord();
+    }
+
+    // Time off: staff send requests; the app lets only the owner approve
+    match /timeoff/{id} {
+      allow read, delete: if isStaff();
+      allow create, update: if isStaff() && okRecord();
+    }
+
     // Everything else staff work with
     match /{col}/{id} {
       allow read, delete: if isStaff()
