@@ -3670,3 +3670,7 @@ if(CLOUD)cloudBoot();
 route();
 }
 
+/* ---- new version check: when we publish an update, open apps offer a one-tap refresh ---- */
+(()=>{const mine=(document.querySelector('meta[name="ama-v"]')||{}).content;if(!mine||mine==="0")return;let shown=false;
+  const check=async()=>{if(shown||document.visibilityState!=="visible")return;try{const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=(await r.text()).trim();if(v&&v!==mine){shown=true;const b=document.createElement("button");b.className="updbar";b.innerHTML="✨ AMA Hub was updated — <b>tap to refresh</b>";b.onclick=()=>location.reload();document.body.appendChild(b)}}catch(e){}};
+  setInterval(check,3*60*1000);document.addEventListener("visibilitychange",check);setTimeout(check,15000)})();

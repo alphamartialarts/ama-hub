@@ -121,3 +121,6 @@ document.addEventListener("submit",async e=>{const f=e.target;e.preventDefault()
   const m=location.hash.match(/^#i=([\w-]+)/);if(m)await inviteView(m[1]);
   FB.au.onAuthStateChanged(FB.auth,u=>{if(u)signedIn(u);else if(!ST.inv)loginView()})})();
 })();
+(()=>{const mine=((document.querySelector('script[src^="portal.js"]')||{}).getAttribute?.("src")||"").split("v=")[1];if(!mine)return;let shown=false;
+  const check=async()=>{if(shown||document.visibilityState!=="visible")return;try{const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});const v=(await r.text()).trim();if(v&&v!==mine){shown=true;const b=document.createElement("button");b.className="updbar";b.textContent="✨ Updated — tap to refresh";b.onclick=()=>location.reload();document.body.appendChild(b)}}catch(e){}};
+  setInterval(check,3*60*1000);document.addEventListener("visibilitychange",check)})();
