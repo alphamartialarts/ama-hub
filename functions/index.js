@@ -401,6 +401,18 @@ exports.payStatus = onCall({ region: REGION, secrets: [STRIPE_SECRET] }, async (
   catch (e) { return { ok: false, why: e.message }; }
 });
 
+/* staff removes a saved card or bank (detached in Stripe too) */
+exports.payRemove = onCall({ region: REGION, secrets: [STRIPE_SECRET] }, async (req) => {
+  if (!(await canBill(req.auth && req.auth.uid))) throw new HttpsError("permission-denied", "No access.");
+  const email = String((req.data && req.data.email) || "").trim().toLowerCase(); if (!email) throw new HttpsError("invalid-argument", "No email.");
+  const fk = fkOf(email), pc = await pcGet(fk); if (!pc) return { ok: true };
+  const st = stripeOf();
+  for (const x of [pc.pm, pc.pend]) if (x && x.id) { try { await st.paymentMethods.detach(x.id); } catch (e) { console.warn(e.message); } }
+  if (pc.cus) { try { await st.customers.update(pc.cus, { invoice_settings: { default_payment_method: "" } }); } catch (e) {} }
+  await pcSet(fk, { pm: null, pend: null, status: "", fail: "" });
+  return { ok: true };
+});
+
 /* family portal: signed-in parent gets their own setup link */
 exports.portalPayLink = onCall({ region: REGION }, async (req) => {
   if (!req.auth) throw new HttpsError("unauthenticated", "Please sign in first.");
