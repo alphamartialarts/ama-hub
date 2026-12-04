@@ -1884,7 +1884,7 @@ const WSEC=[["old","3. Old Business","Unresolved items from last week carry over
 const mtRid=()=>Math.random().toString(36).slice(2,10);
 const mtById=id=>MTG().find(m=>m.id===id);
 const mtSd=d=>fmtD(d,{month:"short",day:"numeric"});
-function mtSave(m){m.updatedAt=new Date().toISOString();m.by=m.by||tcMe();if(m.form==="workbook")m.todos=(m.data.newb||[]).filter(r=>r.topic).map(r=>{const o=(m.todos||[]).find(t=>t.rid===r.rid)||{};return {rid:r.rid,t:r.topic+(r.steps?" — "+r.steps:""),who:r.who||"",due:r.due||"",done:!!o.done}});
+function mtSave(m){m.updatedAt=new Date().toISOString();m.by=m.by||tcMe();if(m.form==="workbook")m.todos=(m.data.newb||[]).filter(r=>r.topic).map(r=>{const o=(m.todos||[]).find(t=>t.rid===r.rid)||{};return {rid:r.rid,t:r.topic+(r.steps?" — "+r.steps:""),who:r.who||"",due:r.due||"",done:!!o.done,...(o.u?{u:o.u}:{})}});
   clearTimeout(MT.t);MT.t=setTimeout(()=>{save();const el=$("#mtSaved");if(el)el.textContent="Saved "+new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})},500)}
 function mtCarryRound(date){const pm=MTG().filter(m=>m.form==="round"&&m.date<date).sort((a,b)=>b.date.localeCompare(a.date))[0];const lists={};ROUNDB.forEach(([k])=>lists[k]=[]);if(!pm)return {lists,score:"",summary:""};
   RCARRY.forEach(k=>lists[k]=((pm.data.lists||{})[k]||[]).filter(r=>r&&r.t&&!r.done).map(r=>({rid:mtRid(),t:r.t,done:false,since:r.since||pm.date,...(r.who?{who:r.who}:{}),...(r.due?{due:r.due}:{})})));return {lists,score:"",summary:"",_from:pm.date}}
@@ -1912,7 +1912,7 @@ function mtWbView(m){const d=m.data||{},k=d.kpi||{},boss=tcBoss();const rate=k.r
   <div class="grid2 aoeq" style="margin-top:10px"><div class="col"><div class="mtbox"><h5>★ The One Priority</h5><p class="mtpre">${esc(d.one||"—")}</p></div></div><div class="col"><div class="mtbox"><h5>❓ Help needed</h5><p class="mtpre">${esc(d.help||"—")}</p></div></div></div>
   ${boss&&d.owner?`<div class="mtbox"><h5>📝 Notes for Owner</h5><p class="mtpre">${esc(d.owner)}</p></div>`:""}
   <p class="mut sm">Sign-off · Manager: ${esc(d.mgr||"—")} · Owner: ${esc(d.own||"—")}</p>`}
-function mtCard(m){const who=tcName(m.by);return `<div class="card mtcard ${m.form||"note"}"><div class="ch"><div><span class="mttype">${m.form==="round"?"Today’s Round":m.form==="workbook"?"Weekly Report":esc(m.type||"Note")}</span><h2>${esc(m.title||"Meeting note")}</h2>${m.attendees?`<div class="mut sm">Attended: ${esc(m.attendees)}</div>`:""}</div><div class="row"><button class="btn sm" data-a="mtEdit" data-id="${m.id}">Edit</button></div></div>
+function mtCard(m){const who=tcName(m.by);return `<div class="card mtcard ${m.form||"note"}"><div class="ch"><div><span class="mttype">${m.form==="round"?"Today’s Round":m.form==="workbook"?"Weekly Report":esc(m.type||"Note")}</span><h2>${esc(m.title||"Meeting note")}</h2>${m.attendees?`<div class="mut sm">Attended: ${esc(m.attendees)}</div>`:""}</div><div class="row">${mtEditingBy(m.id).length?`<span class="mtwh">✎ ${esc(mtEditingBy(m.id).join(", "))}</span>`:""}<button class="btn sm" data-a="mtEdit" data-id="${m.id}">${mtEditingBy(m.id).length?"Join":"Edit"}</button></div></div>
   ${m.form==="round"?mtRoundView(m):m.form==="workbook"?mtWbView(m):`${m.notes?`<p class="mtpre">${esc(m.notes)}</p>`:""}${m.decisions?`<div class="mtbox"><h5>Decisions</h5><p class="mtpre">${esc(m.decisions)}</p></div>`:""}`}
   <p class="mut sm" style="margin:8px 0 0">${who&&who!=="Former staff"?"Written by "+esc(who)+" · ":""}${m.updatedAt?fmtD(m.updatedAt.slice(0,10),{month:"short",day:"numeric"}):""}</p></div>`}
 function aoMeet(){const d=MT.day||today(),t=today(),q=MT.q.trim().toLowerCase();
@@ -1930,7 +1930,7 @@ function aoMeet(){const d=MT.day||today(),t=today(),q=MT.q.trim().toLowerCase();
   <div class="grid2 aoeq"><div class="col"><div class="card"><div class="ch"><h2>Recent rounds</h2></div><div class="list">${daily.map(line).join("")||'<p class="mut sm">None yet.</p>'}</div></div></div><div class="col"><div class="card"><div class="ch"><h2>Weekly reports</h2></div><div class="list">${weekly.map(line).join("")||'<p class="mut sm">None yet.</p>'}</div></div></div></div>`}
 /* ----- editor (side panel, saves as you type) ----- */
 function mtRowIn(m,k,r,cols){return `<div class="mtrow" data-r="${r.rid}">${cols.map(([c,ph])=>ph==="date"?`<input type="date" class="inp mtd" data-in="mtF" data-id="${m.id}" data-k="${k}" data-r="${r.rid}" data-c="${c}" value="${esc(r[c]||"")}" aria-label="Date">`:ph.startsWith("sel:")?`<select data-ch="mtF" data-id="${m.id}" data-k="${k}" data-r="${r.rid}" data-c="${c}" aria-label="Status"><option value="">Status</option>${ph.slice(4).split(",").map(o=>`<option ${r[c]===o?"selected":""}>${o}</option>`).join("")}</select>`:`<textarea rows="1" class="inp mtt" data-in="mtF" data-id="${m.id}" data-k="${k}" data-r="${r.rid}" data-c="${c}" placeholder="${esc(ph)}" aria-label="${esc(ph)}">${esc(r[c]||"")}</textarea>`).join("")}<button class="btn sm ghost" data-a="mtRm" data-id="${m.id}" data-k="${k}" data-r="${r.rid}" aria-label="Remove">✕</button></div>`}
-function mtEditor(){const m=mtById(MT.edit);if(!m)return;const d=m.data||{};let body="";
+function mtEditor(quiet){const m=mtById(MT.edit);if(!m)return;MT.sig=JSON.stringify([m.data,m.title,m.attendees,m.notes,m.decisions]);const d=m.data||{};let body="";
   if(m.form==="round"){const L=d.lists;body=(d._from?`<p class="mut sm">↻ Unchecked items carried over from ${mtSd(d._from)}.</p>`:"")+ROUNDB.map(([k,l,h])=>`<div class="mtbox${k==="urgent"?" urg":""}"><h5>${l}</h5>${h?`<p class="mut sm" style="margin:-4px 0 6px;text-align:center">${h}</p>`:""}${(L[k]||[]).map(r=>`<div class="mtrow" data-r="${r.rid}"><input type="checkbox" data-ch="mtF" data-id="${m.id}" data-k="${k}" data-r="${r.rid}" data-c="done" ${r.done?"checked":""} aria-label="Done"><textarea rows="1" class="inp mtt" data-in="mtF" data-id="${m.id}" data-k="${k}" data-r="${r.rid}" data-c="t" aria-label="Item">${esc(r.t||"")}</textarea>${RWHO.includes(k)?`<input class="inp mtw" placeholder="👤 Who" data-in="mtF" data-id="${m.id}" data-k="${k}" data-r="${r.rid}" data-c="who" value="${esc(r.who||"")}"><input type="date" class="inp mtd" data-in="mtF" data-id="${m.id}" data-k="${k}" data-r="${r.rid}" data-c="due" value="${esc(r.due||"")}" aria-label="Due">`:""}${mtAge(r.since,m.date)}<button class="btn sm ghost" data-a="mtRm" data-id="${m.id}" data-k="${k}" data-r="${r.rid}" aria-label="Remove">✕</button></div>`).join("")}<button class="btn sm ghost mtadd" data-a="mtAdd" data-id="${m.id}" data-k="${k}">+ Add</button></div>`).join("")+
     `<div class="owgrid"><label>KPI · total score<input class="inp" data-in="mtV" data-id="${m.id}" data-k="score" value="${esc(d.score||"")}"></label></div><label class="mut sm">Summary<textarea data-in="mtV" data-id="${m.id}" data-k="summary" style="min-height:90px">${esc(d.summary||"")}</textarea></label>`}
   else if(m.form==="workbook"){const k=d.kpi||{},boss=tcBoss();body=`<p class="mtconf">Weekly Report · fill out before Thursday’s staff meeting. Keep answers short and clear.</p>
@@ -1943,30 +1943,58 @@ function mtEditor(){const m=mtById(MT.edit);if(!m)return;const d=m.data||{};let 
     <label class="mut sm">8. Meeting summary<textarea data-in="mtV" data-id="${m.id}" data-k="summary" style="min-height:100px">${esc(d.summary||"")}</textarea></label>
     <div class="owgrid"><label>Manager sign-off<input class="inp" data-in="mtV" data-id="${m.id}" data-k="mgr" value="${esc(d.mgr||"")}"></label><label>Owner sign-off<input class="inp" data-in="mtV" data-id="${m.id}" data-k="own" value="${esc(d.own||"")}"></label></div>`}
   else body=`<label class="mut sm">Notes<textarea data-in="mtM" data-id="${m.id}" data-k="notes" style="min-height:160px">${esc(m.notes||"")}</textarea></label><label class="mut sm">Decisions<textarea data-in="mtM" data-id="${m.id}" data-k="decisions" style="min-height:70px">${esc(m.decisions||"")}</textarea></label>`;
-  const y=$("#pan").scrollTop;panel(`<div class="ch"><h2>${m.form==="round"?"Today’s Round":m.form==="workbook"?"Weekly Report":"Meeting note"}</h2><div class="row"><span class="mut sm" id="mtSaved"></span><button class="btn sm pri" data-a="mtDone">Done</button></div></div>
+  const y=$("#pan").scrollTop;panel(`<div class="ch"><h2>${m.form==="round"?"Today’s Round":m.form==="workbook"?"Weekly Report":"Meeting note"}</h2><div class="row"><span class="mut sm" id="mtSaved"></span><button class="btn sm pri" data-a="mtDone">Done</button></div></div><div class="mtlive" id="mtLive"></div>
    <div class="owgrid" style="margin-top:0"><label>Date<input type="date" class="inp" data-ch="mtDate" data-id="${m.id}" value="${m.date}"></label><label>Title<input class="inp" data-in="mtM" data-id="${m.id}" data-k="title" value="${esc(m.title||"")}"></label></div>
    <label class="mut sm">Who attended<input class="inp" data-in="mtM" data-id="${m.id}" data-k="attendees" value="${esc(m.attendees||"")}" placeholder="e.g. Master Woo, Master Kim, Mr. Jordan"></label>
    ${body}<div class="row" style="margin-top:14px">${tcBoss()?`<button class="btn ghost" data-a="mtDel" data-id="${m.id}" style="color:var(--red)">Delete note</button>`:""}<button class="btn pri sp" data-a="mtDone">Done</button></div>`);
-  $("#pan").classList.add("panw");$("#pan").scrollTop=y;document.querySelectorAll("#pan textarea.mtt").forEach(mtFit)}
+  $("#pan").classList.add("panw");$("#pan").scrollTop=y;document.querySelectorAll("#pan textarea.mtt").forEach(mtFit);mtPresLine();if(!quiet)mtPres(null,0)}
 const mtFit=el=>{el.style.height="auto";el.style.height=(el.scrollHeight+2)+"px"};
 const mtRowOf=(m,k,rid)=>(m.form==="round"?m.data.lists[k]:m.data[k]).find(r=>r.rid===rid);
-IN.mtF=t=>{const m=mtById(t.dataset.id),r=m&&mtRowOf(m,t.dataset.k,t.dataset.r);if(!r)return;r[t.dataset.c]=t.type==="checkbox"?t.checked:t.value;if(t.classList.contains("mtt"))mtFit(t);mtSave(m)};
-IN.mtV=t=>{const m=mtById(t.dataset.id);m.data[t.dataset.k]=t.value;mtSave(m)};
-IN.mtK=t=>{const m=mtById(t.dataset.id);(m.data.kpi=m.data.kpi||{})[t.dataset.k]=t.value.trim();mtSave(m)};
-IN.mtM=t=>{const m=mtById(t.dataset.id);m[t.dataset.k]=t.value;mtSave(m)};
+IN.mtF=t=>{const m=mtById(t.dataset.id),r=m&&mtRowOf(m,t.dataset.k,t.dataset.r);if(!r)return;r[t.dataset.c]=t.type==="checkbox"?t.checked:t.value;r.u=Date.now();if(t.classList.contains("mtt"))mtFit(t);mtPres(t,1);mtSave(m)};
+IN.mtV=t=>{const m=mtById(t.dataset.id);m.data[t.dataset.k]=t.value;mtStamp(m,"d."+t.dataset.k);mtPres(t,1);mtSave(m)};
+IN.mtK=t=>{const m=mtById(t.dataset.id);(m.data.kpi=m.data.kpi||{})[t.dataset.k]=t.value.trim();mtStamp(m,"k."+t.dataset.k);mtPres(t,1);mtSave(m)};
+IN.mtM=t=>{const m=mtById(t.dataset.id);m[t.dataset.k]=t.value;mtStamp(m,"m."+t.dataset.k);mtPres(t,1);mtSave(m)};
 IN.mtDate=t=>{const m=mtById(t.dataset.id);if(!t.value)return;m.date=t.value;MT.day=t.value;mtSave(m)};
-P.mtAdd=d=>{const m=mtById(d.id),r={rid:mtRid()};if(m.form==="round"){r.t="";r.done=false;(m.data.lists[d.k]=m.data.lists[d.k]||[]).push(r)}else(m.data[d.k]=m.data[d.k]||[]).push(r);mtSave(m);mtEditor();const el=document.querySelector(`#pan .mtrow[data-r="${r.rid}"] textarea`);if(el)el.focus()};
-P.mtRm=d=>{const m=mtById(d.id),A=m.form==="round"?m.data.lists[d.k]:m.data[d.k],i=A.findIndex(r=>r.rid===d.r);if(i>=0)A.splice(i,1);mtSave(m);mtEditor()};
+P.mtAdd=d=>{const m=mtById(d.id),r={rid:mtRid(),u:Date.now()};if(m.form==="round"){r.t="";r.done=false;(m.data.lists[d.k]=m.data.lists[d.k]||[]).push(r)}else(m.data[d.k]=m.data[d.k]||[]).push(r);mtSave(m);mtEditor();const el=document.querySelector(`#pan .mtrow[data-r="${r.rid}"] textarea`);if(el)el.focus()};
+P.mtRm=d=>{const m=mtById(d.id),A=m.form==="round"?m.data.lists[d.k]:m.data[d.k],i=A.findIndex(r=>r.rid===d.r);if(i>=0)A.splice(i,1);(m._del=m._del||{})[d.r]=Date.now();mtSave(m);mtEditor()};
 P.mtKpi=d=>{const m=mtById(d.id),a=m.data.weekOf||wkStartOf(m.date),b=addDays(a,6),C=kpCalc(a,b),k=m.data.kpi=m.data.kpi||{};Object.assign(k,{active:String(C.act),newst:String(C.nw),cancel:String(C.drop),leads:String(C.leads),booked:String(C.trials),showed:String(C.showed),rate:C.rate==null?"":String(C.rate)});if(tcBoss())k.rev=String(Math.round(C.rev));mtSave(m);mtEditor();toast(`KPIs filled from AMA Hub for ${mtSd(a)} – ${mtSd(b)}.`)};
-P.mtDone=()=>{clearTimeout(MT.t);save();MT.edit=null;closePanel();render()};
+P.mtDone=()=>{clearTimeout(MT.t);save();MT.edit=null;mtPresClear();closePanel();render()};
 P.mtDel=d=>{if(!confirm("Delete this meeting note?"))return;const i=MTG().findIndex(m=>m.id===d.id);const [x]=MTG().splice(i,1);save();MT.edit=null;closePanel();render();toast("Note deleted.",()=>{MTG().push(x);save();render()})};
 P.mtNew=d=>mtNew(d.f);P.mtEdit=d=>{MT.edit=d.id;mtEditor()};
-P.mtTog=d=>{const m=mtById(d.id),r=m&&mtRowOf(m,d.k,d.r);if(!r)return;r.done=!r.done;mtSave(m);clearTimeout(MT.t);save();const y=scrollY;render();scrollTo(0,y)};
-P.mtTodo=d=>{const m=mtById(d.id),t=(m.todos||[]).find(x=>x.rid===d.r);if(!t)return;t.done=!t.done;m.updatedAt=new Date().toISOString();save();const y=scrollY;render();scrollTo(0,y)};
+P.mtTog=d=>{const m=mtById(d.id),r=m&&mtRowOf(m,d.k,d.r);if(!r)return;r.done=!r.done;r.u=Date.now();mtSave(m);clearTimeout(MT.t);save();const y=scrollY;render();scrollTo(0,y)};
+P.mtTodo=d=>{const m=mtById(d.id),t=(m.todos||[]).find(x=>x.rid===d.r);if(!t)return;t.done=!t.done;t.u=Date.now();m.updatedAt=new Date().toISOString();save();const y=scrollY;render();scrollTo(0,y)};
 P.mtDay=d=>{MT.day=+d.n?addDays(MT.day||today(),+d.n):null;render()};P.mtGo=d=>{MT.day=d.d;MT.q="";render();scrollTo(0,0)};
 IN.mtQ=t=>{MT.q=t.value;const p=t.selectionStart;render();const n=$("[data-in=mtQ]");if(n){n.focus();n.setSelectionRange(p,p)}};
 P.mtImp=()=>{const f=document.createElement("input");f.type="file";f.accept=".json,application/json";f.onchange=()=>{const x=f.files[0];if(!x)return;const r=new FileReader();r.onload=()=>{let j;try{j=JSON.parse(r.result)}catch(e){return toast("That file couldn’t be read.")}if(j.kind!=="ama-meetings")return toast("That isn’t a meeting notes file.");
   let n=0;j.meetings.forEach(m=>{const i=MTG().findIndex(y=>y.id===m.id);if(i>=0)MTG()[i]=m;else MTG().push(m);n++});save();render();toast(`Brought in ${n} meeting notes.`)};r.readAsText(x)};f.click()};
+
+/* ----- live co-editing for meeting notes ----- */
+const mtStamp=(m,k)=>{(m._fu=m._fu||{})[k]=Date.now()};
+function mtMergeList(L,R,del){const out=[],seen=new Set(),Lm={};(L||[]).forEach(r=>{if(r&&r.rid)Lm[r.rid]=r});
+  (R||[]).forEach(r=>{if(!r)return;if(!r.rid){out.push(r);return}if(del[r.rid])return;const l=Lm[r.rid];out.push(l&&(l.u||0)>(r.u||0)?l:r);seen.add(r.rid)});
+  (L||[]).forEach(r=>{if(r&&r.rid&&!seen.has(r.rid)&&!del[r.rid])out.push(r)});return out}
+function mtMerge(l,r){if(!l||!r||l.form!==r.form)return r;const del=Object.assign({},r._del||{},l._del||{}),fu=Object.assign({},r._fu||{}),lf=l._fu||{},out=JSON.parse(JSON.stringify(r));out._del=del;
+  Object.keys(lf).forEach(k=>{if((lf[k]||0)>(fu[k]||0)){fu[k]=lf[k];const [t,f]=[k.slice(0,1),k.slice(2)];if(t==="m")out[f]=l[f];else if(t==="d")out.data[f]=l.data[f];else if(t==="k"){out.data.kpi=out.data.kpi||{};out.data.kpi[f]=(l.data.kpi||{})[f]}}});out._fu=fu;
+  if(out.form==="round"){const LL=l.data.lists||{},RL=out.data.lists||(out.data.lists={});new Set([...Object.keys(LL),...Object.keys(RL)]).forEach(k=>RL[k]=mtMergeList(LL[k],RL[k],del))}
+  else if(out.form==="workbook"){["old","wins","lessons","newb","events","focus"].forEach(k=>out.data[k]=mtMergeList(l.data[k],out.data[k],del));out.todos=mtMergeList(l.todos,out.todos,del)}
+  return out}
+/* refresh the open editor and the presence line when someone else changes the note */
+function mtLive(){const pan=$("#ov");if(!MT.edit||!pan.classList.contains("on")||!$("#mtLive")){if(view==="aone"&&AO.tab==="meet"&&!pan.classList.contains("on"))return;return}
+  const m=mtById(MT.edit);if(!m)return;const a=document.activeElement,key=a&&a.dataset?[a.dataset.in||a.dataset.ch,a.dataset.k,a.dataset.r||"",a.dataset.c||""].join("|"):"",s0=a&&a.selectionStart,s1=a&&a.selectionEnd,val=a&&a.value;
+  const sig=JSON.stringify([m.data,m.title,m.attendees,m.notes,m.decisions]);if(sig!==MT.sig){MT.sig=sig;mtEditor(true);if(!key&&document.activeElement)document.activeElement.blur();
+    if(key){const el=[...document.querySelectorAll("#pan [data-k]")].find(x=>[x.dataset.in||x.dataset.ch,x.dataset.k,x.dataset.r||"",x.dataset.c||""].join("|")===key);if(el){if(val!=null&&el.value!==val&&el.type!=="checkbox"){el.value=val;el.dispatchEvent(new Event("input",{bubbles:true}))}el.focus();try{el.setSelectionRange(s0,s1)}catch(e){}}}}
+  mtPresLine()}
+/* presence: who else has this note open, and where they are typing */
+const PRES=()=>D.pres||(D.pres=[]);let mtPT=0;
+function mtWhere(el){const b=el.closest(".mtbox");if(b&&b.querySelector("h5"))return b.querySelector("h5").textContent;let h=el.closest(".mtrow");while(h&&!h.matches("h3.pmon"))h=h.previousElementSibling;if(h)return h.textContent.split("·")[0].trim();const lab=el.closest("label");return lab?(lab.childNodes[0]||{}).textContent?.trim().slice(0,40)||"":""}
+function mtPres(el,typing){if(!CLOUD||!MT.edit)return;const id=tcMe(),now=Date.now();let p=PRES().find(x=>x.id===id);if(!p){p={id};PRES().push(p)}const w=el?mtWhere(el):p.where;
+  if(p.mid===MT.edit&&p.where===w&&now-(p.ts||0)<4000&&!(typing&&now-(p.tt||0)>8000))return;Object.assign(p,{name:me()?.name||"Someone",mid:MT.edit,where:w||"",ts:now,...(typing?{tt:now}:{})});clearTimeout(mtPT);mtPT=setTimeout(save,300)}
+function mtPresClear(){const p=PRES().find(x=>x.id===tcMe());if(p&&p.mid){p.mid="";p.ts=Date.now();save()}}
+function mtPresLine(){const el=$("#mtLive");if(!el)return;const now=Date.now(),O=PRES().filter(p=>p.id!==tcMe()&&p.mid===MT.edit&&now-(p.ts||0)<90000);
+  el.innerHTML=CLOUD?`<span class="mtdot"></span><b>Live</b>${O.length?O.map(p=>now-(p.tt||0)<12000?`<span class="mtwh">✎ ${esc(p.name)}${p.where?" · "+esc(p.where):""}</span>`:`<span class="mtin">${esc(p.name)}</span>`).join(""):'<span class="mut">Only you right now</span>'}`:""}
+const mtEditingBy=id=>{const now=Date.now();return PRES().filter(p=>p.id!==tcMe()&&p.mid===id&&now-(p.ts||0)<90000).map(p=>p.name)};
+setInterval(()=>{if(MT.edit&&$("#mtLive")){mtPres(null,0);mtPresLine()}},20000);
+document.addEventListener("focusin",e=>{if(MT.edit&&e.target.closest&&e.target.closest("#pan"))mtPres(e.target,0)});
 
 V.memberships=()=>["Memberships",`<p class="mut sm" style="margin:0 0 12px">What families can sign up for. Changes here also show in Settings, student profiles and the Billing page.</p><div style="max-width:760px">${listCard("mems")}<div class="card"><div class="ch"><h2>Membership terms</h2></div><textarea data-ch="cfgText" data-k="memNote" placeholder="e.g. All memberships are non-refundable…" aria-label="Membership terms">${esc(D.cfg.memNote||"")}</textarea><small class="mut">Shown under your plans. Saves when you tap outside the box.</small></div></div>`,`<button class="btn pri" data-a="memNew">+ Membership</button>`];
 V.programs=()=>["Programs",`<p class="mut sm" style="margin:0 0 12px">Your class programs. Renaming one updates the schedule, students and attendance everywhere.</p><div style="max-width:760px">${listCard("programs")}<div class="card"><div class="ch"><h2>Staff programs</h2></div><p class="mut sm" style="margin:-4px 0 6px">Turn on for staff-only programs. Their check-ins are recorded but never counted in a class.</p><div class="list">${D.cfg.programs.map((p,i)=>`<label class="li" style="cursor:pointer"><span class="dot" style="background:${p.color}"></span><div class="t"><b>${esc(p.name)}</b></div><input type="checkbox" class="pstf" data-ch="progStaff" data-i="${i}" ${p.staff?"checked":""} aria-label="${esc(p.name)} is a staff program"></label>`).join("")}</div></div></div>`];
@@ -2326,7 +2354,7 @@ P.pubSubmit=fm=>{const f=formOf(fm.dataset.f),p=fm.dataset.p&&pageOf(fm.dataset.
 /* ================= start ================= */
 /* ================= CLOUD (Firebase) ================= */
 const FBV="10.12.2";
-const CC={S:"students",A:"attendance",L:"leads",E:"events",pays:"payments",promo:"promotions",mail:"mail",media:"media",forms:"forms",pages:"pages",subs:"submissions",appts:"appointments",shifts:"shifts",ao:"aone",aock:"aoneck",stk:"stasks",aop:"aopriv",sch:"sched",tor:"timeoff",evsub:"evsub",mtg:"meetings"};
+const CC={S:"students",A:"attendance",L:"leads",E:"events",pays:"payments",promo:"promotions",mail:"mail",media:"media",forms:"forms",pages:"pages",subs:"submissions",appts:"appointments",shifts:"shifts",ao:"aone",aock:"aoneck",stk:"stasks",aop:"aopriv",sch:"sched",tor:"timeoff",evsub:"evsub",mtg:"meetings",pres:"presence"};
 const CS={user:null,staff:null,ready:false,base:{},unsub:[],timer:0,rt:0,ownerExists:null,creating:false,pw:null,loaded:new Set(),staffDocs:{},invites:{}};
 let FB=null;
 const isBossRole=()=>["owner","manager"].includes(CS.staff?.role);
@@ -2359,8 +2387,8 @@ function remoteChanged(){clearTimeout(CS.rt);CS.rt=setTimeout(()=>{if(!CS.ready)
 function listenCol(k,c){return FB.fs.onSnapshot(FB.fs.collection(FB.db,c),snap=>{const base=CS.base[c]||(CS.base[c]={});let ch=false;
     snap.docChanges().forEach(x=>{const id=x.doc.id;const arr=D[k]||(D[k]=[]);
       if(x.type==="removed"){delete base[id];const i=arr.findIndex(r=>r.id===id);if(i>=0){arr.splice(i,1);ch=true}return}
-      const j=x.doc.data().j;if(base[id]===j)return;base[id]=j;let r;try{r=JSON.parse(j)}catch(e){return}const i=arr.findIndex(y=>y.id===id);if(i>=0)arr[i]=r;else arr.push(r);ch=true});
-    CS.loaded.add(c);if(ch){if(c==="submissions")autoLeads();remoteChanged()}cloudStep()},err=>{CS.loaded.add(c);cloudStep()})}
+      const j=x.doc.data().j;if(base[id]===j)return;base[id]=j;let r;try{r=JSON.parse(j)}catch(e){return}const i=arr.findIndex(y=>y.id===id);if(c==="meetings"&&i>=0&&typeof mtMerge==="function"){r=mtMerge(arr[i],r);if(JSON.stringify(r)!==j)CS.rePush=1}if(i>=0)arr[i]=r;else arr.push(r);ch=true});
+    CS.loaded.add(c);if(ch){if(c==="submissions")autoLeads();if((c==="meetings"||c==="presence")&&typeof mtLive==="function")mtLive();if(CS.rePush){CS.rePush=0;cloudSave()}remoteChanged()}cloudStep()},err=>{CS.loaded.add(c);cloudStep()})}
 function teamMirror(){D.team=[...Object.entries(CS.staffDocs).map(([id,x])=>Object.assign({id},x)),...Object.entries(CS.invites).map(([id,x])=>({id:"inv-"+id,token:id,name:x.name||"",email:x.email,role:x.role,status:"invited",invited:x.invited,by:x.by}))]}
 function autoLeads(){if(!CS.staff)return;let n=0;(D.subs||[]).forEach(s=>{const f=formOf(s.formId);if(f&&f.toLead&&!s.leadId&&!s.leadDone){toLead(s);s.leadDone=1;n++}});if(n)save()}
 function cloudStep(){if(CS.ready||!CS.staff)return;if(!CS.loaded.has("config")||!CS.loaded.has("students")||!CS.loaded.has("staff"))return;
