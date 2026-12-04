@@ -3393,7 +3393,11 @@ const vTop=k=>(VTOP.find(x=>x[0]===k)||[,k])[1];
 const VIDS=()=>D.pvid||(D.pvid=[]);
 const ytId=u=>{const m=String(u||"").match(/(?:youtu\.be\/|v=|\/shorts\/|\/embed\/|\/live\/)([\w-]{11})/);return m?m[1]:""};
 const ytThumb=id=>id?`https://i.ytimg.com/vi/${id}/mqdefault.jpg`:"";
-const vWeek=d=>{const s=D.cfg.cyc0||"2026-10-19";const n=Math.floor((parseD(d||today())-parseD(s))/(7*864e5));return n<0?0:(n%8)+1};
+const CYC_SKIP=["2026-11-23","2026-12-21","2026-12-28"];
+function cycSt(anchorYmd,ymd,extra){const dn=x=>{const p=x.split("-");return Math.round(Date.UTC(+p[0],+p[1]-1,+p[2])/864e5)},SK=CYC_SKIP.concat(extra||[]).map(dn),A=dn(anchorYmd),t=dn(ymd),dow=new Date(t*864e5).getUTCDay(),mon=dow===0?t+1:t-(dow-1),
+  idx=m=>{const w=Math.round((m-A)/7),sk=SK.filter(s=>s>=A&&s<m).length;return(((w-sk)%8)+8)%8+1};let nm=mon+7;while(SK.includes(nm))nm+=7;
+  return SK.includes(mon)?{skip:true,cur:0,next:idx(nm)}:{skip:false,cur:idx(mon),next:idx(nm)}}
+const vWeek=d=>cycSt(D.cfg.cyc0||"2026-10-19",d||today()).cur;
 const VV={belt:"",ed:null,prac:null,un:null};
 function vPracStart(){if(VV.un||!CLOUD)return;VV.prac=[];VV.un=FB.fs.onSnapshot(FB.fs.query(FB.fs.collection(FB.db,"practice"),FB.fs.where("d",">=",addDays(today(),-60))),s=>{s.docChanges().forEach(x=>{const i=VV.prac.findIndex(p=>p.id===x.doc.id);if(x.type==="removed"){if(i>=0)VV.prac.splice(i,1);return}const v=Object.assign({id:x.doc.id},x.doc.data());if(i>=0)VV.prac[i]=v;else VV.prac.push(v)});if(view==="videos"&&!VV.ed)try{render()}catch(e){}},()=>{})}
 const vPrac=()=>CLOUD?(VV.prac||[]):(D.prac||[]);
