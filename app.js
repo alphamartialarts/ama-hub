@@ -1347,7 +1347,7 @@ IN.pColor=t=>{D.cfg.programs[+t.dataset.i].color=t.value;save()};
 IN.mPrice=t=>{D.cfg.mems[+t.dataset.i].price=Math.max(0,+t.value||0);save();toast("Price saved.")};
 IN.cfgRule=t=>{(D.cfg.rules||(D.cfg.rules={}))[t.dataset.k]=t.value;save();toast("Saved.")};
 IN.cfgText=t=>{D.cfg[t.dataset.k]=t.value.trim();save();toast("Saved.")};
-IN.cfgBool=t=>{D.cfg[t.dataset.k]=t.checked;save();toast("Saved.")};
+IN.cfgBool=t=>{D.cfg[t.dataset.k]=t.checked;save();if(t.dataset.k==="mailOn")render();toast("Saved.")};
 IN.trialDaysSet=t=>{D.cfg.trialDays=Math.max(0,parseInt(t.value)||0);save();toast("Saved.")};
 IN.cfgNum0=t=>{D.cfg[t.dataset.k]=Math.max(0,parseInt(t.value)||0);save();toast("Saved.")};
 IN.cfgSel=t=>{D.cfg[t.dataset.k]=t.value;save();toast("Saved.")};
