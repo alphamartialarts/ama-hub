@@ -194,7 +194,7 @@ addEventListener("hashchange",route);
 
 /* ================= render dispatcher ================= */
 const V={};
-function render(){if(/^s-/.test(location.hash.slice(1)))return;kCamStop();if(view!=="chat")window.__lastV=view;const [title,html,act]=V[view]();$("#title").textContent=title;$("#topAct").innerHTML=act||"";$("#page").innerHTML=html;if(view==="checkin")kRender();if(view==="messages"&&M.tab!=="auto")mInit();if(view==="account")vRender();if(view==="agreements")agPrev();document.body.classList.toggle("chatv",view==="chat");if(CH.on&&CH.me!==chMe())chStop();if(!CH.on&&(!CLOUD||(CS.ready&&CS.staff)))chStart();if(view==="chat")chMount();chFab()}
+function render(){if(/^s-/.test(location.hash.slice(1)))return;if(isPubH(location.hash.slice(1))&&document.body.classList.contains("pub"))return;kCamStop();if(view!=="chat")window.__lastV=view;const [title,html,act]=V[view]();$("#title").textContent=title;$("#topAct").innerHTML=act||"";$("#page").innerHTML=html;if(view==="checkin")kRender();if(view==="messages"&&M.tab!=="auto")mInit();if(view==="account")vRender();if(view==="agreements")agPrev();document.body.classList.toggle("chatv",view==="chat");if(CH.on&&CH.me!==chMe())chStop();if(!CH.on&&(!CLOUD||(CS.ready&&CS.staff)))chStart();if(view==="chat")chMount();chFab()}
 const P={};/* page click handlers: data-a="name" */
 const busyOn=el=>{if(!el||el.classList.contains("busy"))return null;el.classList.add("busy");el.setAttribute("aria-busy","true");return()=>{el.classList.remove("busy");el.removeAttribute("aria-busy")}};
 document.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(!b)return;const f=P[b.dataset.a];if(f){e.preventDefault();if(b.classList.contains("busy"))return;const r=f(b.dataset,b,e);if(r&&typeof r.then==="function"){const off=busyOn(b);r.finally(()=>off&&off())}}});
@@ -3647,7 +3647,7 @@ async function cloudPush(){if(!FB)return;const pubOnly=!CS.staff;const ops=[];
     part.forEach(o=>{if(o.c==="config")CS.base.cfg=o.j;else{const bs=CS.base[o.c]||(CS.base[o.c]={});if(o.del)delete bs[o.id];else bs[o.id]=o.j}});
     try{await b.commit()}catch(e){console.error(e);part.forEach(o=>{if(o.c==="config")CS.base.cfg=null;else if(!o.del)delete (CS.base[o.c]||{})[o.id]});toast(/permission/i.test(e.code||e.message)?"You don’t have permission to change that.":"Couldn’t save to the cloud. Check the internet and try again.")}}}
 /* listen to remote changes */
-function remoteChanged(){clearTimeout(CS.rt);CS.rt=setTimeout(()=>{if(!CS.ready)return;
+function remoteChanged(){clearTimeout(CS.rt);CS.rt=setTimeout(()=>{if(!CS.ready)return;if(isPubH(location.hash.slice(1)))return;
   if(view==="checkin"||document.body.classList.contains("gate"))return;
   const a=document.activeElement;if($("#ov").classList.contains("on")||$("#sheet").classList.contains("on")||(a&&a.closest&&a.closest("#page")&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)))return remoteChanged();
   const y=scrollY;render();scrollTo(0,y)},300)}
