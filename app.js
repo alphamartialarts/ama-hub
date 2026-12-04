@@ -1043,8 +1043,10 @@ function kpBox(dash){const {a,b,pa,pb}=kpRange(RP.per,RP.cmp),C=kpCalc(a,b),Pv=k
   if(!canP("billing"))h=h.replace(/\s*<div class="kp"><span>Total gross revenue[\s\S]*?<\/div><\/div>/,"").replace("Revenue counts payments entered in AMA Hub. ","");
   if(!dash)return h;
   const open=pref("kpOpen:"+(meId()||"x"))==="1";
-  return `<details class="kpdet"${open?" open":""} data-kp><summary><b>📊 KPIs</b><span class="mut sm">${open?"Stays open on this device":"Hidden · tap to show"}</span></summary>${h}</details>`}
-document.addEventListener("toggle",e=>{const d=e.target;if(d.matches&&d.matches("details[data-kp]")){pref("kpOpen:"+(meId()||"x"),d.open?"1":"0");const m=d.querySelector("summary .mut");if(m)m.textContent=d.open?"Stays open on this device":"Hidden · tap to show"}},true);
+  return `<details class="kpdet"${open?" open":""} data-kp><summary><b>📊 KPIs</b><span class="mut sm">${open?"Hides after 1 min idle":"Hidden · tap to show"}</span></summary>${h}</details>`}
+let kpLast=Date.now();["pointerdown","keydown","scroll","mousemove","touchstart"].forEach(t=>addEventListener(t,()=>{kpLast=Date.now()},{passive:true,capture:true}));
+setInterval(()=>{const d=document.querySelector("details[data-kp][open]");if(d&&Date.now()-kpLast>60000){d.open=false;d.dataset.auto="1"}},5000);
+document.addEventListener("toggle",e=>{const d=e.target;if(d.matches&&d.matches("details[data-kp]")){if(d.dataset.auto){delete d.dataset.auto;const m=d.querySelector("summary .mut");if(m)m.textContent="Hidden after 1 min · tap to show";return}pref("kpOpen:"+(meId()||"x"),d.open?"1":"0");const m=d.querySelector("summary .mut");if(m)m.textContent=d.open?"Hides after 1 min idle":"Hidden · tap to show"}},true);
 R.overview=()=>{const t=today(),{a,b,pa,pb}=kpRange(RP.per,RP.cmp),C=kpCalc(a,b),Pv=kpCalc(pa,pb);
   const fr=(x,y)=>`${fmtD(x)} – ${fmtD(y,{month:"short",day:"numeric",year:"numeric"})}`;
   const pl={week:"last week",month:"last month",quarter:"last quarter",half:"previous 6 months",year:"last year"}[RP.per];
