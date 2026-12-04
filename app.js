@@ -3662,10 +3662,10 @@ function autoLeads(){if(!CS.staff)return;let n=0;(D.subs||[]).forEach(s=>{const 
 function cloudStep(){if(CS.ready||!CS.staff)return;if(!CS.loaded.has("config")||!CS.loaded.has("students")||!CS.loaded.has("staff"))return;
   CS.ready=true;migrate();setTimeout(()=>{try{chStart()}catch(e){console.warn(e)}try{bkStart()}catch(e){console.warn(e)}},0);setTimeout(()=>{try{mailDue()}catch(e){}},3000);setTimeout(pushInit,2000);setTimeout(()=>{try{ptSync()}catch(e){}},8000);if(isBossRole())save();if(CS.pw){const m=me(),p=CS.pw;CS.pw=null;if(m)unlockKey(m,p).catch(()=>{})}route()}
 function stopListen(){try{chStop()}catch(e){}try{bkStop()}catch(e){}CS.unsub.forEach(u=>{try{u()}catch(e){}});CS.unsub=[];CS.base={};CS.loaded=new Set();CS.staffDocs={};CS.invites={}}
-async function loadUser(user){stopListen();D=emptyD();CS.ready=false;
+async function loadUser(user){stopListen();D=emptyD();CS.ready=false;pubReset();if(isPubH(location.hash.slice(1)))loadPublic();
   let snap;try{snap=await FB.fs.getDoc(fdoc("staff",user.uid))}catch(e){snap=null}
-  if(!snap||!snap.exists()){if(CS.creating)return;CS.staff=null;CS.ready=true;return gateScreen(`<h1>No staff profile</h1><p>This sign-in isn’t linked to AMA Hub staff yet. Ask the owner for an invite link.</p><button class="btn" data-a="logout">Sign out</button>`)}
-  const st=snap.data();if(st.status!=="active"){CS.staff=null;CS.ready=true;return gateScreen(`<h1>Account turned off</h1><p>Ask the owner to turn your account back on.</p><button class="btn" data-a="logout">Sign out</button>`)}
+  if(!snap||!snap.exists()){if(CS.creating)return;CS.staff=null;CS.ready=true;if(isPubH(location.hash.slice(1)))return route();return gateScreen(`<h1>No staff profile</h1><p>This sign-in isn’t linked to AMA Hub staff yet. Ask the owner for an invite link.</p><button class="btn" data-a="logout">Sign out</button>`)}
+  const st=snap.data();if(st.status!=="active"){CS.staff=null;CS.ready=true;if(isPubH(location.hash.slice(1)))return route();return gateScreen(`<h1>Account turned off</h1><p>Ask the owner to turn your account back on.</p><button class="btn" data-a="logout">Sign out</button>`)}
   CS.staff=Object.assign({id:user.uid},st);CS.staffDocs[user.uid]=st;teamMirror();
   gateScreen(`<h1>Loading AMA Hub…</h1><p class="mut">Getting the latest data.</p>`);
   CS.unsub.push(FB.fs.onSnapshot(fdoc("config","main"),d=>{const j=d.exists()?d.data().j:null;if(j&&CS.base.cfg!==j){CS.base.cfg=j;try{D.cfg=Object.assign(D.cfg,JSON.parse(j))}catch(e){}remoteChanged()}
