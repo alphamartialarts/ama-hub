@@ -68,3 +68,4 @@ h3 .belt{display:inline-block;width:22px;height:9px;margin:0 4px 1px 0;vertical-
 .sch td.t{white-space:nowrap;font-weight:800;width:1%}.sch td small{display:block;color:var(--mut);font-size:11px}.sch td.tr{color:var(--red);font-weight:800}.sch td.me{background:#e3f6ea;color:var(--ok);font-weight:800;border-radius:6px}
 .schc>p{padding:12px 14px!important}
 .focus.mini{cursor:pointer;border-left:4px solid var(--red)}.focus.mini .fnow{margin:0}
+.lvdot{display:inline-block;width:12px;height:12px;border-radius:4px;vertical-align:-1px;margin-right:2px}

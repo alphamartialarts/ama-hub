@@ -106,15 +106,22 @@ const pracOf=(k,vid)=>ST.prac.filter(p=>p.kid===k.id&&(!vid||p.vid===vid));
 const streak=k=>{const days=new Set(pracOf(k).map(p=>p.d));let n=0,d=new Date();if(!days.has(ymd(d)))d.setDate(d.getDate()-1);while(days.has(ymd(d))){n++;d.setDate(d.getDate()-1)}return n};
 function vRow(v,k,lock){const id=ytId(v.url),done=pracOf(k,v.id).some(p=>p.d===today()),n=pracOf(k,v.id).length;
   return lock?"":`<a class="vrow" href="#" data-a="vopen" data-id="${esc(v.id)}"><span class="vth" style="${id?`background-image:url(https://i.ytimg.com/vi/${id}/mqdefault.jpg)`:""}"><i>▶</i></span><span class="vt"><b>${esc(v.title)}</b><small>${esc(VTOP[v.topic]||"")}${n?` · practiced ${n}×`:""}</small></span><span class="ck${done?" on":""}">${done?"✓":""}</span></a>`}
-function videos(k,K,F){if(!k)return "";const V=ST.vids,w=week(F),bid=k.belt.id,nid=k.next&&k.next.id,prev=k.prev||[];
-  const at=b=>V.filter(v=>(v.belts||[]).includes(b)),all=V.filter(v=>!(v.belts||[]).length),now=[...at(bid),...all],nxt=nid?at(nid).filter(v=>!now.includes(v)):[],rev=V.filter(v=>(v.belts||[]).some(b=>prev.includes(b))&&!now.includes(v)&&!nxt.includes(v));
-  const seen=new Set([...now,...nxt,...rev]),locked=V.filter(v=>!seen.has(v)).length;
+const VLV=[["la","Little Alpha","Little Alpha"],["aw","Alpha Warrior","Alpha Warrior"],["int","Alpha Warrior INT","Alpha Intermediate"],["adv","Alpha Warrior ADV","Alpha Advanced"],["advp","Alpha Warrior ADV Plus","Alpha Advanced Plus"],["bbc","Alpha Black Belt Club","Black Belt Club"]],VLC={la:"#f25c2a",aw:"#e0b400",int:"#046b3a",adv:"#d1222b",advp:"#7b3f98",bbc:"#1e1e1e"};
+const lvName=k=>(VLV.find(x=>x[0]===k)||[,k])[1],lvOfProg=p=>(VLV.find(x=>x[2]===p||x[1]===p)||[])[0]||"";
+function videos(k,K,F){if(!k)return "";const V=ST.vids,w=week(F),me=lvOfProg(k.prog),mi=VLV.findIndex(x=>x[0]===me);
+  const at=l=>V.filter(v=>(v.lv||[]).includes(l)),all=V.filter(v=>!(v.lv||[]).length);
+  const now=me?[...at(me),...all.filter(v=>!at(me).includes(v))]:all,nk=mi>=0&&mi<VLV.length-1?VLV[mi+1][0]:"",nxt=nk?at(nk).filter(v=>!now.includes(v)):[],
+    rev=mi>0?V.filter(v=>(v.lv||[]).some(l=>VLV.findIndex(x=>x[0]===l)<mi)&&!now.includes(v)&&!nxt.includes(v)):[];
+  const others=me?[]:VLV.map(([l,n])=>[n,at(l)]).filter(x=>x[1].length);
+  const seen=new Set([...now,...nxt,...rev,...others.flatMap(x=>x[1])]),locked=V.filter(v=>!seen.has(v)).length;
   const wk=w?VWEEK[w]:[],focus=now.filter(v=>wk.includes(v.topic)),done=now.filter(v=>pracOf(k,v.id).length).length,st=streak(k);
+  const dot=l=>`<span class="lvdot" style="background:${VLC[l]}"></span>`;
   const sec=(t,L,tag)=>L.length?`<h3>${t}${tag||""}</h3><div class="card">${L.map(v=>vRow(v,k)).join("")}</div>`:"";
-  return `${kidTabs(K)}<div class="card wk">${w?`<b>This week · Week ${w} of 8</b><div class="small">${esc(VWNAME[w])}</div>`:`<b>${esc(k.first)}’s practice videos</b>`}<div class="prog"><i style="width:${now.length?Math.round(done/now.length*100):0}%"></i></div><div class="small mut">${done} of ${now.length} practiced${st?` · 🔥 ${st}-day streak`:""}</div></div>
+  return `${kidTabs(K)}<div class="card wk">${w?`<b>This week · Week ${w} of 8</b><div class="small">${esc(VWNAME[w])}</div>`:`<b>${esc(k.first)}’s practice videos</b>`}<div class="prog"><i style="width:${now.length?Math.round(done/now.length*100):0}%"></i></div><div class="small mut">${me?esc(lvName(me))+" · ":""}${done} of ${now.length} practiced${st?` · 🔥 ${st}-day streak`:""}</div></div>
   ${!V.length?'<div class="card"><p class="mut small" style="margin:0">Alpha is adding practice videos — check back soon!</p></div>':""}
-  ${sec("⭐ This week",focus)}${sec(`${beltBar(k.belt)} ${esc(k.belt.n)} · now`,now.filter(v=>!focus.includes(v)))}${sec(`${k.next?beltBar(k.next):""} ${k.next?esc(k.next.n):""} · next belt`,nxt,' <span class="tag y">Preview</span>')}${sec("↩ Review earlier belts",rev)}
-  ${locked?`<div class="card lockc">🔒 ${locked} more video${locked>1?"s":""} unlock at higher belts</div>`:""}`}
+  ${sec("⭐ This week",focus)}${sec(me?`${dot(me)} ${esc(lvName(me))}`:"For everyone",now.filter(v=>!focus.includes(v)))}${sec(nk?`${dot(nk)} ${esc(lvName(nk))} · next level`:"",nxt,' <span class="tag y">Preview</span>')}${sec("↩ Review earlier levels",rev)}
+  ${others.map(([n,L])=>sec(esc(n),L)).join("")}
+  ${locked?`<div class="card lockc">🔒 ${locked} more video${locked>1?"s":""} unlock at higher levels</div>`:""}`}
 function player(k,K){const v=ST.vids.find(x=>x.id===ST.vid);if(!v){ST.vid=null;return videos(k,K,ST.fam)}const id=ytId(v.url),done=pracOf(k,v.id).some(p=>p.d===today()),st=streak(k);
   return `<div class="vplay">${id?`<iframe src="https://www.youtube-nocookie.com/embed/${id}?rel=0&modestbranding=1&playsinline=1" title="${esc(v.title)}" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe>`:`<a href="${esc(v.url)}" target="_blank" rel="noopener">Open video</a>`}</div>
   <h2 class="vtitle">${esc(v.title)}</h2><div class="small mut">${esc(VTOP[v.topic]||"")}</div>${v.desc?`<p>${esc(v.desc)}</p>`:""}
