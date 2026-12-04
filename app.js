@@ -3339,7 +3339,7 @@ P.bnTest=async()=>{const n=bnRead(),t=BKV.ed.t,v=bnSample(t),to=(me()&&me().emai
 const PORTAL_URL=BK_SITE+"portal.html";
 const PT={cache:null,timer:0,links:null};
 const ptEmails=s=>[s.email,s.g2e].filter(Boolean).map(e=>String(e).trim().toLowerCase()).filter(e=>/@/.test(e));
-const ptKids=fid=>D.S.filter(s=>s.pfam===fid&&!isStaffProg(s.prog)&&stat(s)!=="inactive");
+const ptKids=fid=>D.S.filter(s=>s.pfam===fid&&stat(s)!=="inactive");
 function ptAssign(s){const em=ptEmails(s);if(!s.pfam){const sib=D.S.find(x=>x.pfam&&ptEmails(x).some(e=>em.includes(e)));s.pfam=sib?sib.pfam:uid("fm")}D.S.forEach(x=>{if(!x.pfam&&!isStaffProg(x.prog)&&ptEmails(x).some(e=>em.includes(e)))x.pfam=s.pfam});return s.pfam}
 const ptQ=s=>new URLSearchParams({s:s.id,n:name(s),pn:s.parent||"",e:s.email||"",ph:s.phone||""}).toString();
 function ptData(fid){const K=ptKids(fid),t=today(),emails=[...new Set(K.flatMap(ptEmails))];
