@@ -194,7 +194,7 @@ addEventListener("hashchange",route);
 
 /* ================= render dispatcher ================= */
 const V={};
-function render(){if(/^s-/.test(location.hash.slice(1)))return;kCamStop();const [title,html,act]=V[view]();$("#title").textContent=title;$("#topAct").innerHTML=act||"";$("#page").innerHTML=html;if(view==="checkin")kRender();if(view==="messages"&&M.tab!=="auto")mInit();if(view==="account")vRender();if(view==="agreements")agPrev();document.body.classList.toggle("chatv",view==="chat");if(CH.on&&CH.me!==chMe())chStop();if(!CH.on&&(!CLOUD||(CS.ready&&CS.staff)))chStart();if(view==="chat")chMount();chFab()}
+function render(){if(/^s-/.test(location.hash.slice(1)))return;kCamStop();if(view!=="chat")window.__lastV=view;const [title,html,act]=V[view]();$("#title").textContent=title;$("#topAct").innerHTML=act||"";$("#page").innerHTML=html;if(view==="checkin")kRender();if(view==="messages"&&M.tab!=="auto")mInit();if(view==="account")vRender();if(view==="agreements")agPrev();document.body.classList.toggle("chatv",view==="chat");if(CH.on&&CH.me!==chMe())chStop();if(!CH.on&&(!CLOUD||(CS.ready&&CS.staff)))chStart();if(view==="chat")chMount();chFab()}
 const P={};/* page click handlers: data-a="name" */
 document.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(!b)return;const f=P[b.dataset.a];if(f){e.preventDefault();f(b.dataset,b,e)}});
 document.addEventListener("submit",e=>{const f=e.target.closest("[data-form]");if(!f)return;e.preventDefault();const h=P[f.dataset.form];if(h)h(f)});
@@ -2309,7 +2309,7 @@ function chSideHTML(){const cs=chConvs(),cur=CH.sec?null:CH.cur,boss=isBoss();
   const row=c=>{const n=chUnread(c.k),mt=chUnMent(c.k);return `<button class="chsr${c.k===cur?" on":""}${n?" un":""}" data-a="chOpen" data-k="${c.k}">${c.t==="c"?'<i class="chh">#</i>':c.ids.length>1?`<span class="chav grp">${c.ids.length}</span>`:chAv(c.ids[0]||chMe())}<span class="chsn">${esc(c.t==="c"?c.name:c.name)}</span>${n?`<em class="${mt?"m":""}">${n>99?"99+":n}</em>`:""}</button>`};
   const tot=chTotals(),ments=chConvs().reduce((a,c)=>a+chList(c.k).filter(m=>m.t>chRd(c.k)&&!m.del&&chForMe(m)).length,0);
   const us=CH.usage,lim=(+D.cfg.chatGB||5)*1073741824,pct=Math.min(100,us.b/lim*100);
-  return `<div class="chsg"><div class="chsgh">Channels${boss?`<button data-a="chNewCh" aria-label="New channel" title="New channel">＋</button>`:""}</div>${cs.filter(c=>c.t==="c").map(row).join("")||'<p class="mut sm">No channels yet.</p>'}</div>
+  return `<div class="chsh"><b>Team Chat</b><button data-a="chClose" aria-label="Close chat">✕</button></div><div class="chsg"><div class="chsgh">Channels${boss?`<button data-a="chNewCh" aria-label="New channel" title="New channel">＋</button>`:""}</div>${cs.filter(c=>c.t==="c").map(row).join("")||'<p class="mut sm">No channels yet.</p>'}</div>
    <div class="chsg"><div class="chsgh">Direct messages<button data-a="chNewDM" aria-label="New message" title="New message">＋</button></div>${aiOk()?`<button class="chsr${CH.sec==="ai"?" on":""}" data-a="chSec" data-s="ai"><span class="chav aiav">✦</span><span class="chsn">AMA AI</span></button>`:`<button class="chsr${CH.sec==="quick"?" on":""}" data-a="chSec" data-s="quick"><span class="chav qkav">⚡</span><span class="chsn">Quick lists</span></button>`}${cs.filter(c=>c.t==="d").map(row).join("")||'<button class="chsr" data-a="chNewDM"><i class="chh">＋</i><span class="chsn mut">Message someone</span></button>'}</div>
    <div class="chsg"><div class="chsgh">Find</div>
     <button class="chsr${CH.sec==="ment"?" on":""}" data-a="chSec" data-s="ment"><i class="chh">@</i><span class="chsn">Mentions & replies</span>${ments?`<em class="m">${ments}</em>`:""}</button>
@@ -2416,6 +2416,7 @@ document.addEventListener("click",e=>{if(!CH.mini.open)return;const t=e.target;i
 
 /* ---------- actions ---------- */
 P.chOpen=d=>{CH.sec=null;CH.cur=d.k;CH.mob="conv";CH.openedK=d.k;CH.openedR=chRd(d.k);CH.stick=true;CH.newBelow=0;if(view==="chat"&&$("#chW")){$("#chW").className="chw"+(innerWidth<=900?" mconv":"");chSideRefresh();$("#chMain").innerHTML=chMainHTML();chMount()}else{location.hash="#chat"}};
+P.chClose=()=>{location.hash="#"+((window.__lastV&&window.__lastV!=="chat")?window.__lastV:"home")};
 P.chBack=()=>{CH.mob="list";CH.sec=null;$("#chW").className="chw mlist"};
 P.chSec=d=>{CH.sec=d.s;CH.mob="conv";if(innerWidth<=900)$("#chW").className="chw mconv";chSideRefresh();$("#chMain").innerHTML=chMainHTML();chMount()};
 P.chPins=d=>{P.chSec({s:"pins"})};
