@@ -3675,3 +3675,6 @@ route();
 (()=>{const mine=(document.querySelector('meta[name="ama-v"]')||{}).content;if(!mine||mine==="0")return;let shown=false;
   const check=async()=>{if(shown||document.visibilityState!=="visible")return;try{const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=(await r.text()).trim();if(v&&v!==mine){shown=true;const b=document.createElement("button");b.className="updbar";b.innerHTML="✨ AMA Hub was updated — <b>tap to refresh</b>";b.onclick=()=>location.reload();document.body.appendChild(b)}}catch(e){}};
   setInterval(check,3*60*1000);document.addEventListener("visibilitychange",check);setTimeout(check,15000)})();
+/* Enter in a search box (or any box outside a form) closes the phone keyboard */
+document.addEventListener("keydown",e=>{const t=e.target;if(e.key!=="Enter"||e.isComposing||!t||t.tagName!=="INPUT"||t.closest("form"))return;if(/^(text|search|)$/.test(t.type||"")){e.preventDefault();t.blur()}});
+document.addEventListener("focusin",e=>{const t=e.target;if(t&&t.tagName==="INPUT"&&!t.closest("form")&&/^(text|search|)$/.test(t.type||"")&&!t.getAttribute("enterkeyhint"))t.setAttribute("enterkeyhint",/search|find|이름|name/i.test(t.placeholder+" "+(t.getAttribute("aria-label")||""))||t.type==="search"?"search":"done")});
