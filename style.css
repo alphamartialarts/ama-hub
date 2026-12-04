@@ -621,3 +621,9 @@ details.fx[open]{padding-bottom:12px}
 .neye{border:1px solid var(--line);background:var(--card);border-radius:99px;font-size:12px;font-weight:600;padding:4px 10px;color:var(--ink);min-width:66px;cursor:pointer}.neye[aria-pressed=false]{color:var(--mut);background:var(--soft)}
 #moreNav .mgh{grid-column:1/-1;padding:10px 4px 2px}
 .nav{scrollbar-width:thin;scrollbar-color:#ffffff26 transparent}.nav::-webkit-scrollbar{width:6px}.nav::-webkit-scrollbar-thumb{background:#ffffff26;border-radius:6px}.nav::-webkit-scrollbar-track{background:transparent}
+.side::after{display:none}
+.nav{scrollbar-width:none;scrollbar-color:transparent transparent;padding-right:10px}
+.nav:hover{scrollbar-width:thin;scrollbar-color:#ffffff30 transparent}
+.nav::-webkit-scrollbar{width:4px}.nav::-webkit-scrollbar-thumb{background:transparent;border-radius:4px}
+.nav:hover::-webkit-scrollbar-thumb{background:#ffffff30}.nav::-webkit-scrollbar-thumb:hover{background:#ffffff55}
+.nav{-webkit-mask-image:linear-gradient(#000 calc(100% - 24px),transparent);mask-image:linear-gradient(#000 calc(100% - 24px),transparent)}
