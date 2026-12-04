@@ -326,11 +326,21 @@ exports.stripeHook = onRequest({ region: REGION, secrets: [STRIPE_SECRET, STRIPE
   try { ev = st.webhooks.constructEvent(req.rawBody, req.headers["stripe-signature"], STRIPE_WHSEC.value()); } catch (e) { res.status(400).send("bad signature"); return; }
   try {
     const o = ev.data.object;
+    const savePm = async (si, cus, fk) => { const pm = si.payment_method; if (!pm || typeof pm === "string") return;
+      const ok = si.status === "succeeded";
+      if (ok) await st.customers.update(cus, { invoice_settings: { default_payment_method: pm.id } });
+      const info = pm.type === "us_bank_account" ? { type: pm.type, last4: pm.us_bank_account.last4, bank: pm.us_bank_account.bank_name || "" } : { type: "card", last4: pm.card.last4, brand: pm.card.brand, funding: pm.card.funding, exp: `${pm.card.exp_month}/${String(pm.card.exp_year).slice(2)}` };
+      if (ok) await pcSet(fk, { cus, pm: Object.assign({ id: pm.id }, info), status: "ok", fail: "", pend: null });
+      else await pcSet(fk, { cus, pend: Object.assign({ id: pm.id, si: si.id }, info), status: (await pcGet(fk) || {}).pm ? "ok" : "verify" }); };
     if (ev.type === "checkout.session.completed" && o.mode === "setup") {
-      const si = await st.setupIntents.retrieve(o.setup_intent, { expand: ["payment_method"] }); const pm = si.payment_method;
-      if (pm) { await st.customers.update(o.customer, { invoice_settings: { default_payment_method: pm.id } });
-        const info = pm.type === "us_bank_account" ? { type: pm.type, last4: pm.us_bank_account.last4, bank: pm.us_bank_account.bank_name || "" } : { type: "card", last4: pm.card.last4, brand: pm.card.brand, funding: pm.card.funding, exp: `${pm.card.exp_month}/${String(pm.card.exp_year).slice(2)}` };
-        await pcSet(o.metadata.fk || fkOf(o.customer_details && o.customer_details.email), { cus: o.customer, pm: Object.assign({ id: pm.id }, info), status: "ok", fail: "" }); }
+      const si = await st.setupIntents.retrieve(o.setup_intent, { expand: ["payment_method"] });
+      await savePm(si, o.customer, o.metadata.fk || fkOf(o.customer_details && o.customer_details.email));
+    }
+    if (ev.type === "setup_intent.succeeded" || ev.type === "setup_intent.setup_failed") {
+      const si = await st.setupIntents.retrieve(o.id, { expand: ["payment_method"] }); const cus = si.customer;
+      if (cus) { const c = await st.customers.retrieve(cus); const fk = (c.metadata && c.metadata.fk) || fkOf(c.email);
+        if (ev.type === "setup_intent.succeeded") await savePm(si, cus, fk);
+        else { const cur = await pcGet(fk); if (cur && cur.pend && cur.pend.si === si.id) await pcSet(fk, { pend: null, status: cur.pm ? "ok" : "failed", fail: "Bank verification failed — send a new link" }); } }
     }
     if (ev.type === "payment_intent.succeeded" && o.metadata && o.metadata.sid) {
       const m = o.metadata, pm = m.label || "Stripe";
