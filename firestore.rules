@@ -93,7 +93,7 @@ service cloud.firestore {
     match /submissions/{id} {
       allow create: if request.resource.data.keys().hasOnly(["j", "by", "at"])
         && request.resource.data.j is string
-        && request.resource.data.j.size() < 20000;
+        && request.resource.data.j.size() < 150000;
       allow read, delete: if isStaff();
       allow update: if isStaff() && okRecord();
     }

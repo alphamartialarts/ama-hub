@@ -15,6 +15,12 @@ service firebase.storage {
       allow create, update: if staff() && request.resource.size < 25 * 1024 * 1024;
       allow delete: if staff();
     }
+    // Files families attach to a form (doctor's note, proof of address): anyone can add one, only staff can open them
+    match /subs/{sub}/{f} {
+      allow read: if staff();
+      allow create: if request.resource.size < 10 * 1024 * 1024
+        && (request.resource.contentType.matches('image/.*') || request.resource.contentType == 'application/pdf');
+    }
     // Team Chat channel files: everyone on staff. Kept forever (no delete).
     match /chat/c/{c}/{f} {
       allow read: if staff();
