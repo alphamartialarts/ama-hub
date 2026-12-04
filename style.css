@@ -1147,3 +1147,7 @@ body.chatv .page{padding-bottom:16px}
 .ta .taitem{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
 @media(max-width:620px){.ta .tagrid{grid-template-columns:1fr}}
 .qabar{display:flex;gap:8px;margin:0 0 14px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding-bottom:2px}.qabar::-webkit-scrollbar{display:none}.qabar .btn{flex:0 0 auto;white-space:nowrap}
+.kpdet{margin:0 0 16px}.kpdet>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 16px;font-size:15px}
+.kpdet>summary::-webkit-details-marker{display:none}.kpdet>summary:after{content:"▾";margin-left:auto;color:var(--mut);transition:.2s}.kpdet[open]>summary:after{transform:rotate(180deg)}
+.kpdet[open]>summary{border-radius:16px 16px 0 0;border-bottom:0}.kpdet[open]>.kpwrap{border-top-left-radius:0;border-top-right-radius:0;margin-top:0}
+.kpdet .kphead h2{display:none}.kpdet .kphead{justify-content:flex-end}

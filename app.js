@@ -218,14 +218,7 @@ V.home=()=>{
   ${tcBar()}
   <p class="mut" style="margin:0 0 14px">${hi}! Here’s ${fmtD(t,{weekday:"long",month:"long",day:"numeric"})}. ${CLOUD?"":`<span class="sm">· Sample data</span>`}</p>
   <div class="qabar">${can("checkin")?'<a class="btn pri" href="#checkin">✅ Open check-in</a>':""}${can("people")?'<button class="btn" data-a="newStudent">+ Student</button><button class="btn" data-a="newLead">+ Lead</button>':""}${can("messages")?'<a class="btn" href="#messages">✉️ Send email</a>':""}${can("belts")?'<a class="btn" href="#belts">🥋 Belt testing</a>':""}</div>
-  <div class="kpis">
-    <a class="kpi" href="#people"><b>${act.length}</b><span>Active students</span></a>
-    <a class="kpi b" href="#attendance"><b>${here}</b><span>Checked in today</span></a>
-    <a class="kpi" href="#people" data-a="goLeads"><b>${newLeads}</b><span>New leads this month</span></a>
-    <a class="kpi r" href="#people"><b>${act.filter(isMIA).length}</b><span>Absent alerts</span></a>
-    <a class="kpi" href="#belts"><b>${act.filter(isReady).length}</b><span>Ready for testing</span></a>
-    <a class="kpi g" href="#money"><b>${due?Math.round(got/due*100):0}%</b><span>Dues collected (${money(got)})</span></a>
-  </div>
+  ${can("reports")||isBoss()?kpBox(1):""}
   ${alertCardHTML()}
   <div class="grid2 hgrid"><div class="col">
     <div class="card"><div class="ch"><h2>Today’s classes</h2><a class="btn sm" href="#calendar">Schedule</a></div>
@@ -1032,13 +1025,9 @@ function kpCard(lbl,cur,prv,o={}){const f=o.fmt||(x=>x==null?"—":x.toLocaleStr
   else if(!prv)ch=cur?`<em class="${o.inv?"dn":"up"}">▲ New</em>`:`<em class="mut">No change</em>`;
   else{const p=Math.round((cur-prv)/prv*100),good=o.inv?p<0:p>0;ch=p?`<em class="${good?"up":"dn"}">${p>0?"▲":"▼"} ${Math.abs(p)}%</em>`:`<em class="mut">No change</em>`}
   return `<div class="kp"><span>${lbl}</span><b>${f(cur)}</b><div>${ch}${prv==null?"":`<small>was ${f(prv)}</small>`}</div></div>`}
-R.overview=()=>{const t=today(),{a,b,pa,pb}=kpRange(RP.per,RP.cmp),C=kpCalc(a,b),Pv=kpCalc(pa,pb);
-  const fr=(x,y)=>`${fmtD(x)} – ${fmtD(y,{month:"short",day:"numeric",year:"numeric"})}`;
+function kpBox(dash){const {a,b,pa,pb}=kpRange(RP.per,RP.cmp),C=kpCalc(a,b),Pv=kpCalc(pa,pb),fr=(x,y)=>`${fmtD(x)} – ${fmtD(y,{month:"short",day:"numeric",year:"numeric"})}`;
   const pl={week:"last week",month:"last month",quarter:"last quarter",half:"previous 6 months",year:"last year"}[RP.per];
-  const byProg=D.cfg.programs.filter(p=>!p.staff).map(p=>[p.name,ACT().filter(s=>s.prog===p.name).length,p.color]).filter(r=>r[1]).sort((x,y)=>y[1]-x[1]);
-  const wk=ACT().length?(D.A.filter(x=>x.ts.slice(0,10)>=addDays(t,-27)).length/4/ACT().length):0,yr=t.slice(0,4),YL=D.L.filter(l=>l.created.slice(0,4)===yr),won=YL.filter(l=>l.status==="Enrolled").length;
-  const mia=ACT().filter(isMIA).length,ends=ACT().filter(s=>{const e=memEnd(s);return e&&e>=t&&e<=addDays(t,30)}).length;
-  return `<div class="card kpwrap"><div class="kphead"><h2>KPIs</h2><div class="kpctl"><div class="seg">${PERS.map(([k,l])=>`<button data-a="kpPer" data-p="${k}" aria-pressed="${RP.per===k}">${l}</button>`).join("")}</div>
+  let h=`<div class="card kpwrap"><div class="kphead"><h2>KPIs</h2><div class="kpctl"><div class="seg">${PERS.map(([k,l])=>`<button data-a="kpPer" data-p="${k}" aria-pressed="${RP.per===k}">${l}</button>`).join("")}</div>
     <select class="rsel" data-ch="kpCmp" aria-label="Compare with">${[["prev","vs "+pl],["y1","vs same time last year"],["y2","vs 2 years ago"]].map(([k,l])=>`<option value="${k}" ${RP.cmp===k?"selected":""}>${l}</option>`).join("")}</select></div></div>
     <p class="mut sm" style="margin:2px 0 12px">${fr(a,b)} compared with ${fr(pa,pb)}</p>
     <div class="kps">
@@ -1050,7 +1039,19 @@ R.overview=()=>{const t=today(),{a,b,pa,pb}=kpRange(RP.per,RP.cmp),C=kpCalc(a,b)
       ${kpCard("Trials showed up",C.showed,Pv.showed)}
       ${kpCard("Show-up rate",C.rate,Pv.rate,{pts:1,fmt:x=>x==null?"—":x+"%"})}
       ${kpCard("Total gross revenue",C.rev,Pv.rev,{fmt:money})}
-    </div><p class="mut sm" style="margin:10px 0 0">Revenue counts payments entered in AMA Hub. Staff programs aren’t counted as students.</p></div>
+    </div><p class="mut sm" style="margin:10px 0 0">Revenue counts payments entered in AMA Hub. Staff programs aren’t counted as students.</p></div>`;
+  if(!canP("billing"))h=h.replace(/\s*<div class="kp"><span>Total gross revenue[\s\S]*?<\/div><\/div>/,"").replace("Revenue counts payments entered in AMA Hub. ","");
+  if(!dash)return h;
+  const open=pref("kpOpen:"+(meId()||"x"))==="1";
+  return `<details class="kpdet"${open?" open":""} data-kp><summary><b>📊 KPIs</b><span class="mut sm">${open?"Stays open on this device":"Hidden · tap to show"}</span></summary>${h}</details>`}
+document.addEventListener("toggle",e=>{const d=e.target;if(d.matches&&d.matches("details[data-kp]")){pref("kpOpen:"+(meId()||"x"),d.open?"1":"0");const m=d.querySelector("summary .mut");if(m)m.textContent=d.open?"Stays open on this device":"Hidden · tap to show"}},true);
+R.overview=()=>{const t=today(),{a,b,pa,pb}=kpRange(RP.per,RP.cmp),C=kpCalc(a,b),Pv=kpCalc(pa,pb);
+  const fr=(x,y)=>`${fmtD(x)} – ${fmtD(y,{month:"short",day:"numeric",year:"numeric"})}`;
+  const pl={week:"last week",month:"last month",quarter:"last quarter",half:"previous 6 months",year:"last year"}[RP.per];
+  const byProg=D.cfg.programs.filter(p=>!p.staff).map(p=>[p.name,ACT().filter(s=>s.prog===p.name).length,p.color]).filter(r=>r[1]).sort((x,y)=>y[1]-x[1]);
+  const wk=ACT().length?(D.A.filter(x=>x.ts.slice(0,10)>=addDays(t,-27)).length/4/ACT().length):0,yr=t.slice(0,4),YL=D.L.filter(l=>l.created.slice(0,4)===yr),won=YL.filter(l=>l.status==="Enrolled").length;
+  const mia=ACT().filter(isMIA).length,ends=ACT().filter(s=>{const e=memEnd(s);return e&&e>=t&&e<=addDays(t,30)}).length;
+  return `${kpBox()}
   <div class="rgrid" style="margin-top:16px">
     <div class="card"><div class="ch"><h2>Students by program</h2><span class="mut sm">${ACT().filter(s=>!isStaffProg(s.prog)).length} active</span></div>${hbars(byProg)}</div>
     <div class="card"><div class="ch"><h2>At a glance</h2></div><div class="rglance">
