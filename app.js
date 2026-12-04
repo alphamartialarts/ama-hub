@@ -1422,7 +1422,8 @@ const AOF=[["daily","Daily","#d6262d"],["weekly","Weekly","#1656b0"],["monthly",
 const aoPosL=()=>AOD().filter(x=>x.k==="pos").sort((a,b)=>a.ord-b.ord);
 const aoTeams=()=>(AOD().find(x=>x.k==="teams")||{list:[]}).list;
 const aoNorm=n=>String(n||"").toLowerCase().replace(/^(ms|mr|mrs|miss|master|coach|sabumnim)\.?\s+/,"").trim().split(/\s+/)[0]||"";
-function aoStaff(id){const r=AOD().find(x=>x.k==="staff"&&x.uid===id);if(r)return r;const n=aoNorm(tcName(id));return n?AOD().find(x=>x.k==="hint"&&aoNorm(x.name)===n)||null:null}
+const aoIsOwner=id=>TEAM().some(m=>m.id===id&&m.role==="owner")||(id==="local"&&!me());
+function aoStaff(id){if(aoIsOwner(id))return null;const r=AOD().find(x=>x.k==="staff"&&x.uid===id);if(r)return r;const n=aoNorm(tcName(id));return n?AOD().find(x=>x.k==="hint"&&aoNorm(x.name)===n)||null:null}
 const aoItems=(pos,f)=>AOD().filter(x=>x.k==="item"&&x.pos===pos&&(!f||x.f===f)).sort((a,b)=>a.ord-b.ord);
 function aoPk(f,d){const y=d.slice(0,4),m=+d.slice(5,7);return f==="daily"?d:f==="weekly"?"w"+wkStartOf(d):f==="monthly"?d.slice(0,7):f==="quarterly"?y+"-q"+Math.ceil(m/3):"x"}
 function aoDue(f,d){if(f==="weekly")return addDays(wkStartOf(d),6);if(f==="monthly"){const x=parseD(d);return ymd(new Date(x.getFullYear(),x.getMonth()+1,0))}if(f==="quarterly"){const x=parseD(d),q=Math.ceil((x.getMonth()+1)/3);return ymd(new Date(x.getFullYear(),q*3,0))}return d}
@@ -1454,7 +1455,7 @@ function aoToday(){const u=tcMe(),d=today(),st=aoStaff(u),o=tcOpen(u),br=onBreak
     <button class="btn pri tcbtn" data-a="tcToggle">Clock in</button>${boss?'<p style="margin:12px 0 0"><button class="btn sm ghost" data-a="aoPeek">Just look without clocking in</button></p>':""}</div>`;
   if(!st)return hd+`<div class="grid2"><div class="col">${aoTaskCard(u,d)}</div><div class="col">${aoKits(null)}</div></div>`;
   return hd+`<div class="grid2"><div class="col">${aoList(u,"daily",d)}${aoList(u,"asneeded",d)}</div><div class="col">${aoTaskCard(u,d)}${aoList(u,"weekly",d)}${aoList(u,"monthly",d)}${aoList(u,"quarterly",d)}${aoKits(st)}</div></div>`}
-function aoStaffIds(){const T=TEAM().filter(m=>m.status==="active"&&m.role!=="owner").map(m=>m.id);AOD().filter(x=>x.k==="staff").forEach(x=>{if(!T.includes(x.uid))T.push(x.uid)});return T.filter(id=>aoStaff(id))}
+function aoStaffIds(){const T=TEAM().filter(m=>m.status==="active"&&m.role!=="owner").map(m=>m.id);AOD().filter(x=>x.k==="staff").forEach(x=>{if(!T.includes(x.uid)&&!aoIsOwner(x.uid)&&TEAM().some(m=>m.id===x.uid&&m.status==="active"))T.push(x.uid)});return T.filter(id=>aoStaff(id))}
 function aoRate(u,per){const t=today(),st=aoStaff(u);if(!st)return null;const T=parseD(t);let from=per==="week"?wkStartOf(t):per==="month"?t.slice(0,8)+"01":per==="quarter"?ymd(new Date(T.getFullYear(),Math.floor(T.getMonth()/3)*3,1)):t.slice(0,4)+"-01-01";
   const S=SH().filter(s=>s.uid===u).map(s=>s.in.slice(0,10)),first=S.length?S.reduce((a,b)=>a<b?a:b):null;if(!first)return null;if(first>from)from=first;if(from>t)return null;
   const days=[...new Set(S)].filter(d=>d>=from&&d<=t);let due=0,done=0;const D1=aoItems(st.pos,"daily");days.forEach(d=>D1.forEach(it=>{due++;if(aoMark(u,it,d))done++}));
@@ -1535,7 +1536,7 @@ P.aoItRm=d=>{const i=AOD().findIndex(y=>y.id===d.id);if(i<0)return;const [x]=AOD
 P.aoImp=()=>{const f=document.createElement("input");f.type="file";f.accept=".json,application/json";f.onchange=()=>{const x=f.files[0];if(!x)return;const r=new FileReader();r.onload=()=>{let j;try{j=JSON.parse(r.result)}catch(e){return toast("That file couldn’t be read.")}if(j.kind!=="ama-alpha-one")return toast("That isn’t an Alpha One import file.");
   const keep=AOD().filter(y=>y.k==="staff"||(y.k==="doc"&&String(y.id).startsWith("doc")&&!String(y.id).startsWith("doc-"))),add=[{id:"teams",k:"teams",list:j.teams},{id:"training",k:"training",...j.training},...(j.src?[{id:"src",k:"src",...j.src}]:[]),...j.positions,...j.items,...j.docs,...j.staff.map(s=>({id:"hint-"+aoNorm(s.name),k:"hint",...s}))];
   D.ao=[...keep,...add];save();render();toast(`Imported ${j.positions.length} positions, ${j.items.length} checklist items and ${j.docs.length} manual pages.`)};r.readAsText(x)};f.click()};
-V.aone=()=>{const boss=isBoss();if(!AO.tab)AO.tab=boss&&!aoStaff(tcMe())?"team":"today";if((!boss&&(AO.tab==="team"||AO.tab==="setup"))||(AO.tab==="owner"&&!tcBoss()))AO.tab="today";
+V.aone=()=>{const boss=isBoss();if(AOD().some(x=>x.k==="staff"&&aoIsOwner(x.uid))&&tcBoss()){D.ao=AOD().filter(x=>!(x.k==="staff"&&aoIsOwner(x.uid)));save()}if(!AO.tab)AO.tab=boss&&!aoStaff(tcMe())?"team":"today";if((!boss&&(AO.tab==="team"||AO.tab==="setup"))||(AO.tab==="owner"&&!tcBoss()))AO.tab="today";
   const tabs=[["today","Today"],...(boss?[["team","Team today"]]:[]),["manual","Manual & Kits"],...(tcBoss()?[["owner","Owner 🔒"]]:[]),...(boss?[["setup","Setup"]]:[])];
   const body=AO.tab==="owner"?owOwner():AO.tab==="team"?aoTeam():AO.tab==="manual"?aoManual():AO.tab==="setup"?aoSetup():aoToday();
   return ["Alpha One",`<div class="ptabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" data-a="aoTab" data-t="${k}" aria-selected="${k===AO.tab}">${l}</button>`).join("")}</div>${body}`]};
