@@ -3354,8 +3354,7 @@ function ptData(fid){const K=ptKids(fid),t=today(),emails=[...new Set(K.flatMap(
       agr:(s.agr||[]).filter(x=>!x.void).map(x=>({t:x.title,signed:x.signed||"",u:!x.signed&&x.tok?BK_SITE+"#s-"+x.tok:""})),
       inv:INV().filter(i=>i.sid===s.id&&!i.void&&invLeft(i)>0).map(i=>({no:i.no,t:invTitle(i),left:invLeft(i),due:i.due||i.date})),credit:crOf(s),
       frz:fz,leave:s.offPlan&&!s.offPlan.done?s.offPlan.date:"",
-      book:bcfg().types.filter(x=>x.on).map(x=>({n:x.name,ic:x.ic,u:BK_SITE+"#bk-"+x.id+"?"+ptQ(s)})),
-      forms:{freeze:stat(s)==="active"?pg("freeze"):"",inact:stat(s)!=="inactive"?pg("inact"):""}}};
+}};
   const ev=D.E.filter(e=>e.date>=t&&e.date<=addDays(t,60)).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,8).map(e=>({n:e.title,d:e.date,t:e.start||"",p:e.place||""}));
   const last=(K[0]&&K[0].last)||"";const parents={};K.forEach(s=>{if(s.email)parents[s.email.trim().toLowerCase()]=(s.parent||"").trim().split(/\s+/)[0];if(s.g2e)parents[s.g2e.trim().toLowerCase()]=(s.g2n||"").trim().split(/\s+/)[0]});
   return {emails,j:JSON.stringify({name:last?last+" family":"Your family",kids:K.map(kid),ev,parents,cyc0:D.cfg.cyc0||"",belts:BL().map(x=>({id:x.id,n:x.name,c:x.color,c2:x.color2||""})),phone:"(925) 895-9337"})}}

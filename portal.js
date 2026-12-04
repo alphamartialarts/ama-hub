@@ -55,22 +55,20 @@ function kidCard(k){const pct=k.req?Math.min(100,Math.round(k.cnt/k.req*100)):0,
 function weekList(F,lim){const L=[];(F.kids||[]).forEach(k=>{(k.classes||[]).forEach(c=>L.push({d:c.d,t:c.t,x:`${esc(c.n)}`,k:k.first}));(k.books||[]).forEach(b=>L.push({d:b.d,t:b.t,x:`⭐ ${esc(b.n)}`,k:k.first}))});(F.ev||[]).forEach(e=>{if(e.d<=ymd(new Date(Date.now()+7*864e5)))L.push({d:e.d,t:e.t,x:`🎉 ${esc(e.n)}`,k:""})});
   L.sort((a,b)=>(a.d+a.t).localeCompare(b.d+b.t));const multi=(F.kids||[]).length>1;
   return L.slice(0,lim||50).map(x=>`<div class="li"><span><b>${x.d===today()?"Today":fmt(x.d,{weekday:"short"})}</b> · ${x.x}${multi&&x.k?` <span class="mut">(${esc(x.k)})</span>`:""}</span><b>${t12(x.t)}</b></div>`).join("")||'<p class="mut small">Nothing this week.</p>'}
-function home(F){const bk=(F.kids||[]).find(k=>(k.book||[]).length);
-  return `${todo(F)}${(F.kids||[]).map(kidCard).join("")}<h3>This week</h3><div class="card">${weekList(F,6)}</div>${bk?`<button class="pbtn" data-a="tab" data-t="schedule">📅 Book a private or boost class</button>`:""}`}
+function home(F){
+  return `${todo(F)}${(F.kids||[]).map(kidCard).join("")}<h3>This week</h3><div class="card">${weekList(F,6)}</div>`}
 function progress(k,K){if(!k)return "";const m={};(k.att||[]).forEach(d=>{const x=d.slice(0,7);(m[x]||(m[x]=[])).push(d)});const mons=Object.keys(m).sort().reverse().slice(0,3);
   return `${kidTabs(K)}${kidCard(k)}<h3>Attendance</h3><div class="card">${mons.length?mons.map(x=>`<div class="mon"><b>${pD(x+"-01").toLocaleDateString("en-US",{month:"long"})}</b> <span class="mut small">${m[x].length} class${m[x].length>1?"es":""}</span><div class="dots">${m[x].slice().reverse().map(d=>`<span>${+d.slice(8)}</span>`).join("")}</div></div>`).join(""):'<p class="mut small">No classes yet.</p>'}</div>
   <h3>Belt history</h3><div class="card">${(k.hist||[]).map(h=>`<div class="li"><span class="bh">${beltBar(h)}${esc(h.n)}</span><span class="mut small">${fmt(h.d,{month:"short",year:"numeric"})}</span></div>`).join("")||'<p class="mut small">—</p>'}</div>`}
 function schedule(F){const K=F.kids||[];
-  return `<div class="card">${weekList(F)}</div>${K.map(k=>(k.books||[]).length||(k.book||[]).length?`<h3>${esc(k.first)} · book a time</h3><div class="card">${(k.book||[]).map(b=>`<a class="li lk" href="${esc(b.u)}"><span>${b.ic} ${esc(b.n)}</span><span>›</span></a>`).join("")}${(k.books||[]).length?`<p class="small mut" style="margin:8px 0 0">Booked: ${(k.books||[]).map(b=>`<a href="${HUB}#bm-${esc(b.id)}">${esc(b.n)} ${fmt(b.d)} ${t12(b.t)}</a>`).join(", ")}</p>`:""}</div>`:"").join("")}
+  return `<div class="card">${weekList(F)}</div>
   ${(F.ev||[]).length?`<h3>Coming up at Alpha</h3><div class="card">${F.ev.map(e=>`<div class="li"><span>🎉 ${esc(e.n)}</span><span class="mut small">${fmt(e.d,{weekday:"short",month:"short",day:"numeric"})}${e.t?" · "+t12(e.t):""}</span></div>`).join("")}</div>`:""}`}
 function more(F){const K=F.kids||[];
   const bills=K.flatMap(k=>(k.inv||[]).map(i=>`<div class="li"><span>#${i.no} · ${esc(i.t)} <span class="mut">(${esc(k.first)})</span></span><b class="red">${money(i.left)}</b></div>`)).join("");
   const cr=K.reduce((a,k)=>a+(+k.credit||0),0);
   const agr=K.flatMap(k=>(k.agr||[]).map(a=>a.u?`<a class="li lk" href="${esc(a.u)}"><span>${esc(a.t)} <span class="mut">(${esc(k.first)})</span></span><span class="tag r">Sign</span></a>`:`<div class="li"><span>${esc(a.t)} <span class="mut">(${esc(k.first)})</span></span><span class="tag g">Signed</span></div>`)).join("");
-  const req=K.flatMap(k=>[k.forms&&k.forms.freeze?`<a class="li lk" href="${esc(k.forms.freeze)}"><span>⏸️ Freeze ${esc(k.first)}’s membership</span><span>›</span></a>`:"",k.forms&&k.forms.inact?`<a class="li lk" href="${esc(k.forms.inact)}"><span>📝 End ${esc(k.first)}’s membership</span><span>›</span></a>`:""]).join("");
   return `<h3>💳 Billing</h3><div class="card">${bills||'<p class="mut small" style="margin:0">Nothing due. 🎉</p>'}${cr>0?`<div class="li"><span>Credit</span><b class="ok">${money(cr)}</b></div>`:""}<p class="mut small" style="margin:8px 0 0">Monthly tuition is still billed through Kicksite for now.</p></div>
   <h3>📄 Agreements</h3><div class="card">${agr||'<p class="mut small" style="margin:0">No agreements yet.</p>'}</div>
-  ${req?`<h3>📝 Requests</h3><div class="card">${req}</div>`:""}
   <h3>📞 Contact Alpha</h3><div class="card"><a class="li lk" href="tel:9258959337"><span>Call (925) 895-9337</span><span>›</span></a><a class="li lk" href="mailto:info@amatkdo.com"><span>Email info@amatkdo.com</span><span>›</span></a><div class="li"><span class="mut small">1919 2nd St, Livermore</span></div></div>
   <h3>👤 Account</h3><div class="card"><div class="li"><span class="small">Signed in as <b>${esc(ST.user.email||"")}</b></span></div><a class="li lk" href="#" data-a="reset"><span>Change password</span><span>›</span></a><a class="li lk" href="#" data-a="out"><span style="color:#b42318">Sign out</span><span>›</span></a></div>`}
 /* ---------- videos ---------- */
