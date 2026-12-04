@@ -161,15 +161,25 @@ const ymdOf = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2
 const addD = (s, n) => { const d = new Date(s + "T12:00:00"); d.setDate(d.getDate() + n); return ymdOf(d); };
 const firstName = (n) => String(n || "").trim().split(/\s+/)[0] || "";
 
+
+/* per booking type notifications (set in Booking → type → Notifications) */
+const BN_DEF = {
+  conf: (tr) => ({ sub: "Booked: {event_name} on {event_date} at {event_time}", body: "<p>Hi {parent_name},</p><p>You’re all set! {student_first}’s <b>{event_name}</b> is on <b>{event_date}</b> at <b>{event_time}</b>.</p><p>📍 {location}</p><p>{event_description}</p><p>See you soon!<br>Alpha Martial Arts</p>" }),
+  cancel: (tr) => ({ sub: "Cancelled: {event_name} on {event_date}", body: "<p>Hi {parent_name},</p><p>{student_first}’s <b>{event_name}</b> on {event_date} at {event_time} was cancelled.</p><p>Want a new time? Use the button below, or reply to this email.</p><p>Alpha Martial Arts</p>" }),
+  rem: (tr) => ({ on: true, hours: [24, 3], sub: "Reminder: {event_name} on {event_date} at {event_time}", body: "<p>Hi {parent_name},</p><p>This is a friendly reminder that {student_first}’s <b>{event_name}</b> is at <b>{event_time}</b> on <b>{event_date}</b>.</p><p>📍 {location}</p><p>See you soon!<br>Alpha Martial Arts</p>" }),
+  follow: (tr) => ({ on: tr, hours: 1, sub: tr ? "How did {student_first} like class?" : "Thanks for coming, {student_first}!", body: tr ? "<p>Hi {parent_name},</p><p>Thank you for bringing {student_first} to Alpha today! We hope {student_first} had a great time.</p><p>Ready to keep going? Just reply to this email or call us at (925) 895-9337 and we’ll help you pick the right program.</p><p>Alpha Martial Arts</p>" : "<p>Hi {parent_name},</p><p>Thanks for coming to {event_name} today! Keep practicing at home — see you in class.</p><p>Alpha Martial Arts</p>" }),
+};
+async function bkTypes() { try { const c = await db.doc("bookcfg/main").get(); return c.exists ? JSON.parse(c.data().j).types || [] : []; } catch (e) { return []; } }
+function bnOf(types, b, k) { const t = types.find((x) => x.id === b.type) || { lead: b.type === "trial" }; return { t, n: Object.assign({}, BN_DEF[k](!!t.lead), (t.notif || {})[k] || {}) }; }
+function bnVars(b, t) { return { student_name: b.kid, student_first: firstName(b.kid), parent_name: firstName(b.parent) || "there", event_name: b.tname, event_date: dLong(b.date), event_time: t12(b.start) + " – " + t12(b.end), location: "Alpha Martial Arts, 1919 2nd St, Livermore", event_description: (t && t.desc) || "" }; }
+const fillH = (s, v) => String(s || "").replace(/\{(\w+)\}/g, (m, k) => (v[k] != null ? esc(v[k]) : m));
+async function bnSend(key, b, id, k, types) { const { t, n } = bnOf(types, b, k); if ((k === "rem" || k === "follow") && !n.on) return; const v = bnVars(b, t);
+  const foot = k === "cancel" ? btn(SITE + "#bk-" + b.type, "Book a new time") : btn(SITE + "#bm-" + id, "Change or cancel");
+  await mailOut(key, b.email, subT(n.sub, v), fillH(n.body, v) + foot); }
+
 exports.bookingNew = onDocumentCreated({ document: "bookings/{id}", region: REGION }, async (ev) => {
   const b = ev.data && ev.data.data(); if (!b || b.status !== "booked") return; const id = ev.params.id;
-  let lead = b.type === "trial"; try { const c = await db.doc("bookcfg/main").get(); if (c.exists) { const t = (JSON.parse(c.data().j).types || []).find((x) => x.id === b.type); if (t) lead = !!t.lead; } } catch (e) {}
-  const a = await getAuto(lead ? "trial_booked" : "appt_booked"), v = { first_name: firstName(b.kid), parent_name: firstName(b.parent) || "there", booking: b.tname, date: dLong(b.date), time: t12(b.start) };
-  if (!(a && a.on === false)) {
-    const sub = a ? subT(a.sub, v) : `Booked: ${b.tname} · ${dLong(b.date)} at ${t12(b.start)}`;
-    const intro = a ? bodyHTML(a.body, v) : `<p>Hi ${first(b.parent)},</p><p>You’re booked! Here are the details for <b>${esc(b.kid)}</b>’s ${esc(b.tname.toLowerCase())}:</p>`;
-    await mailOut(`bk_${id}`, b.email, sub, `${intro}${when(b)}${btn(SITE + "#bm-" + id, "Change or cancel")}${a ? "" : "<p>See you soon!<br>Alpha Martial Arts</p>"}`);
-  }
+  await bnSend(`bk_${id}`, b, id, "conf", await bkTypes());
   await pushTo(await deskStaff(), { title: `📅 New booking · ${b.tname}`, body: `${b.kid} · ${new Date(b.date + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })} ${t12(b.start)}`, k: "h:booking" });
 });
 
@@ -177,22 +187,22 @@ exports.bookingChange = onDocumentWritten({ document: "bookings/{id}", region: R
   const a = ev.data.after.exists ? ev.data.after.data() : null, b = ev.data.before.exists ? ev.data.before.data() : null;
   if (!a || !b || b.status !== "booked" || a.status !== "cancelled") return; const id = ev.params.id;
   const moved = a.cBy === "family (rescheduled)", byFam = String(a.cBy || "").startsWith("family");
-  if (!moved) await mailOut(`bkx_${id}`, a.email, `Cancelled: ${a.tname} · ${dLong(a.date)}`,
-    `<p>Hi ${first(a.parent)},</p><p>${byFam ? "Your booking was cancelled:" : "We had to cancel this booking — sorry for the trouble:"}</p>${when(a)}${btn(SITE + "#bk-" + a.type, "Book a new time")}<p>Questions? Just reply to this email.<br>Alpha Martial Arts</p>`);
+  if (!moved) await bnSend(`bkx_${id}`, a, id, "cancel", await bkTypes());
   if (byFam) await pushTo(await deskStaff(), { title: moved ? `📅 Booking moved · ${a.tname}` : `📅 Booking cancelled · ${a.tname}`, body: `${a.kid} · was ${t12(a.start)} on ${new Date(a.date + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" })}`, k: "h:booking" });
 });
 
 const { onSchedule } = require("firebase-functions/v2/scheduler");
-exports.bookingRemind = onSchedule({ schedule: "every day 10:00", timeZone: "America/Los_Angeles", region: REGION }, async () => {
-  const a = await getAuto("remind"); if (a && a.on === false) return;
-  const tmr = addD(ymdOf(laNow()), 1);
-  const q = await db.collection("bookings").where("date", "==", tmr).get();
-  for (const d of q.docs) { const b = d.data(); if (b.status !== "booked" || b.rem) continue;
-    const v = { first_name: firstName(b.kid), parent_name: firstName(b.parent) || "there", booking: b.tname, date: dLong(b.date), time: t12(b.start) };
-    const sub = a ? subT(a.sub, v) : `Reminder: ${b.tname} tomorrow at ${t12(b.start)}`;
-    const intro = a ? bodyHTML(a.body, v) : `<p>Hi ${first(b.parent)},</p><p>Just a reminder — <b>${esc(b.kid)}</b> has a ${esc(b.tname.toLowerCase())} tomorrow:</p>`;
-    await mailOut(`bkr_${d.id}`, b.email, sub, `${intro}${when(b)}${btn(SITE + "#bm-" + d.id, "Change or cancel")}`);
-    await d.ref.update({ rem: 1 }); }
+exports.bookingRemind = onSchedule({ schedule: "every 15 minutes", timeZone: "America/Los_Angeles", region: REGION, timeoutSeconds: 120 }, async () => {
+  const now = laNow(), today = ymdOf(now), types = await bkTypes();
+  const q = await db.collection("bookings").where("date", ">=", addD(today, -1)).where("date", "<=", addD(today, 4)).get();
+  const at = (d, hm) => { const [h, m] = hm.split(":").map(Number); const x = new Date(d + "T00:00:00"); x.setHours(h, m, 0, 0); return x; };
+  for (const d of q.docs) { const b = d.data(); if (b.status !== "booked") continue;
+    const st = at(b.date, b.start), en = at(b.date, b.end), hrsTo = (st - now) / 36e5;
+    const { n: rem } = bnOf(types, b, "rem");
+    if (rem.on) for (const h of rem.hours || []) { if (hrsTo > 0 && hrsTo <= h && (b.at ? (st - new Date(b.at)) / 36e5 > h : true) && (await once(`bkr_${d.id}_${h}`))) await bnSend(`bkr_${d.id}_${h}`, b, d.id, "rem", types); }
+    const { n: fol } = bnOf(types, b, "follow"), since = (now - en) / 36e5;
+    if (fol.on && since >= (+fol.hours || 1) && since < (+fol.hours || 1) + 12 && (await once(`bkf_${d.id}`))) await bnSend(`bkf_${d.id}`, b, d.id, "follow", types);
+  }
 });
 
 exports.autoInquiry = onDocumentCreated({ document: "submissions/{id}", region: REGION }, async (ev) => {
