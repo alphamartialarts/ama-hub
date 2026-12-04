@@ -2181,11 +2181,11 @@ function billForm(s){const id=s.id,L=BIL.ln[id]||(BIL.ln[id]=[]),how=BIL.how[id]
   ${L.length?`<div class="bli disc"><span>Discount${sibs.length&&sibPct?` <a href="#" data-a="blSib" data-id="${id}" data-p="${sibPct}">family ${sibPct}%</a>`:""}</span><input class="inp p" type="number" min="0" step="0.01" data-in="blDisc" data-id="${id}" value="${disc||""}" placeholder="0.00" aria-label="Discount"><span></span></div>${crOf(s)>0?`<label class="bli crl"><span><input type="checkbox" data-ch="blCr" data-id="${id}" ${BIL.cr[id]?"checked":""}> Use credit <span class="mut sm">(${money2(crOf(s))} available)</span></span><b style="color:var(--ok)">${crU?"−"+money2(crU):""}</b><span></span></label>`:""}
   <div class="btot"><span>Total</span><b id="blTot">${money2(tot)}</b></div>
   <div class="blbl">How</div><div class="bhow">
-    <div class="o dis" aria-disabled="true"><span class="rd"></span><span>Charge card now<em>Turns on after the card processor is connected</em></span></div>
+    ${pmOf(s)?`<div class="o${how==="charge"?" on":""}" role="radio" tabindex="0" aria-checked="${how==="charge"}" data-a="blHow" data-id="${id}" data-h="charge"><span class="rd"></span><span>Charge ${esc(pmTxt(pmOf(s)))} now<em>Paid on the saved ${pmOf(s).type==="us_bank_account"?"bank account":"card"} · receipt from Stripe</em></span></div>`:`<div class="o dis" aria-disabled="true"><span class="rd"></span><span>Charge card now<em>Send a payment setup link first (Payment method above)</em></span></div>`}
     <div class="o${how==="invoice"?" on":""}" role="radio" tabindex="0" aria-checked="${how==="invoice"}" data-a="blHow" data-id="${id}" data-h="invoice"><span class="rd"></span><span>Send invoice<em>${s.email?"Email to "+esc(s.email):"No email on file — you can print it"} · due in <input class="inp dd" type="number" min="0" max="90" data-in="blDue" data-id="${id}" value="${BIL.due[id]??7}" aria-label="Days until due"> days</em></span></div>
     <div class="o${how==="person"?" on":""}" role="radio" tabindex="0" aria-checked="${how==="person"}" data-a="blHow" data-id="${id}" data-h="person"><span class="rd"></span><span>Paid in person<em>${how==="person"?`<select class="inp" data-ch="blMeth" data-id="${id}">${["Cash","Check","Card at desk","Zelle / Venmo"].map(x=>`<option ${BIL.meth[id]===x?"selected":""}>${x}</option>`).join("")}</select>`:"Cash, check or card at the desk — just record it"}</em></span></div></div>
   <input class="inp" style="margin-top:8px" data-in="blNote" data-id="${id}" value="${esc(BIL.note[id]||"")}" placeholder="Note for the family (optional)" aria-label="Note">
-  <button class="btn pri bgo" data-a="blGo" data-id="${id}">${how==="person"?"Record "+money2(tot)+" paid":"Create invoice · "+money2(tot)}</button>`:""}</div>`}
+  <button class="btn pri bgo" data-a="blGo" data-id="${id}">${how==="person"?"Record "+money2(tot)+" paid":how==="charge"?"Charge "+money2(tot):"Create invoice · "+money2(tot)}</button>`:""}</div>`}
 const blRe=()=>{const y=scrollY;render();scrollTo(0,y)};
 P.blF=d=>{BIL.f=d.f;blRe()};
 P.duesOn=()=>sheet(`<h3 style="font-size:22px">Track monthly tuition in AMA Hub?</h3><p>Turn this on when families stop paying through Kicksite. Then each student’s monthly dues show as due or paid here, and unpaid months appear in Past due invoices.</p><div class="row"><button class="btn" data-sx>Not yet</button><button class="btn pri sp" data-a="duesOnGo">Turn on</button></div>`);
@@ -2201,11 +2201,12 @@ IN.blDue=t=>{BIL.due[t.dataset.id]=Math.max(0,+t.value||0)};
 IN.blNote=t=>{BIL.note[t.dataset.id]=t.value};
 IN.blMeth=t=>{BIL.meth[t.dataset.id]=t.value};
 P.blGo=async d=>{const s=byId(d.id),L=(BIL.ln[d.id]||[]).filter(x=>x.n.trim()&&(+x.p||0)>=0);if(!L.length)return toast("Add at least one item with a name.");
-  const how=BIL.how[d.id]||"invoice",t=today(),i={id:uid("iv"),no:invNo(),sid:s.id,date:t,due:how==="person"?t:addDays(t,BIL.due[d.id]??7),items:L.map(x=>({n:x.n.trim(),q:+x.q||1,p:+x.p||0,...(x.mo?{mo:x.mo}:{})})),disc:+BIL.disc[d.id]||0,note:(BIL.note[d.id]||"").trim(),by:who(),at:nowTs()};if(BIL.cr[d.id]){const c=Math.min(crOf(s),Math.max(0,invSub(i)-i.disc));if(c>0)i.cr=c}
+  let how=BIL.how[d.id]||"invoice";if(how==="charge"&&!pmOf(s))how="invoice";const t=today(),i={id:uid("iv"),no:invNo(),sid:s.id,date:t,due:how==="person"||how==="charge"?t:addDays(t,BIL.due[d.id]??7),items:L.map(x=>({n:x.n.trim(),q:+x.q||1,p:+x.p||0,...(x.mo?{mo:x.mo}:{})})),disc:+BIL.disc[d.id]||0,note:(BIL.note[d.id]||"").trim(),by:who(),at:nowTs()};if(BIL.cr[d.id]){const c=Math.min(crOf(s),Math.max(0,invSub(i)-i.disc));if(c>0)i.cr=c}
   if(invTotal(i)<=0&&how==="person")return toast("The total is $0.");
   INV().push(i);if(i.cr)crAdd(s,-i.cr,`Used on invoice #${i.no}`);
   if(how==="person"){const mo=(i.items.find(x=>x.mo)||{}).mo;D.pays.push({id:uid("p"),sid:s.id,inv:i.id,amount:invTotal(i),date:t,method:BIL.meth[d.id]||"Cash",...(mo?{month:mo}:{})})}
   BIL.ln[d.id]=[];BIL.disc[d.id]=0;BIL.note[d.id]="";BIL.cr[d.id]=false;save();blRe();
+  if(how==="charge"){if(invTotal(i)<=0)return toast(`Invoice #${i.no} created.`);return P.invCharge({id:i.id})}
   if(how==="person")return toast(`Recorded ${money2(invTotal(i))} paid · Invoice #${i.no}.`);
   if(s.email&&mailLive()){await invMail(i);toast(`Invoice #${i.no} emailed to ${s.email}.`)}else{toast(`Invoice #${i.no} created.${s.email?" Email is off — turn it on in Settings, or print it.":" No email on file — print it."}`);invOpenSheet(i)}};
 
