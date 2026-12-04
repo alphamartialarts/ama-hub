@@ -51,3 +51,20 @@ h3 .belt{display:inline-block;width:22px;height:9px;margin:0 4px 1px 0;vertical-
 .spin{width:38px;height:38px;margin:18px auto 10px;border:4px solid #e4e6eb;border-top-color:var(--red);border-radius:50%;animation:pspin .8s linear infinite}
 .busy{pointer-events:none;opacity:.8}.busy::after{content:"";display:inline-block;width:14px;height:14px;margin-left:8px;vertical-align:-2px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:pspin .7s linear infinite}
 .pbtn:disabled::after{content:"";display:inline-block;width:14px;height:14px;margin-left:8px;vertical-align:-2px;border:2px solid #fff;border-right-color:transparent;border-radius:50%;animation:pspin .7s linear infinite}
+/* newsletter banner */
+.news{display:grid;gap:2px;position:relative;overflow:hidden;background:#111214;color:#fff;border-radius:18px;padding:18px 18px 16px;margin-bottom:12px;text-decoration:none}
+.news:after{content:"";position:absolute;right:-40px;top:-30px;width:70px;height:220px;background:linear-gradient(90deg,#0a51a6 0 50%,#d12028 50% 100%);transform:rotate(-36deg);opacity:.95}
+.news .nwk{font:700 11px Arial,sans-serif;letter-spacing:.16em;opacity:.7;position:relative}
+.news b{font:italic 900 23px Arial,sans-serif;text-transform:uppercase;position:relative}
+.news .nsub{font-size:13px;opacity:.8;position:relative}
+.news .ngo{margin-top:8px;justify-self:start;background:#fff;color:#111214;border-radius:999px;padding:6px 14px;font-weight:700;font-size:13px;position:relative}
+/* training focus */
+.focus .fnow{display:grid;gap:1px;margin-bottom:10px}.focus .fnow small{color:var(--red);font-weight:800;font-size:12px;letter-spacing:.04em;text-transform:uppercase}.focus .fnow b{font:italic 900 19px Arial,sans-serif}.focus .fnow span{color:var(--mut);font-size:13px}
+.fgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.fgrid span{border:1px solid var(--line);border-radius:10px;padding:6px 7px;font-size:11px;line-height:1.25;color:var(--mut);display:grid;gap:2px}.fgrid i{font-style:normal;font-weight:800;color:var(--ink);font-size:12px}
+.fgrid span.cur{border:2px solid var(--red);color:var(--ink)}.fgrid span.cur i{color:var(--red)}.fgrid span.nx{border:2px solid var(--blue)}.fgrid span.nx i{color:var(--blue)}
+/* schedule */
+.seg2,.dtabs{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}.seg2 button,.dtabs button{border:1px solid #dfe2e8;background:#fff;border-radius:999px;padding:7px 13px;font:700 13px inherit;font-family:inherit;color:var(--ink);cursor:pointer}.seg2 button.on,.dtabs button.on{background:#121318;color:#fff;border-color:#121318}
+.schc{padding:4px 0;overflow-x:auto}.sch{width:100%;border-collapse:collapse;font-size:13px}.sch th,.sch td{padding:9px 10px;text-align:left;border-top:1px solid #f1f2f5;vertical-align:top}.sch thead th{border-top:0;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
+.sch td.t{white-space:nowrap;font-weight:800;width:1%}.sch td small{display:block;color:var(--mut);font-size:11px}.sch td.tr{color:var(--red);font-weight:800}.sch td.me{background:#e3f6ea;color:var(--ok);font-weight:800;border-radius:6px}
+.schc>p{padding:12px 14px!important}
+.focus.mini{cursor:pointer;border-left:4px solid var(--red)}.focus.mini .fnow{margin:0}

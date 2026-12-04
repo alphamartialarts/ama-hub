@@ -3357,12 +3357,13 @@ function ptData(fid){const K=ptKids(fid),t=today(),emails=[...new Set(K.flatMap(
 }};
   const ev=D.E.filter(e=>e.date>=t&&e.date<=addDays(t,60)).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,8).map(e=>({n:e.title,d:e.date,t:e.start||"",p:e.place||""}));
   const last=(K[0]&&K[0].last)||"";const parents={};K.forEach(s=>{if(s.email)parents[s.email.trim().toLowerCase()]=(s.parent||"").trim().split(/\s+/)[0];if(s.g2e)parents[s.g2e.trim().toLowerCase()]=(s.g2n||"").trim().split(/\s+/)[0]});
-  return {emails,j:JSON.stringify({name:last?last+" family":"Your family",kids:K.map(kid),ev,parents,cyc0:D.cfg.cyc0||"",belts:BL().map(x=>({id:x.id,n:x.name,c:x.color,c2:x.color2||""})),phone:"(925) 895-9337"})}}
+  return {emails,j:JSON.stringify({name:last?last+" family":"Your family",kids:K.map(kid),ev,parents,cyc0:D.cfg.cyc0||"2026-10-19",news:D.cfg.newsUrl||"",belts:BL().map(x=>({id:x.id,n:x.name,c:x.color,c2:x.color2||""})),phone:"(925) 895-9337"})}}
 function ptSoon(){if(!CLOUD||!CS.ready||!isBossRole())return;clearTimeout(PT.timer);PT.timer=setTimeout(ptSync,4000)}
 async function ptSync(force){if(!CLOUD||!CS.ready||!isBossRole())return;try{if(!PT.cache){PT.cache={};const r=await FB.fs.getDocs(FB.fs.collection(FB.db,"fam"));r.docs.forEach(x=>PT.cache[x.id]=x.data().j)}
   const fids=[...new Set(D.S.filter(s=>s.pfam&&s.portal).map(s=>s.pfam))];
   for(const fid of fids){const x=ptData(fid);if(!x.emails.length)continue;if(force!==fid&&PT.cache[fid]===x.j)continue;await FB.fs.setDoc(fdoc("fam",fid),{emails:x.emails,j:x.j,at:Date.now()});PT.cache[fid]=x.j}}catch(e){console.warn("portal sync",e)}}
 async function ptLinks(){if(!CLOUD)return {};try{const r=await FB.fs.getDocs(FB.fs.collection(FB.db,"plink"));const m={};r.docs.forEach(x=>{const v=x.data();(m[v.fam]||(m[v.fam]=[])).push(Object.assign({uid:x.id},v))});PT.links=m;return m}catch(e){return {}}}
+IN.ptNews=x=>{const v=x.value.trim();if(v&&!/^https?:\/\//.test(v))return toast("Please paste a full link starting with https://");D.cfg.newsUrl=v;save();toast("Newsletter link saved for all families.")};
 P.ptOpen=async d=>{const s=byId(d.id),em=ptEmails(s);sheet(`<p class="mut">Loading…</p>`);if(s.pfam&&s.portal)ptSync(s.pfam).catch(()=>{});const L=s.pfam?((await ptLinks())[s.pfam]||[]):[];if(!byId(d.id))return;
   const kids=s.pfam?ptKids(s.pfam):[s];
   sheet(`<div class="ch"><h2>📲 Family portal</h2><button class="btn sm" data-sx>Close</button></div>
@@ -3370,6 +3371,7 @@ P.ptOpen=async d=>{const s=byId(d.id),em=ptEmails(s);sheet(`<p class="mut">Loadi
   ${em.length?`<div class="list">${em.map(e=>{const l=L.find(x=>x.email===e);return `<div class="li"><div class="t"><b>${esc(e)}</b><small>${l?`✅ Joined ${fmtD(new Date(l.at).toISOString().slice(0,10),{month:"short",day:"numeric"})}${l.last?" · last opened "+fmtD(new Date(l.last).toISOString().slice(0,10),{month:"short",day:"numeric"}):""}`:s.portal&&s.portal.inv?"Invited "+fmtD(s.portal.inv.slice(0,10),{month:"short",day:"numeric"})+" · not joined yet":"Not invited"}</small></div></div>`}).join("")}</div>`:`<p class="err">No email on file. Add the parent’s email with Edit first.</p>`}
   ${kids.length>1?`<p class="sm" style="margin:8px 0 0">One login shows: <b>${kids.map(k=>esc(k.first)).join(", ")}</b></p>`:""}
   <p class="mut sm" style="margin:8px 0 0">Second parent? Add their email as Guardian 2 in Edit → More details.</p>
+  ${isBoss()?`<label class="sm" style="display:grid;gap:4px;margin-top:12px;font-weight:600">Newsletter link (banner on every family’s portal home)<input data-ch="ptNews" value="${esc(D.cfg.newsUrl||"https://claude.ai/artifact/5VL8vtehC2iWxLd9MF1gNM")}" placeholder="https://…"></label>`:""}
   <div class="row" style="margin-top:12px;flex-wrap:wrap">${em.length?`<button class="btn pri" data-a="ptInvite" data-id="${s.id}">${s.portal&&s.portal.inv?"Send invite again":"Send invite"}</button><button class="btn" data-a="ptCopy" data-id="${s.id}">Copy invite link</button>`:""}${L.length?`<button class="btn ghost sp" style="color:var(--red)" data-a="ptOut" data-id="${s.id}">Sign out all devices</button>`:""}</div>`)};
 async function ptMakeInv(s,email){const t=tok();await FB.fs.setDoc(fdoc("pinv",t),{email,fam:s.pfam,exp:Date.now()+7*864e5,used:false,by:CS.user?.uid||"",at:Date.now()});return PORTAL_URL+"#i="+t}
 P.ptInvite=async d=>{const s=byId(d.id),em=ptEmails(s);if(!em.length)return;if(!CLOUD)return toast("Invites work in the live app.");
@@ -3386,12 +3388,12 @@ P.ptOut=async d=>{const s=byId(d.id),el=document.querySelector('[data-a="ptOut"]
 /* ==== Practice videos (staff side). Families watch them in the Family Portal. ==== */
 const VTOP=[["poomsae","Poomsae (forms)"],["oss","One-step sparring"],["sparring","Sparring"],["ht","Hand techniques"],["sd","Self-defense"],["td","Target drills"],["kicks","Kicks"],["falling","Falling techniques"],["review","Review & testing"],["other","Other"]];
 const VWEEK={1:["oss","sparring"],2:["ht","sd"],3:["poomsae","td"],4:["oss","sparring"],5:["ht","sd"],6:["poomsae","td"],7:["falling"],8:["review"]};
-const VWNAME={1:"O.S.S & Sparring",2:"Hand techniques & Self-defense",3:"Poomsae & Target drills",4:"O.S.S & Sparring",5:"Hand techniques & Self-defense",6:"Poomsae & Target drills",7:"Falling techniques",8:"Review & Belt testing"};
+const VWNAME={1:"One Step Sparring & Sparring",2:"Hand Technique & Self Defense",3:"Poomsae & Target Drill",4:"One Step Sparring & Sparring",5:"Hand Technique & Self Defense",6:"Poomsae & Target Drill",7:"Falling Technique",8:"Review & Belt Testing"};
 const vTop=k=>(VTOP.find(x=>x[0]===k)||[,k])[1];
 const VIDS=()=>D.pvid||(D.pvid=[]);
 const ytId=u=>{const m=String(u||"").match(/(?:youtu\.be\/|v=|\/shorts\/|\/embed\/|\/live\/)([\w-]{11})/);return m?m[1]:""};
 const ytThumb=id=>id?`https://i.ytimg.com/vi/${id}/mqdefault.jpg`:"";
-const vWeek=d=>{const s=D.cfg.cyc0;if(!s)return 0;const n=Math.floor((parseD(d||today())-parseD(s))/(7*864e5));return n<0?0:(n%8)+1};
+const vWeek=d=>{const s=D.cfg.cyc0||"2026-10-19";const n=Math.floor((parseD(d||today())-parseD(s))/(7*864e5));return n<0?0:(n%8)+1};
 const VV={belt:"",ed:null,prac:null,un:null};
 function vPracStart(){if(VV.un||!CLOUD)return;VV.prac=[];VV.un=FB.fs.onSnapshot(FB.fs.query(FB.fs.collection(FB.db,"practice"),FB.fs.where("d",">=",addDays(today(),-60))),s=>{s.docChanges().forEach(x=>{const i=VV.prac.findIndex(p=>p.id===x.doc.id);if(x.type==="removed"){if(i>=0)VV.prac.splice(i,1);return}const v=Object.assign({id:x.doc.id},x.doc.data());if(i>=0)VV.prac[i]=v;else VV.prac.push(v)});if(view==="videos"&&!VV.ed)try{render()}catch(e){}},()=>{})}
 const vPrac=()=>CLOUD?(VV.prac||[]):(D.prac||[]);

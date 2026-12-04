@@ -56,12 +56,30 @@ function weekList(F,lim){const L=[];(F.kids||[]).forEach(k=>{(k.classes||[]).for
   L.sort((a,b)=>(a.d+a.t).localeCompare(b.d+b.t));const multi=(F.kids||[]).length>1;
   return L.slice(0,lim||50).map(x=>`<div class="li"><span><b>${x.d===today()?"Today":fmt(x.d,{weekday:"short"})}</b> · ${x.x}${multi&&x.k?` <span class="mut">(${esc(x.k)})</span>`:""}</span><b>${t12(x.t)}</b></div>`).join("")||'<p class="mut small">Nothing this week.</p>'}
 function home(F){
-  return `${todo(F)}${(F.kids||[]).map(kidCard).join("")}<h3>This week</h3><div class="card">${weekList(F,6)}</div>`}
+  return `${todo(F)}${newsBox(F)}${focusBox(F,1)}${(F.kids||[]).map(kidCard).join("")}<h3>This week</h3><div class="card">${weekList(F,6)}</div>`}
 function progress(k,K){if(!k)return "";const m={};(k.att||[]).forEach(d=>{const x=d.slice(0,7);(m[x]||(m[x]=[])).push(d)});const mons=Object.keys(m).sort().reverse().slice(0,3);
   return `${kidTabs(K)}${kidCard(k)}<h3>Attendance</h3><div class="card">${mons.length?mons.map(x=>`<div class="mon"><b>${pD(x+"-01").toLocaleDateString("en-US",{month:"long"})}</b> <span class="mut small">${m[x].length} class${m[x].length>1?"es":""}</span><div class="dots">${m[x].slice().reverse().map(d=>`<span>${+d.slice(8)}</span>`).join("")}</div></div>`).join(""):'<p class="mut small">No classes yet.</p>'}</div>
   <h3>Belt history</h3><div class="card">${(k.hist||[]).map(h=>`<div class="li"><span class="bh">${beltBar(h)}${esc(h.n)}</span><span class="mut small">${fmt(h.d,{month:"short",year:"numeric"})}</span></div>`).join("")||'<p class="mut small">—</p>'}</div>`}
+const AP="By appointment only";
+const SCH={2026:{mw:[["3:30–4:10p",["Boost / Private",AP]],["4:10–4:50p","Little Alpha","Alpha Warrior"],["4:55–5:35p","Intermediate","Advanced Plus"],["5:40–6:20p","B.B.C 1","Advanced"],["6:25–7:05p","Alpha Warrior + Little Alpha","Trials"],["7:10–8:00p",["Fitness"]]],
+  tt:[["3:30–4:10p",["Boost / Private",AP]],["4:10–4:50p","Alpha Warrior","Little Alpha"],["4:55–5:35p","Advanced","Trials"],["5:40–6:20p","Little Alpha","Alpha Warrior"],["6:25–7:05p","Intermediate","Advanced Plus"],["7:10–8:00p","Teen & Adult","B.B.C 2"]],
+  fri:"Friday is for one of these, depending on the week: Poomsae Team practice · Parents’ Night Out · Advanced belt testing · Special events",
+  sat:[["9:30–10:10a","Leadership","L.A + A.W"],["10:10–10:50a",["Demonstration Team"]],["10:50–11:00a",["Mentoring Time"]],["11:00–11:40a",["Leadership +"]],["1:30–3:00p",["Birthday Party"]],["TBA",["Black Belt Testing"]]]},
+ 2027:{mw:[["3:30–4:10p",["Boost / Private",AP]],["4:10–4:50p","Little Alpha","Alpha Warrior"],["4:55–5:35p","Advanced Plus","Trials"],["5:40–6:20p","Intermediate","Advanced"],["6:25–7:05p","Alpha Warrior + Little Alpha","Special Team (coming soon)"],["7:10–8:00p",["B.B.C 1"]]],
+  tt:[["3:30–4:10p",["Boost / Private",AP]],["4:10–4:50p","Alpha Warrior","Little Alpha"],["4:55–5:35p","Advanced","Intermediate"],["5:40–6:20p","Little Alpha","Alpha Warrior"],["6:25–7:05p","Trials","Advanced Plus"],["7:10–8:00p","Teen & Adult","B.B.C 2"]],
+  fri:[["4:00–6:00p","Beast Poomsae Team","Special Team (coming soon)"]],
+  sat:[["9:30–10:10a","Leadership","L.A + A.W"],["10:10–10:50a",["Demonstration Team"]],["10:50–11:00a",["Mentoring Time"]],["11:00–11:40a",["Leadership +"]],["1:30–3:00p",["Birthday Party"]],["TBA",["Black Belt Testing"]]]}};
+const short=p=>({"Alpha Intermediate":"Intermediate","Alpha Advanced":"Advanced","Alpha Advanced Plus":"Advanced Plus","Black Belt Club":"B.B.C","Little Alpha":"Little Alpha","Alpha Warrior":"Alpha Warrior","Teen & Adult":"Teen & Adult","Fitness":"Fitness"})[p]||p;
+const mine=(cell,F)=>(F.kids||[]).some(k=>{const sp=short(k.prog);return sp&&(cell===sp||(sp==="B.B.C"&&cell.startsWith("B.B.C"))||cell.split(" + ").includes(sp))});
+function schedTable(rows,F){return `<table class="sch"><thead><tr><th>Time</th><th>Mat 1</th><th>Mat 2</th></tr></thead><tbody>${rows.map(r=>{const c=x=>`<td class="${x==="Trials"?"tr":""}${mine(x,F)?" me":""}">${esc(x)}</td>`;return Array.isArray(r[1])?`<tr><td class="t">${r[0]}</td><td colspan="2" class="${mine(r[1][0],F)?"me":""}">${esc(r[1][0])}${r[1][1]?`<small>${esc(r[1][1])}</small>`:""}</td></tr>`:`<tr><td class="t">${r[0]}</td>${c(r[1])}${c(r[2])}</tr>`}).join("")}</tbody></table>`}
+function schedBox(F){const y=ST.sy||(today()>="2027-01-01"?"2027":"2026"),d=ST.sd||({1:"mw",3:"mw",2:"tt",4:"tt",5:"fri",6:"sat"}[new Date().getDay()]||"mw"),S=SCH[y],v=S[d];
+  return `<h3>🗓️ Class schedule</h3><div class="seg2">${["2026","2027"].map(x=>`<button data-a="sy" data-y="${x}" class="${x===y?"on":""}">${x}${x==="2027"?" · from Jan":""}</button>`).join("")}</div>
+  <div class="dtabs">${[["mw","Mon / Wed"],["tt","Tue / Thu"],["fri","Fri"],["sat","Sat"]].map(([k,l])=>`<button data-a="sd" data-d="${k}" class="${k===d?"on":""}">${l}</button>`).join("")}</div>
+  <div class="card schc">${typeof v==="string"?`<p class="small" style="margin:0">${esc(v)}</p>`:schedTable(v,F)}</div>${(F.kids||[]).length?'<p class="small mut" style="margin:-4px 2px 0">Your kids’ classes are highlighted.</p>':""}`}
+function focusBox(F,mini){const w=week(F),nx=w%8+1;if(mini)return `<div class="card focus mini" data-a="tab" data-t="schedule"><div class="fnow"><small>🎯 Training focus · Week ${w} of 8</small><b>${esc(VWNAME[w])}</b><span>Next week: ${esc(VWNAME[nx])}</span></div></div>`;return `<h3>🎯 Training focus</h3><div class="card focus"><div class="fnow"><small>This week · Week ${w} of 8</small><b>${esc(VWNAME[w])}</b><span>Next: ${esc(VWNAME[nx])}</span></div><div class="fgrid">${[1,2,3,4,5,6,7,8].map(i=>`<span class="${i===w?"cur":i===nx?"nx":""}"><i>${i}</i>${esc(VWNAME[i])}</span>`).join("")}</div><p class="small mut" style="margin:8px 0 0">Classes follow an 8-week cycle that ends with belt testing.</p></div>`}
+function newsBox(F){const u=F.news||"https://claude.ai/artifact/5VL8vtehC2iWxLd9MF1gNM";return `<a class="news" href="${esc(u)}" target="_blank" rel="noopener"><span class="nwk">ALPHA WEEKLY</span><b>This week at Alpha</b><span class="nsub">Events, belt testing & news</span><span class="ngo">Read the newsletter →</span></a>`}
 function schedule(F){const K=F.kids||[];
-  return `<div class="card">${weekList(F)}</div>
+  return `<div class="card">${weekList(F)}</div>${schedBox(F)}${focusBox(F)}
   ${(F.ev||[]).length?`<h3>Coming up at Alpha</h3><div class="card">${F.ev.map(e=>`<div class="li"><span>🎉 ${esc(e.n)}</span><span class="mut small">${fmt(e.d,{weekday:"short",month:"short",day:"numeric"})}${e.t?" · "+t12(e.t):""}</span></div>`).join("")}</div>`:""}`}
 function more(F){const K=F.kids||[];
   const bills=K.flatMap(k=>(k.inv||[]).map(i=>`<div class="li"><span>#${i.no} · ${esc(i.t)} <span class="mut">(${esc(k.first)})</span></span><b class="red">${money(i.left)}</b></div>`)).join("");
@@ -74,9 +92,9 @@ function more(F){const K=F.kids||[];
 /* ---------- videos ---------- */
 const VTOP={poomsae:"Poomsae (forms)",oss:"One-step sparring",sparring:"Sparring",ht:"Hand techniques",sd:"Self-defense",td:"Target drills",kicks:"Kicks",falling:"Falling techniques",review:"Review & testing",other:"Other"};
 const VWEEK={1:["oss","sparring"],2:["ht","sd"],3:["poomsae","td"],4:["oss","sparring"],5:["ht","sd"],6:["poomsae","td"],7:["falling"],8:["review"]};
-const VWNAME={1:"O.S.S & Sparring",2:"Hand techniques & Self-defense",3:"Poomsae & Target drills",4:"O.S.S & Sparring",5:"Hand techniques & Self-defense",6:"Poomsae & Target drills",7:"Falling techniques",8:"Review & Belt testing"};
+const VWNAME={1:"One Step Sparring & Sparring",2:"Hand Technique & Self Defense",3:"Poomsae & Target Drill",4:"One Step Sparring & Sparring",5:"Hand Technique & Self Defense",6:"Poomsae & Target Drill",7:"Falling Technique",8:"Review & Belt Testing"};
 const ytId=u=>{const m=String(u||"").match(/(?:youtu\.be\/|v=|\/shorts\/|\/embed\/|\/live\/)([\w-]{11})/);return m?m[1]:""};
-const week=F=>{if(!F.cyc0)return 0;const n=Math.floor((pD(today())-pD(F.cyc0))/(7*864e5));return n<0?0:(n%8)+1};
+const week=F=>{const c=F.cyc0||"2026-10-19";const n=Math.floor((pD(today())-pD(c))/(7*864e5));return ((n%8)+8)%8+1};
 const live=(q,map,cb)=>{const M=new Map();return FB.fs.onSnapshot(q,s=>{s.docChanges().forEach(x=>{if(x.type==="removed")M.delete(x.doc.id);else{const v=map(x.doc);if(v)M.set(x.doc.id,v)}});cb([...M.values()])},()=>{})};
 function vStart(fam){if(!ST.vun)ST.vun=live(FB.fs.collection(FB.db,"pvideos"),d=>{try{return JSON.parse(d.data().j)}catch(e){return null}},L=>{ST.vids=L;if(ST.fam&&ST.tab==="videos")draw()});
   if(!ST.pun)ST.pun=live(FB.fs.query(FB.fs.collection(FB.db,"practice"),FB.fs.where("fam","==",fam)),d=>Object.assign({id:d.id},d.data()),L=>{ST.prac=L;if(ST.fam&&ST.tab==="videos")draw()})}
@@ -108,6 +126,8 @@ document.addEventListener("click",async e=>{const b=e.target.closest("[data-a]")
   else if(a==="vback"){e.preventDefault();ST.vid=null;draw()}
   else if(a==="prac"){e.preventDefault();practice(b)}
   else if(a==="kid"){ST.kid=+b.dataset.i;draw()}
+  else if(a==="sy"){ST.sy=b.dataset.y;const y=scrollY;draw();scrollTo(0,y)}
+  else if(a==="sd"){ST.sd=b.dataset.d;const y=scrollY;draw();scrollTo(0,y)}
   else if(a==="out"||a==="toLogin"){e.preventDefault();if(ST.un)ST.un();ST.un=null;[ST.vun,ST.pun].forEach(u=>{try{u&&u()}catch(x){}});ST.vun=ST.pun=null;ST.vids=[];ST.prac=[];ST.vid=null;ST.fam=null;ST.inv=null;history.replaceState(null,"",location.pathname);await FB.au.signOut(FB.auth);loginView()}
   else if(a==="google"){e.preventDefault();const er=$("#er");b.classList.add("busy");try{const p=new FB.au.GoogleAuthProvider();if(ST.inv)p.setCustomParameters({login_hint:ST.inv.email});await FB.au.signInWithPopup(FB.auth,p)}catch(x){if(ST.inv&&x&&x.msg)return inviteErr(x);if(er)er.textContent=errMsg(x)}b.classList.remove("busy")}
   else if(a==="forgot"||a==="reset"){e.preventDefault();const em=a==="reset"?ST.user.email:(document.querySelector('#lf [name=e]')||{}).value;if(!em){$("#er").textContent="Type your email above first.";return}
