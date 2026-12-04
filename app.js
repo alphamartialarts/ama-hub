@@ -1256,6 +1256,11 @@ P.lMv=d=>{const arr=D.cfg[d.k],i=+d.i,j=i+(+d.n);if(j<0||j>=arr.length)return;[a
 V.settings=()=>{const cnt=(k,v)=>k==="programs"?D.S.filter(s=>s.prog===v).length:k==="groups"?D.S.filter(s=>(s.groups||[]).includes(v)).length:D.S.filter(s=>s.mem===v).length;
   const media=D.media;
   return ["Settings",`<div class="grid2"><div class="col">
+  <div class="card"><div class="ch"><h2>Email</h2>${mailLive()?'<span class="tag g">Connected</span>':'<span class="tag n">Not connected</span>'}</div><div class="form">
+    <label class="chk"><input type="checkbox" data-ch="cfgBool" data-k="mailOn" ${D.cfg.mailOn?"checked":""} ${CLOUD?"":"disabled"}> Email sending is set up (Brevo + Firebase “Trigger Email”)</label>
+    <div class="two"><label>Sends from<input value="${esc(D.cfg.mailFrom||"info@amatkdo.com")}" data-ch="cfgText" data-k="mailFrom"></label><label>Replies go to<input value="${esc(D.cfg.replyTo||"info@amatkdo.com")}" data-ch="cfgText" data-k="replyTo"></label></div>
+    <p class="mut sm" style="margin:0">“Sends from” is just a reminder here — the real sender is set in the Firebase extension.</p>
+    ${mailLive()?'<button class="btn" data-a="mailTest">Send me a test email</button>':""}</div></div>
   ${listCard("programs")}${listCard("mems")}${listCard("groups")}${listCard("sources")}<div class="card"><div class="ch"><h2>Agreements</h2></div><p class="mut sm" style="margin:0">Agreement templates now live on the <a href="#agreements">Agreements</a> page.</p></div>
   </div><div class="col">
   <div class="card"><div class="ch"><h2>Belts</h2><button class="btn sm" data-a="beltEd">Edit</button></div><div class="bstrip">${BL().map(b=>`<span title="${esc(b.name)}" style="background:${bBg(b.id)}"></span>`).join("")}</div><p class="mut sm" style="margin:8px 0 0">${BL().length} belts · ${esc(BL()[0]?.name||"")} → ${esc(BL()[BL().length-1]?.name||"")}. Change the order, colors and classes needed for each belt.</p></div>
@@ -1301,7 +1306,7 @@ P.resetGo=()=>{const keep={team:D.team,code:D.cfg.kioskCode};D=seed();migrate();
 /* ================= MESSAGES (email) ================= */
 const M={sel:["st:active"],pick:false,file:"",sms:false,later:false,hist:"all",editing:null,sub:"",body:"",smsTx:"",when:""};
 V.messages=()=>["Messages",`<div class="mail">
-  <p class="mut sm" style="margin:0">Prototype: emails are saved to History but not really sent yet.</p>
+  <p class="mut sm" style="margin:0">${mailLive()?"Emails send from "+esc(D.cfg.mailFrom||"info@amatkdo.com")+". Replies go to "+esc(D.cfg.replyTo||"info@amatkdo.com")+".":"Email sending isn’t connected yet — messages are saved to History only. Owner: Settings → Email."}</p>
   <div class="mcard">
     <div class="mrow"><span class="lab">To</span><div class="to" id="mTo"></div></div><p class="cnt" id="mCnt"></p><div class="pick" id="mPick"></div>
     <div class="mrow"><label for="mSub">Subject</label><input type="text" id="mSub" maxlength="255" placeholder="What’s this email about?" data-in="mSub"></div>
@@ -1360,7 +1365,22 @@ function mShow(send){const r=recips(),body=cleanHTML(M.body),probs=[];
   ${M.sms&&M.smsTx.trim()?`<div class="mut sm">💬 Text: “${esc(M.smsTx.trim())}”</div>`:""}
   ${send?`<div class="row"><button class="btn sp" data-sx>Back</button><button class="btn pri" data-a="mGo" data-go>${M.later?"Schedule":"Send now"}</button></div><p class="mut sm" style="margin:0">Prototype: saves to History only.</p>`:""}`)}
 P.mPrev=()=>mShow(false);P.mSend=()=>mShow(true);
-P.mGo=()=>{const st=M.later?"sched":"sent";mSave(st);closeSheet();mClear();toast(st==="sent"?"Saved to History as sent (prototype).":"Scheduled (prototype).")};
+/* ---- real email (Firebase "Trigger Email" extension + Brevo SMTP) ---- */
+const mailLive=()=>CLOUD&&!!D.cfg.mailOn;
+const mailKey=e=>e.toLowerCase().replace(/[^a-z0-9]/g,"_").slice(0,80);
+function mailHTML(m,fam){const site=location.origin+location.pathname.replace(/[^/]*$/,"");
+  return `<div style="background:#f4f5f7;padding:24px 12px;font-family:Arial,Helvetica,sans-serif"><div style="max-width:600px;margin:0 auto;background:#fff;border-radius:12px;overflow:hidden"><div style="background:#0d0d0f;padding:16px 24px;text-align:center"><img src="${site}logo.png" alt="Alpha Martial Arts" width="56" height="56" style="border-radius:50%;background:#fff"></div><div style="padding:24px;color:#121318;font-size:15px;line-height:1.6">${m.body}</div><div style="padding:16px 24px;border-top:1px solid #e4e6eb;color:#646a78;font-size:12px;text-align:center">Alpha Martial Arts · 1919 2nd St, Livermore, CA · (925) 895-9337 · info@amatkdo.com</div></div></div>`}
+async function mailSend(m){const r=recips_for(m),fams=r.fams.filter(f=>f.email);let ok=0,fail=0;
+  for(const f of fams){try{await FB.fs.setDoc(fdoc("outbox",m.id+"_"+mailKey(f.email)),{to:f.email,replyTo:D.cfg.replyTo||"info@amatkdo.com",message:{subject:m.sub||"(no subject)",html:mailHTML(m,f)},by:CS.user?CS.user.uid:"",at:nowTs()});ok++}catch(e){fail++}}
+  return {ok,fail}}
+function recips_for(m){const keep=M.sel;M.sel=m.sel;try{return recips()}finally{M.sel=keep}}
+async function mailDue(){if(!mailLive()||!CS.ready)return;const now=new Date();for(const m of D.mail.filter(x=>x.status==="sched"&&x.when&&new Date(x.when)<=now)){m.status="sent";m.at=nowTs();save();const r=await mailSend(m);m.n=r.ok;save();if(view==="messages")mHist()}}
+setInterval(()=>{try{mailDue()}catch(e){}},60000);
+P.mailTest=async()=>{const to=(CS.user&&CS.user.email)||"";if(!to)return toast("Sign in first.");try{await FB.fs.setDoc(fdoc("outbox","test_"+Date.now()),{to,replyTo:D.cfg.replyTo||"info@amatkdo.com",message:{subject:"AMA Hub test email",html:mailHTML({body:"<p>It works! 🎉 AMA Hub can send email now.</p>"})},by:CS.user.uid,at:nowTs()});toast("Test email sent to "+to+". Check your inbox (and spam) in a minute.")}catch(e){toast("Couldn’t send — check the Firebase rules for “outbox”.")}};
+P.mGo=async()=>{const st=M.later?"sched":"sent";mSave(st);const m=D.mail[0];closeSheet();mClear();
+  if(!mailLive())return toast(st==="sent"?"Saved to History (email sending isn’t connected yet).":"Scheduled — it will send once email is connected.");
+  if(st==="sched")return toast("Scheduled. It sends when any staff device has AMA Hub open at that time.");
+  toast("Sending…");const r=await mailSend(m);m.n=r.ok;save();mHist();toast(r.fail?`Sent to ${r.ok} families · ${r.fail} failed. Try again for the rest.`:`Sent to ${r.ok} famil${r.ok===1?"y":"ies"}.`)};
 P.mDraft=()=>{mSave("draft");toast("Draft saved.")};
 P.mClear=()=>{mClear();toast("Cleared.")};
 function mSave(st){const r=recips();const m={id:M.editing||uid("m"),status:st,sel:M.sel.slice(),sub:M.sub.trim(),body:cleanHTML(M.body),file:M.file,sms:M.sms?M.smsTx.trim():"",when:M.later?M.when:"",at:nowTs(),n:r.fams.filter(f=>f.email).length};
@@ -1589,7 +1609,7 @@ function listenCol(k,c){return FB.fs.onSnapshot(FB.fs.collection(FB.db,c),snap=>
 function teamMirror(){D.team=[...Object.entries(CS.staffDocs).map(([id,x])=>Object.assign({id},x)),...Object.entries(CS.invites).map(([id,x])=>({id:"inv-"+id,token:id,name:x.name||"",email:x.email,role:x.role,status:"invited",invited:x.invited,by:x.by}))]}
 function autoLeads(){if(!CS.staff)return;let n=0;(D.subs||[]).forEach(s=>{const f=formOf(s.formId);if(f&&f.toLead&&!s.leadId&&!s.leadDone){toLead(s);s.leadDone=1;n++}});if(n)save()}
 function cloudStep(){if(CS.ready||!CS.staff)return;if(!CS.loaded.has("config")||!CS.loaded.has("students")||!CS.loaded.has("staff"))return;
-  CS.ready=true;migrate();if(isBossRole())save();if(CS.pw){const m=me(),p=CS.pw;CS.pw=null;if(m)unlockKey(m,p).catch(()=>{})}route()}
+  CS.ready=true;migrate();setTimeout(()=>{try{mailDue()}catch(e){}},3000);if(isBossRole())save();if(CS.pw){const m=me(),p=CS.pw;CS.pw=null;if(m)unlockKey(m,p).catch(()=>{})}route()}
 function stopListen(){CS.unsub.forEach(u=>{try{u()}catch(e){}});CS.unsub=[];CS.base={};CS.loaded=new Set();CS.staffDocs={};CS.invites={}}
 async function loadUser(user){stopListen();D=emptyD();CS.ready=false;
   let snap;try{snap=await FB.fs.getDoc(fdoc("staff",user.uid))}catch(e){snap=null}

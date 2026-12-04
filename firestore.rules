@@ -110,6 +110,16 @@ service cloud.firestore {
       allow update: if false;
     }
 
+    // Outgoing email: staff create, the "Trigger Email" extension sends it
+    match /outbox/{id} {
+      allow create: if isStaff()
+        && request.resource.data.keys().hasOnly(["to", "replyTo", "message", "by", "at"])
+        && request.resource.data.to is string
+        && request.resource.data.message.html.size() < 400000;
+      allow read, delete: if isStaff();
+      allow update: if false;
+    }
+
     // Everything else staff work with
     match /{col}/{id} {
       allow read, delete: if isStaff()
