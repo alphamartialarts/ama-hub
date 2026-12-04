@@ -474,10 +474,7 @@ function profileView(s){const t=PE.ptab||"overview",m=memOf(s),a=D.A.filter(x=>x
     ${canTest(s)?`<div class="tprog" style="margin-bottom:14px"><div class="bar"><i class="${sinceCount(s)>=reqOf(s)?"full":""}" style="width:${Math.min(100,sinceCount(s)/reqOf(s)*100)}%"></i></div><span>${sinceCount(s)} / ${reqOf(s)} classes since ${dLong(s.since)}</span></div>`:'<p class="mut">Top belt reached.</p>'}
     <div class="bpath">${BL().filter(x=>(x.track||"main")===(bOf(s.belt).track||"main")).map(x=>{const done=s.hist.some(h=>h.belt===x.id),cur=x.id===s.belt;return `<span class="${cur?"cur":done?"done":""}" title="${esc(x.name)}"><i style="background:${bBg(x.id)}"></i>${esc(x.name)}</span>`}).join("")}</div>
     <h3 class="pmon">History</h3><div class="list">${s.hist.slice().reverse().map(h=>`<div class="li">${sw(h.belt)}<div class="t"><b>${bName(h.belt)}</b></div><span class="mut sm">${dLong(h.date)}</span></div>`).join("")}</div></div>`;
-  if(t==="billing"){const months=[...Array(6)].map((_,i)=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-i);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")}).filter(k=>!s.joined||k>=s.joined.slice(0,7));const pays=D.pays.filter(p=>p.sid===s.id).sort((x,y)=>y.date.localeCompare(x.date));
-    body=`<div class="grid2"><div class="col"><div class="card"><div class="ch"><h2>Membership</h2><button class="btn sm" data-a="editStudent" data-id="${s.id}">Change</button></div>${m?kv([["Plan",`${esc(m.name)}<br><small class="mut" style="font-weight:500">${memSum(m)}</small>`],["Terms",`${dLong(s.mStart||s.joined)} – ${s.mEnd?dLong(s.mEnd):(+m.len?dLong(addMonths(s.mStart||s.joined,+m.len)):"Month-to-month")}`],["Status",stat(s)==="active"?'<span class="tag g">Active</span>':`<span class="tag n">${stat(s)}</span>`],["Expires",(()=>{const e=s.mEnd||(+m.len?addMonths(s.mStart||s.joined,+m.len):"");if(!e)return"No end date";const d=-daysAgo(e);return d<0?`<span style="color:var(--red)">Expired ${-d} days ago</span>`:d<=30?`<span style="color:var(--red)">In ${d} days</span>`:`In ${d} days`})()],usage(s,nowTs()).lim?["Check-ins",(()=>{const u=usage(s,nowTs());return `${u.used} of ${u.lim} this ${u.per}${u.used>=u.lim?' <span class="tag r">limit reached</span>':""}`})()]:null,["What’s included",esc(m.desc||"")]]):'<p class="mut">No membership yet.</p>'}<p class="mut sm" style="margin:10px 0 0">Card payments and autopay stay in Kicksite for now.</p></div></div>
-    <div class="col"><div class="card"><div class="ch"><h2>Monthly dues</h2></div><div class="list">${months.map(k=>{const p=paidFor(s.id,k),due=mDue(m);return `<div class="li"><div class="t"><b>${fmtD(k+"-01",{month:"long",year:"numeric"})}</b><small>${money(p)} paid of ${money(due)}</small></div>${!due?"":p>=due?'<span class="tag g">Paid</span>':`<button class="btn sm pri" data-a="markPaid" data-id="${s.id}" data-m="${k}">Record payment</button>`}</div>`}).join("")}</div></div>
-    <div class="card"><div class="ch"><h2>Payments</h2></div>${pays.length?`<div class="list">${pays.map(p=>`<div class="li"><div class="t"><b>${money(p.amount)}</b><small>${esc(p.method||"")} · for ${fmtD(p.month+"-01",{month:"short",year:"numeric"})}</small></div><span class="mut sm">${dLong(p.date)}</span></div>`).join("")}</div>`:'<p class="mut sm" style="margin:0">No payments recorded.</p>'}</div></div></div>`}
+  if(t==="billing")body=billTab(s);
   if(t==="agreements")body=`<div class="card"><div class="ch"><h2>Agreements & waivers</h2><button class="btn sm blu" data-a="agNew" data-id="${s.id}">+ Agreement</button></div>
     ${(s.agr||[]).length?`<div class="list">${s.agr.slice().reverse().map(x=>`<div class="li rowb" data-a="agOpen" data-id="${s.id}" data-x="${x.id}" tabindex="0"><div class="t"><b>${esc(x.title)}</b><small>Created ${dLong(x.sent)}${x.signed?" · signed "+dLong(x.signed)+(x.signer?" by "+esc(x.signer):""):x.tok?" · link sent "+dLong(x.linkAt):""}</small></div>${x.signed?'<span class="tag g">Signed</span>':`<span class="tag r">Unsigned</span><button class="btn sm pri" data-a="agSignGo" data-id="${s.id}" data-x="${x.id}">Sign now</button>`}</div>`).join("")}</div>`:'<p class="mut sm" style="margin:0">No agreements yet.</p>'}</div>`;
   if(t==="notes")body=`<div class="card"><div class="ch"><h2>Notes</h2></div><form class="form" data-form="cmtAdd" data-id="${s.id}"><textarea name="t" rows="2" placeholder="Add a note for staff…"></textarea><div class="row"><label class="chk"><input type="checkbox" name="pin"> Pin to top</label><button class="btn blu sp">Add note</button></div></form>
@@ -1997,6 +1994,104 @@ const mtEditingBy=id=>{const now=Date.now();return PRES().filter(p=>p.id!==tcMe(
 setInterval(()=>{if(MT.edit&&$("#mtLive")){mtPres(null,0);mtPresLine()}},20000);
 document.addEventListener("focusin",e=>{if(MT.edit&&e.target.closest&&e.target.closest("#pan"))mtPres(e.target,0)});
 
+/* ================= BILLING (student profile) ================= */
+/* Invoices + payments in one place. Card charging and autopay come later through the payment processor (BASYS or Stripe). */
+const INV=()=>D.inv||(D.inv=[]);
+const BIL={f:"all",ln:{},how:{},disc:{},due:{},meth:{},note:{}};
+const QI0=[["Belt test fee",60],["Uniform",45],["Sparring gear",120],["Camp day",75]];
+const qItems=()=>Array.isArray(D.cfg.qitems)&&D.cfg.qitems.length?D.cfg.qitems:QI0.map(([n,p])=>({n,p}));
+const money2=n=>"$"+(+n||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+const invSub=i=>(i.items||[]).reduce((a,x)=>a+(+x.q||1)*(+x.p||0),0);
+const invTotal=i=>Math.max(0,invSub(i)-(+i.disc||0));
+const invPaid=i=>D.pays.filter(p=>p.inv===i.id).reduce((a,p)=>a+(+p.amount||0),0);
+const invLeft=i=>Math.max(0,Math.round((invTotal(i)-invPaid(i))*100)/100);
+function invStat(i){if(i.void)return {k:"void",l:"Void"};if(invLeft(i)<=0)return {k:"paid",l:"Paid"};const d=-daysAgo(i.due||i.date);if(d<0)return {k:"late",l:`Overdue ${-d} day${d===-1?"":"s"}`};if(d<=3)return {k:"soon",l:d===0?"Due today":`Due in ${d} day${d===1?"":"s"}`};return {k:"open",l:"Open"}}
+const invTitle=i=>(i.items||[]).map(x=>x.n+((+x.q||1)>1?` ×${x.q}`:"")).join(", ")||"Invoice";
+const invNo=()=>INV().reduce((a,i)=>Math.max(a,+i.no||0),1000)+1;
+const billMonths=s=>[...Array(6)].map((_,i)=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-i);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")}).filter(k=>!s.joined||k>=s.joined.slice(0,7));
+function billDues(s){const m=memOf(s),due=mDue(m);if(!due||stat(s)!=="active")return [];return billMonths(s).map(k=>({k,left:due-paidFor(s.id,k)})).filter(x=>x.left>0)}
+function billBalance(s){return INV().filter(i=>i.sid===s.id&&!i.void).reduce((a,i)=>a+invLeft(i),0)+billDues(s).reduce((a,x)=>a+x.left,0)}
+
+function billTab(s){if(!isBoss())return '<div class="card"><p class="mut" style="margin:0">Only the owner and managers can see billing.</p></div>';
+  const m=memOf(s),yr=today().slice(0,4),pays=D.pays.filter(p=>p.sid===s.id),inv=INV().filter(i=>i.sid===s.id),dues=billDues(s),bal=billBalance(s),openN=inv.filter(i=>!i.void&&invLeft(i)>0).length+dues.length;
+  const paidYr=pays.filter(p=>(p.date||"").slice(0,4)===yr);
+  const rows=[];
+  inv.forEach(i=>{const st=invStat(i);rows.push({d:i.date,f:st.k==="paid"?"paid":st.k==="void"?"void":"open",h:`<div class="btr" data-a="invOpen" data-id="${i.id}" tabindex="0"><span class="bd">${fmtD(i.date)}</span><span class="bt"><b>${esc(invTitle(i))}</b><small>Invoice #${i.no} · ${st.k==="paid"?"paid":"due "+fmtD(i.due||i.date)}${i.sent?" · emailed":""}</small></span><span><span class="bst ${st.k}">${st.l}</span></span><span class="ba">${money2(st.k==="paid"||st.k==="void"?invTotal(i):invLeft(i))}</span><span class="bx"><button class="btn sm ghost" data-a="invOpen" data-id="${i.id}">Open</button></span></div>`})});
+  pays.filter(p=>!p.inv).forEach(p=>rows.push({d:p.date,f:"paid",h:`<div class="btr"><span class="bd">${fmtD(p.date)}</span><span class="bt"><b>${p.month?"Monthly tuition · "+fmtD(p.month+"-01",{month:"long"}):esc(p.note||"Payment")}</b><small>${esc(p.method||"")}</small></span><span><span class="bst paid">Paid</span></span><span class="ba">${money2(p.amount)}</span><span class="bx"><button class="btn sm ghost" data-a="rcptPrint" data-id="${p.id}">Receipt</button></span></div>`}));
+  dues.forEach(x=>{const cur=x.k===today().slice(0,7);rows.push({d:x.k+"-01",f:"open",h:`<div class="btr"><span class="bd">${fmtD(x.k+"-01")}</span><span class="bt"><b>Monthly tuition · ${fmtD(x.k+"-01",{month:"long"})}</b><small>${esc(s.mem||"")}</small></span><span><span class="bst ${cur?"soon":"late"}">${cur?"Due this month":"Unpaid"}</span></span><span class="ba">${money2(x.left)}</span><span class="bx"><button class="btn sm pri" data-a="markPaid" data-id="${s.id}" data-m="${x.k}">Record</button></span></div>`})});
+  rows.sort((a,b)=>b.d.localeCompare(a.d));const F=BIL.f,shown=rows.filter(r=>F==="all"||r.f===F);
+  return `<div class="bsum">
+    <div class="bk"><small>Plan</small><b>${m?esc(m.name):"No plan"}</b><span>${m?memSum(m):"Set a membership"} · <a href="#" data-a="editStudent" data-id="${s.id}">Change</a></span></div>
+    <div class="bk"><small>Autopay</small><b class="mut">Not set up</b><span>Card & ACH autopay coming soon</span></div>
+    <div class="bk ${bal>0?"due":"ok"}"><small>Balance due</small><b>${money2(bal)}</b><span>${openN?`${openN} open item${openN>1?"s":""}`:"All paid up"}</span></div>
+    <div class="bk"><small>Paid this year</small><b>${money2(paidYr.reduce((a,p)=>a+(+p.amount||0),0))}</b><span>${paidYr.length} payment${paidYr.length===1?"":"s"}</span></div></div>
+  <div class="bw"><div class="card bcard"><div class="bh"><h2>Activity</h2>${[["all","All"],["open","Open"],["paid","Paid"]].map(([k,l])=>`<button class="bchip${F===k?" on":""}" data-a="blF" data-f="${k}">${l}</button>`).join("")}</div>
+    ${shown.length?shown.map(r=>r.h).join(""):'<p class="mut" style="padding:16px;margin:0">Nothing here yet.</p>'}</div>
+    ${billForm(s)}</div>`}
+
+function billForm(s){const id=s.id,L=BIL.ln[id]||(BIL.ln[id]=[]),how=BIL.how[id]||"invoice",disc=+BIL.disc[id]||0,sub=L.reduce((a,x)=>a+(+x.q||1)*(+x.p||0),0),tot=Math.max(0,sub-disc);
+  const sibs=sibsOf(s).filter(x=>stat(x)==="active"),m=memOf(s),sibPct=m?(+m.sib||0):0;
+  return `<div class="card bnew"><h2>+ New</h2>
+  <div class="bseg"><button class="on">Charge</button><button disabled title="After the card processor is connected">Autopay plan <i>soon</i></button><button disabled title="After the card processor is connected">Card invite <i>soon</i></button></div>
+  <div class="blbl">Quick items <a href="#" data-a="qiEdit">Edit</a></div>
+  <div class="bpre">${qItems().map((q,i)=>`<button data-a="blAdd" data-id="${id}" data-i="${i}">${esc(q.n)} ${money(q.p)}</button>`).join("")}<button data-a="blAdd" data-id="${id}" data-i="-1">+ Custom</button>${m&&mDue(m)?`<button data-a="blAdd" data-id="${id}" data-i="-2">Monthly tuition ${money(mDue(m))}</button>`:""}</div>
+  ${L.length?L.map((x,i)=>`<div class="bli"><input class="inp" data-in="blLn" data-id="${id}" data-i="${i}" data-k="n" value="${esc(x.n)}" placeholder="Item" aria-label="Item"><input class="inp q" type="number" min="1" data-in="blLn" data-id="${id}" data-i="${i}" data-k="q" value="${x.q||1}" aria-label="Quantity"><input class="inp p" type="number" min="0" step="0.01" data-in="blLn" data-id="${id}" data-i="${i}" data-k="p" value="${x.p}" aria-label="Price"><button class="bxl" data-a="blRm" data-id="${id}" data-i="${i}" aria-label="Remove">✕</button></div>`).join(""):'<p class="mut sm" style="margin:6px 0 2px">Tap an item above to start.</p>'}
+  ${L.length?`<div class="bli disc"><span>Discount${sibs.length&&sibPct?` <a href="#" data-a="blSib" data-id="${id}" data-p="${sibPct}">family ${sibPct}%</a>`:""}</span><input class="inp p" type="number" min="0" step="0.01" data-in="blDisc" data-id="${id}" value="${disc||""}" placeholder="0.00" aria-label="Discount"><span></span></div>
+  <div class="btot"><span>Total</span><b id="blTot">${money2(tot)}</b></div>
+  <div class="blbl">How</div><div class="bhow">
+    <div class="o dis" aria-disabled="true"><span class="rd"></span><span>Charge card now<em>Turns on after the card processor is connected</em></span></div>
+    <div class="o${how==="invoice"?" on":""}" role="radio" tabindex="0" aria-checked="${how==="invoice"}" data-a="blHow" data-id="${id}" data-h="invoice"><span class="rd"></span><span>Send invoice<em>${s.email?"Email to "+esc(s.email):"No email on file — you can print it"} · due in <input class="inp dd" type="number" min="0" max="90" data-in="blDue" data-id="${id}" value="${BIL.due[id]??7}" aria-label="Days until due"> days</em></span></div>
+    <div class="o${how==="person"?" on":""}" role="radio" tabindex="0" aria-checked="${how==="person"}" data-a="blHow" data-id="${id}" data-h="person"><span class="rd"></span><span>Paid in person<em>${how==="person"?`<select class="inp" data-ch="blMeth" data-id="${id}">${["Cash","Check","Card at desk","Zelle / Venmo"].map(x=>`<option ${BIL.meth[id]===x?"selected":""}>${x}</option>`).join("")}</select>`:"Cash, check or card at the desk — just record it"}</em></span></div></div>
+  <input class="inp" style="margin-top:8px" data-in="blNote" data-id="${id}" value="${esc(BIL.note[id]||"")}" placeholder="Note for the family (optional)" aria-label="Note">
+  <button class="btn pri bgo" data-a="blGo" data-id="${id}">${how==="person"?"Record "+money2(tot)+" paid":"Create invoice · "+money2(tot)}</button>`:""}</div>`}
+const blRe=()=>{const y=scrollY;render();scrollTo(0,y)};
+P.blF=d=>{BIL.f=d.f;blRe()};
+P.blAdd=d=>{const s=byId(d.id),L=BIL.ln[d.id]||(BIL.ln[d.id]=[]);const i=+d.i;if(i===-2){const m=memOf(s);L.push({n:"Monthly tuition · "+fmtD(today().slice(0,7)+"-01",{month:"long"}),q:1,p:mDue(m),mo:today().slice(0,7)})}else if(i===-1)L.push({n:"",q:1,p:0});else{const q=qItems()[i];L.push({n:q.n,q:1,p:+q.p})}blRe();if(i===-1)setTimeout(()=>{const el=document.querySelectorAll('[data-in="blLn"][data-k="n"]');el[el.length-1]?.focus()},30)};
+P.blRm=d=>{BIL.ln[d.id].splice(+d.i,1);blRe()};
+P.blHow=(d,el,e)=>{if(e&&e.target.closest("input,select"))return;BIL.how[d.id]=d.h;blRe()};
+P.blSib=(d,el,e)=>{const L=BIL.ln[d.id]||[],sub=L.reduce((a,x)=>a+(+x.q||1)*(+x.p||0),0);BIL.disc[d.id]=Math.round(sub*(+d.p)/100*100)/100;blRe()};
+function blTotUI(id){const L=BIL.ln[id]||[],t=Math.max(0,L.reduce((a,x)=>a+(+x.q||1)*(+x.p||0),0)-(+BIL.disc[id]||0)),el=$("#blTot");if(el)el.textContent=money2(t);const b=$('[data-a="blGo"]');if(b)b.textContent=(BIL.how[id]==="person"?"Record "+money2(t)+" paid":"Create invoice · "+money2(t))}
+IN.blLn=t=>{const x=BIL.ln[t.dataset.id][+t.dataset.i];x[t.dataset.k]=t.dataset.k==="n"?t.value:+t.value;blTotUI(t.dataset.id)};
+IN.blDisc=t=>{BIL.disc[t.dataset.id]=+t.value||0;blTotUI(t.dataset.id)};
+IN.blDue=t=>{BIL.due[t.dataset.id]=Math.max(0,+t.value||0)};
+IN.blNote=t=>{BIL.note[t.dataset.id]=t.value};
+IN.blMeth=t=>{BIL.meth[t.dataset.id]=t.value};
+P.blGo=async d=>{const s=byId(d.id),L=(BIL.ln[d.id]||[]).filter(x=>x.n.trim()&&(+x.p||0)>=0);if(!L.length)return toast("Add at least one item with a name.");
+  const how=BIL.how[d.id]||"invoice",t=today(),i={id:uid("iv"),no:invNo(),sid:s.id,date:t,due:how==="person"?t:addDays(t,BIL.due[d.id]??7),items:L.map(x=>({n:x.n.trim(),q:+x.q||1,p:+x.p||0,...(x.mo?{mo:x.mo}:{})})),disc:+BIL.disc[d.id]||0,note:(BIL.note[d.id]||"").trim(),by:who(),at:nowTs()};
+  if(invTotal(i)<=0&&how==="person")return toast("The total is $0.");
+  INV().push(i);
+  if(how==="person"){const mo=(i.items.find(x=>x.mo)||{}).mo;D.pays.push({id:uid("p"),sid:s.id,inv:i.id,amount:invTotal(i),date:t,method:BIL.meth[d.id]||"Cash",...(mo?{month:mo}:{})})}
+  BIL.ln[d.id]=[];BIL.disc[d.id]=0;BIL.note[d.id]="";save();blRe();
+  if(how==="person")return toast(`Recorded ${money2(invTotal(i))} paid · Invoice #${i.no}.`);
+  if(s.email&&mailLive()){await invMail(i);toast(`Invoice #${i.no} emailed to ${s.email}.`)}else{toast(`Invoice #${i.no} created.${s.email?" Email is off — turn it on in Settings, or print it.":" No email on file — print it."}`);invOpenSheet(i)}};
+
+/* ---------- invoice view ---------- */
+function invOpenSheet(i){const s=byId(i.sid),st=invStat(i),pays=D.pays.filter(p=>p.inv===i.id);
+  sheet(`<div class="ivh"><div><h3 style="font-size:22px">Invoice #${i.no}</h3><p class="mut sm" style="margin:2px 0 0">${esc(s?name(s):"")} · issued ${fmtD(i.date)} · due ${fmtD(i.due||i.date)}</p></div><span class="bst ${st.k}">${st.l}</span></div>
+  <div class="ivt">${(i.items||[]).map(x=>`<div><span>${esc(x.n)}${x.q>1?` <i>×${x.q}</i>`:""}</span><b>${money2(x.q*x.p)}</b></div>`).join("")}${i.disc?`<div><span>Discount</span><b style="color:var(--ok)">−${money2(i.disc)}</b></div>`:""}<div class="tt"><span>Total</span><b>${money2(invTotal(i))}</b></div>${pays.map(p=>`<div class="pd"><span>Paid ${fmtD(p.date)} · ${esc(p.method||"")}</span><b>−${money2(p.amount)}</b></div>`).join("")}${!i.void?`<div class="tt"><span>Balance</span><b>${money2(invLeft(i))}</b></div>`:""}</div>
+  ${i.note?`<p class="mut sm">Note: ${esc(i.note)}</p>`:""}
+  <div class="row" style="flex-wrap:wrap">${!i.void&&invLeft(i)>0?`<button class="btn pri" data-a="invPay" data-id="${i.id}">Record payment</button>`:""}${!i.void&&s&&s.email?`<button class="btn" data-a="invMailGo" data-id="${i.id}">${i.sent?"Email again":"Email to family"}</button>`:""}<button class="btn" data-a="invPrint" data-id="${i.id}">Print / PDF</button>${!i.void&&!pays.length?`<button class="btn ghost" data-a="invVoid" data-id="${i.id}">Void</button>`:""}</div>`)}
+P.invOpen=d=>{const i=INV().find(x=>x.id===d.id);if(i)invOpenSheet(i)};
+P.invPay=d=>{const i=INV().find(x=>x.id===d.id);sheet(`<h3 style="font-size:22px">Record payment · #${i.no}</h3><form class="form" data-form="invPayGo" data-id="${i.id}"><div class="two"><label>Amount ($)<input type="number" name="amt" step="0.01" min="0.01" value="${invLeft(i)}" class="inp"></label><label>Paid by<select name="how" class="inp"><option>Cash</option><option>Check</option><option>Card at desk</option><option>Zelle / Venmo</option></select></label></div><button class="btn pri" style="width:100%">Save payment</button></form>`)};
+P.invPayGo=f=>{const i=INV().find(x=>x.id===f.dataset.id),a=+f.amt.value||0;if(a<=0)return;const mo=(i.items.find(x=>x.mo)||{}).mo;D.pays.push({id:uid("p"),sid:i.sid,inv:i.id,amount:a,date:today(),method:f.how.value,...(mo?{month:mo}:{})});save();closeSheet();blRe();toast(invLeft(i)<=0?`Invoice #${i.no} is paid. 🎉`:`Payment saved. ${money2(invLeft(i))} left.`)};
+P.invVoid=d=>{const i=INV().find(x=>x.id===d.id);i.void=1;save();closeSheet();blRe();toast(`Invoice #${i.no} voided.`,()=>{delete i.void})};
+P.invMailGo=async d=>{const i=INV().find(x=>x.id===d.id);if(!mailLive())return toast("Email is off. Turn it on in Settings → Email.");await invMail(i);closeSheet();blRe();toast("Invoice emailed.")};
+function invDocHTML(i,web){const s=byId(i.sid)||{},pays=D.pays.filter(p=>p.inv===i.id),st=invStat(i);
+  const row=(a,b,c="")=>`<tr><td style="padding:8px 0;border-bottom:1px solid #eee;${c}">${a}</td><td style="padding:8px 0;border-bottom:1px solid #eee;text-align:right;${c}">${b}</td></tr>`;
+  return `<div style="font-family:Arial,Helvetica,sans-serif;color:#121318;font-size:14px;line-height:1.5">
+  <table style="width:100%;margin-bottom:14px"><tr><td><b style="font-size:20px">Invoice #${i.no}</b><br><span style="color:#646a78">Issued ${fmtD(i.date,{month:"long",day:"numeric",year:"numeric"})} · Due ${fmtD(i.due||i.date,{month:"long",day:"numeric",year:"numeric"})}</span></td><td style="text-align:right;vertical-align:top"><b style="color:${st.k==="paid"?"#137a3e":st.k==="void"?"#646a78":"#d6262d"}">${st.l.toUpperCase()}</b></td></tr></table>
+  <p style="margin:0 0 12px"><b>Bill to:</b> ${esc(s.parent||"")}${s.parent?" · ":""}${esc(name(s))}<br>${esc(s.email||"")}${s.phone?" · "+esc(s.phone):""}</p>
+  <table style="width:100%;border-collapse:collapse">${(i.items||[]).map(x=>row(`${esc(x.n)}${x.q>1?` × ${x.q}`:""}`,money2(x.q*x.p))).join("")}${i.disc?row("Discount","−"+money2(i.disc),"color:#137a3e"):""}${row("<b>Total</b>","<b>"+money2(invTotal(i))+"</b>")}${pays.map(p=>row(`Paid ${fmtD(p.date)} · ${esc(p.method||"")}`,"−"+money2(p.amount),"color:#646a78")).join("")}${row("<b>Balance due</b>","<b>"+money2(invLeft(i))+"</b>","font-size:16px")}</table>
+  ${i.note?`<p style="margin:14px 0 0">${esc(i.note)}</p>`:""}
+  ${invLeft(i)>0&&web?`<p style="margin:16px 0 0">You can pay at the front desk (cash, check or card), or reply to this email with any questions. Online card payment is coming soon.</p>`:""}</div>`}
+async function invMail(i){const s=byId(i.sid);if(!s||!s.email)return;try{await FB.fs.setDoc(fdoc("outbox","inv_"+i.id+"_"+Date.now()),{to:s.email,replyTo:D.cfg.replyTo||"info@amatkdo.com",message:{subject:`Alpha Martial Arts · Invoice #${i.no} · ${money2(invLeft(i))} due ${fmtD(i.due||i.date,{month:"short",day:"numeric"})}`,html:mailHTML({body:`<p>Hi ${esc((s.parent||"").split(" ")[0]||"there")},</p><p>Here is an invoice for ${esc(s.first)}.</p>`+invDocHTML(i,true)+`<p>Thank you!<br>Alpha Martial Arts</p>`},{})},by:CS.user?.uid||"",at:nowTs()});i.sent=nowTs();save()}catch(e){console.warn(e);toast("Couldn’t send the email.")}}
+function printDoc(title,html){const w=window.open("","_blank");if(!w)return toast("Allow pop-ups to print.");const site=location.origin+location.pathname.replace(/[^/]*$/,"");
+  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>@page{margin:18mm}body{max-width:720px;margin:24px auto;padding:0 16px}</style></head><body><table style="width:100%;margin-bottom:18px;font-family:Arial,Helvetica,sans-serif"><tr><td><img src="${site}logo.png" width="56" height="56" style="border-radius:50%"></td><td style="text-align:right;font-size:12.5px;color:#646a78">Alpha Martial Arts<br>1919 2nd St, Livermore, CA<br>(925) 895-9337 · info@amatkdo.com</td></tr></table>${html}<script>setTimeout(()=>print(),400)<\/script></body></html>`);w.document.close()}
+P.invPrint=d=>{const i=INV().find(x=>x.id===d.id);printDoc("Invoice "+i.no,invDocHTML(i,false))};
+P.rcptPrint=d=>{const p=D.pays.find(x=>x.id===d.id),s=byId(p.sid)||{};printDoc("Receipt",`<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px"><b style="font-size:20px">Payment receipt</b><p style="color:#646a78;margin:4px 0 14px">${fmtD(p.date,{month:"long",day:"numeric",year:"numeric"})}</p><p><b>Received from:</b> ${esc(s.parent||"")} · ${esc(name(s))}</p><p><b>For:</b> ${p.month?"Monthly tuition · "+fmtD(p.month+"-01",{month:"long",year:"numeric"}):esc(p.note||"Payment")}</p><p><b>Paid by:</b> ${esc(p.method||"")}</p><p style="font-size:20px"><b>Amount: ${money2(p.amount)}</b></p><p style="color:#646a78">Thank you!</p></div>`)};
+P.qiEdit=(d,el,e)=>{e&&e.preventDefault();sheet(`<h3 style="font-size:22px">Quick items</h3><p class="mut sm" style="margin:2px 0 8px">One per line: <b>name | price</b></p><form class="form" data-form="qiGo"><textarea name="t" rows="8">${esc(qItems().map(q=>`${q.n} | ${q.p}`).join("\n"))}</textarea><button class="btn pri" style="width:100%">Save</button></form>`)};
+P.qiGo=f=>{const L=f.t.value.split("\n").map(l=>l.split("|")).filter(x=>x[0].trim()&&!isNaN(parseFloat(x[1]))).map(x=>({n:x[0].trim(),p:parseFloat(x[1])}));D.cfg.qitems=L;save();closeSheet();blRe();toast("Quick items saved.")};
+
 /* ================= TEAM CHAT ================= */
 /* Channels (everyone on staff) + direct messages (only the people in them; the owner can't read DMs he isn't in).
    Cloud: chatch/{ch}/msgs/{id}, dmconv/{c} + dmconv/{c}/msgs/{id}, chread/{uid}, chmeta/usage; files in Storage chat/c|d/{conv}/…  */
@@ -2379,7 +2474,7 @@ P.chChArch=d=>{const c=CHC().find(x=>x.id===d.id);c.arch=1;save();closeSheet();c
 
 /* ---------- ⚡ Quick lists: instant lists computed by AMA Hub (no AI, free) ---------- */
 const QL={res:[]};
-const QLB=[["mia","🚨","Absent alerts"],["ends","📅","Memberships ending"],["test","🥋","Next belt testing"],["bday","🎂","Birthdays"],["today","📋","Today"]];
+const QLB=[["mia","🚨","Absent alerts"],["ends","📅","Memberships ending"],["test","🥋","Next belt testing"],["bday","🎂","Birthdays"],["today","📋","Today"],["unpaid","💵","Unpaid"]];
 function qlRun(k,ret){if(!QLB.some(x=>x[0]===k))return null;const t=today(),ph=can("people"),stu=s=>`<a href="#" data-a="openStudent" data-id="${s.id}">${esc(name(s))}</a>`,tel=s=>ph&&s.phone?`<a href="tel:${esc(s.phone.replace(/\D/g,""))}">${esc(s.phone)}</a>`:"",act=ACT();let h="",rows=[],title="",copy=[],call=null;
   const tbl=(head,rs)=>rs.length?`<table><tr>${head.map(x=>`<th>${x}</th>`).join("")}</tr>${rs.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join("")}</tr>`).join("")}</table>`:'<p class="mut" style="padding:10px 14px;margin:0">Nobody right now 🎉</p>';
   if(k==="mia"){title=`🚨 Absent alerts · ${D.cfg.mia}+ days`;const L=act.filter(isMIA).map(s=>({s,lv:lastVisit(s)||s.joined||s.since})).sort((a,b)=>(a.lv||"").localeCompare(b.lv||""));
@@ -2390,6 +2485,8 @@ function qlRun(k,ret){if(!QLB.some(x=>x[0]===k))return null;const t=today(),ph=c
     h=tbl(["Student","Belt","Classes","Status"],L.map(({s,n,r})=>[stu(s),bn(s),`${n} / ${r}`,n>=r?'<span class="tag g">Ready</span>':`<span class="tag n">${r-n} more</span>`]));copy=L.map(({s,n,r})=>`${name(s)} — ${n}/${r} classes — ${n>=r?"ready":(r-n)+" more"}`)}
   if(k==="bday"){title="🎂 Birthdays · next 7 days";const L=act.map(s=>[s,bday(s)]).filter(([,b])=>b&&b.inDays<=7).sort((a,b)=>a[1].inDays-b[1].inDays);
     h=tbl(["Student","Program","Birthday"],L.map(([s,b])=>[stu(s),esc(s.prog||""),`${b.inDays?fmtD(b.date):"Today 🎉"} · turns ${b.age}`]));copy=L.map(([s,b])=>`${name(s)} — turns ${b.age} on ${fmtD(b.date)}`)}
+  if(k==="unpaid"){title="💵 Unpaid invoices & dues";if(!isBoss()){h='<p class="mut" style="padding:10px 14px;margin:0">Only the owner and managers can see billing.</p>'}else{const L=[];INV().filter(i=>!i.void&&invLeft(i)>0).forEach(i=>{const s=byId(i.sid);if(s)L.push({s,what:`#${i.no} ${invTitle(i)}`,amt:invLeft(i),due:i.due||i.date})});ACT().forEach(s=>billDues(s).forEach(x=>L.push({s,what:"Tuition · "+fmtD(x.k+"-01",{month:"short"}),amt:x.left,due:x.k+"-01"})));L.sort((a,b)=>a.due.localeCompare(b.due));
+    h=tbl(["Student","For","Due","Amount"],L.map(x=>[stu(x.s),esc(x.what),fmtD(x.due),money2(x.amt)]));copy=L.map(x=>`${name(x.s)} — ${x.what} — ${money2(x.amt)} — due ${fmtD(x.due)}`)}}
   if(k==="today"){title="📋 Today · "+fmtD(t,{weekday:"long",month:"short",day:"numeric"});const cls=classesOn(t),tr=D.L.filter(l=>l.status==="Trial Booked"&&l.trial===t);
     let my=[];try{my=aoStaff(tcMe())?aoMyTasks(tcMe(),t).filter(x=>!x.done):[]}catch(e){}
     h=tbl(["Class","Time","Here"],cls.map(c=>[esc(cName(c)),`${t12(c.start)} – ${t12(c.end)}`,String(D.A.filter(a=>a.cid===c.id&&a.ts.slice(0,10)===t).length)]))+(tr.length?`<div class="qlsub">Trials today</div>`+tbl(["Name","Source"],tr.map(l=>[esc(name(l)),esc(l.source||"")])):"")+(my.length?`<div class="qlsub">My tasks</div>`+tbl(["Task","Due"],my.map(x=>[esc(x.t),x.due?fmtD(x.due):""])):"");
@@ -2875,7 +2972,7 @@ P.pubSubmit=fm=>{const f=formOf(fm.dataset.f),p=fm.dataset.p&&pageOf(fm.dataset.
 /* ================= start ================= */
 /* ================= CLOUD (Firebase) ================= */
 const FBV="10.12.2";
-const CC={S:"students",A:"attendance",L:"leads",E:"events",pays:"payments",promo:"promotions",mail:"mail",media:"media",forms:"forms",pages:"pages",subs:"submissions",appts:"appointments",shifts:"shifts",ao:"aone",aock:"aoneck",stk:"stasks",aop:"aopriv",sch:"sched",tor:"timeoff",evsub:"evsub",mtg:"meetings",pres:"presence",chch:"chatch"};
+const CC={S:"students",A:"attendance",L:"leads",E:"events",pays:"payments",promo:"promotions",mail:"mail",media:"media",forms:"forms",pages:"pages",subs:"submissions",appts:"appointments",shifts:"shifts",ao:"aone",aock:"aoneck",stk:"stasks",aop:"aopriv",sch:"sched",tor:"timeoff",evsub:"evsub",mtg:"meetings",pres:"presence",chch:"chatch",inv:"invoices"};
 const CS={user:null,staff:null,ready:false,base:{},unsub:[],timer:0,rt:0,ownerExists:null,creating:false,pw:null,loaded:new Set(),staffDocs:{},invites:{}};
 let FB=null;
 const isBossRole=()=>["owner","manager"].includes(CS.staff?.role);
@@ -2890,7 +2987,7 @@ const recId=(k,r)=>r.id||(k==="A"?(r.sid+"_"+r.ts).replace(/[^\w-]/g,"-"):k==="p
 /* push local changes */
 function cloudSave(){clearTimeout(CS.timer);CS.timer=setTimeout(cloudPush,350)}
 async function cloudPush(){if(!FB)return;const pubOnly=!CS.staff;const ops=[];
-  for(const [k,c] of Object.entries(CC)){if(pubOnly&&c!=="submissions")continue;if(c==="payments"&&!isBossRole())continue;if(c==="aopriv"&&CS.staff?.role!=="owner")continue;
+  for(const [k,c] of Object.entries(CC)){if(pubOnly&&c!=="submissions")continue;if((c==="payments"||c==="invoices")&&!isBossRole())continue;if(c==="aopriv"&&CS.staff?.role!=="owner")continue;
     const base=CS.base[c]||(CS.base[c]={}),seen=new Set();
     for(const r of D[k]||[]){if(!r.id)r.id=recId(k,r);const j=JSON.stringify(r);seen.add(r.id);if(base[r.id]!==j)ops.push({c,id:r.id,j})}
     if(!pubOnly&&CS.loaded.has(c))for(const id of Object.keys(base))if(!seen.has(id))ops.push({c,id,del:1})}
@@ -2926,7 +3023,7 @@ async function loadUser(user){stopListen();D=emptyD();CS.ready=false;
   CS.unsub.push(FB.fs.onSnapshot(FB.fs.collection(FB.db,"staff"),s=>{s.docChanges().forEach(x=>{if(x.type==="removed")delete CS.staffDocs[x.doc.id];else CS.staffDocs[x.doc.id]=x.doc.data()});
       const mine=CS.staffDocs[user.uid];if(!mine||mine.status!=="active"){if(CS.ready){toast("Your account was turned off.");P.logout()}return}CS.staff=Object.assign({id:user.uid},mine);teamMirror();CS.loaded.add("staff");remoteChanged();cloudStep()},()=>{CS.loaded.add("staff");cloudStep()}));
   if(isBossRole())CS.unsub.push(FB.fs.onSnapshot(FB.fs.collection(FB.db,"invites"),s=>{s.docChanges().forEach(x=>{if(x.type==="removed")delete CS.invites[x.doc.id];else CS.invites[x.doc.id]=x.doc.data()});teamMirror();remoteChanged()},()=>{}));
-  for(const [k,c] of Object.entries(CC)){if((c==="payments"&&!isBossRole())||((c==="aopriv"||c==="evsub")&&CS.staff?.role!=="owner")){CS.loaded.add(c);continue}CS.unsub.push(listenCol(k,c))}
+  for(const [k,c] of Object.entries(CC)){if(((c==="payments"||c==="invoices")&&!isBossRole())||((c==="aopriv"||c==="evsub")&&CS.staff?.role!=="owner")){CS.loaded.add(c);continue}CS.unsub.push(listenCol(k,c))}
   CS.unsub.push(FB.fs.onSnapshot(FB.fs.collection(FB.db,"signdone"),signDoneSnap,()=>{}))}
 function loadPublic(){if(CS.pubListening)return;CS.pubListening=1;["forms","pages"].forEach(c=>{const k=c;FB.fs.onSnapshot(FB.fs.collection(FB.db,c),snap=>{const arr=D[k]||(D[k]=[]),base=CS.base[c]||(CS.base[c]={});snap.docChanges().forEach(x=>{const j=x.doc.data().j;base[x.doc.id]=j;try{const r=JSON.parse(j),i=arr.findIndex(y=>y.id===r.id);if(i>=0)arr[i]=r;else arr.push(r)}catch(e){}});CS.loaded.add(c);if(CS.loaded.has("forms")&&CS.loaded.has("pages")&&/^[fpk]-/.test(location.hash.slice(1))){document.body.classList.remove("gate");pubRender()}},()=>{})})}
 const fbErr=e=>({"auth/invalid-credential":"Wrong email or password.","auth/wrong-password":"Wrong password.","auth/user-not-found":"We couldn’t find an account with that email.","auth/email-already-in-use":"This email already has an account — sign in instead.","auth/weak-password":"Use at least 8 characters.","auth/too-many-requests":"Too many tries. Wait a minute and try again.","auth/network-request-failed":"No internet connection.","auth/invalid-email":"Please enter a valid email."}[e&&e.code]||"Something went wrong. Please try again.");

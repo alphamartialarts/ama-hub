@@ -72,6 +72,10 @@ service cloud.firestore {
       allow read, delete: if isBoss();
       allow create, update: if isBoss() && okRecord();
     }
+    match /invoices/{id} {
+      allow read, delete: if isBoss();
+      allow create, update: if isBoss() && okRecord();
+    }
 
     // Lead Capture: public can read forms/pages, staff edit them
     match /forms/{id} {
