@@ -22,6 +22,7 @@ function loginView(msg){app().innerHTML=shell(`<h1>Alpha Family Portal</h1><p cl
   <form id="lf" class="f"><label>Email<input name="e" type="email" autocomplete="username" required></label><label>Password<input name="p" type="password" autocomplete="current-password" required></label><p class="err" id="er">${esc(msg||"")}</p><button class="pbtn">Sign in</button></form>
   <div class="or"><span>or</span></div>${gBtn}<p class="small"><a href="#" data-a="forgot">Forgot password?</a></p><p class="small mut">New here? Use the invite link Alpha emailed you.</p>`)}
 async function inviteView(tk){app().innerHTML=shell('<p class="mut">Checking your invite…</p>');let v=null;try{const s=await FB.fs.getDoc(doc("pinv",tk));v=s.exists()?s.data():null}catch(e){}
+  const cu=FB.auth.currentUser;if(v&&v.used&&cu&&v.usedBy===cu.uid){history.replaceState(null,"",location.pathname);return}
   if(!v||v.used||v.exp<Date.now()){app().innerHTML=shell(`<h1>This invite link has expired</h1><p>Invite links work once and for 7 days. Please ask Alpha to send a new one, or sign in if you already made an account.</p><button class="pbtn" data-a="toLogin">Sign in</button>`);return}
   ST.inv={tk,email:v.email,fam:v.fam};
   app().innerHTML=shell(`<h1>Welcome to Alpha! 👋</h1><p class="mut">Set up your Family Portal account.</p>
@@ -119,7 +120,7 @@ document.addEventListener("submit",async e=>{const f=e.target;e.preventDefault()
     try{await FB.au.createUserWithEmailAndPassword(FB.auth,ST.inv.email,p)}catch(x){if(x&&x.code==="auth/email-already-in-use"){try{await FB.au.signInWithEmailAndPassword(FB.auth,ST.inv.email,p);return}catch(y){er.textContent="This email already has an account. Enter that password, or use “Forgot password?” on the sign-in page.";busy(false);return}}er.textContent=errMsg(x);busy(false)}}});
 /* ---------- start ---------- */
 (async()=>{try{await fb()}catch(e){app().innerHTML=shell("<h1>Can’t connect</h1><p>Check the internet and reload.</p>");return}
-  const m=location.hash.match(/^#i=([\w-]+)/);if(m)await inviteView(m[1]);
+  const m=location.hash.match(/^#i=([\w-]+)/);if(m){await new Promise(r=>{const un=FB.au.onAuthStateChanged(FB.auth,()=>{un();r()})});await inviteView(m[1])}
   FB.au.onAuthStateChanged(FB.auth,u=>{if(u)signedIn(u);else if(!ST.inv)loginView()})})();
 })();
 (()=>{const mine=((document.querySelector('script[src^="portal.js"]')||{}).getAttribute?.("src")||"").split("v=")[1];if(!mine)return;let shown=false;

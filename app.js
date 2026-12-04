@@ -3364,7 +3364,7 @@ async function ptSync(force){if(!CLOUD||!CS.ready||!isBossRole())return;try{if(!
   const fids=[...new Set(D.S.filter(s=>s.pfam&&s.portal).map(s=>s.pfam))];
   for(const fid of fids){const x=ptData(fid);if(!x.emails.length)continue;if(force!==fid&&PT.cache[fid]===x.j)continue;await FB.fs.setDoc(fdoc("fam",fid),{emails:x.emails,j:x.j,at:Date.now()});PT.cache[fid]=x.j}}catch(e){console.warn("portal sync",e)}}
 async function ptLinks(){if(!CLOUD)return {};try{const r=await FB.fs.getDocs(FB.fs.collection(FB.db,"plink"));const m={};r.docs.forEach(x=>{const v=x.data();(m[v.fam]||(m[v.fam]=[])).push(Object.assign({uid:x.id},v))});PT.links=m;return m}catch(e){return {}}}
-P.ptOpen=async d=>{const s=byId(d.id),em=ptEmails(s);sheet(`<p class="mut">Loading…</p>`);const L=s.pfam?((await ptLinks())[s.pfam]||[]):[];if(!byId(d.id))return;
+P.ptOpen=async d=>{const s=byId(d.id),em=ptEmails(s);sheet(`<p class="mut">Loading…</p>`);if(s.pfam&&s.portal)ptSync(s.pfam).catch(()=>{});const L=s.pfam?((await ptLinks())[s.pfam]||[]):[];if(!byId(d.id))return;
   const kids=s.pfam?ptKids(s.pfam):[s];
   sheet(`<div class="ch"><h2>📲 Family portal</h2><button class="btn sm" data-sx>Close</button></div>
   <p class="mut sm" style="margin:0 0 10px">Parents sign in with their email and a password they make (or Google). They see only their own kids: belt progress, attendance, schedule, bookings, agreements and bills.</p>
@@ -3605,7 +3605,7 @@ function teamMirror(){D.team=[...Object.entries(CS.staffDocs).map(([id,x])=>Obje
 function autoLeads(){if(!CS.staff)return;let n=0;(D.subs||[]).forEach(s=>{const f=formOf(s.formId);if(f&&f.toLead&&!s.leadId&&!s.leadDone){toLead(s);s.leadDone=1;n++}
     if(f&&f.alert&&!s.notified&&isBossRole()&&s.at>=addDays(today(),-3)){s.notified=1;n++;const nm=(s.vals.n||"").trim()||"A family";staffMail(ownerMails(),`${f.title} · ${nm}`,`<p><b>${esc(nm)}</b> sent a <b>${esc(f.title)}</b>.</p><p>${f.fields.filter(q=>q.id!=="n"&&s.vals[q.id]&&q.type!=="sig"&&q.type!=="file").map(q=>`${esc(q.label)}: <b>${esc(s.vals[q.id])}</b>`).join("<br>")}</p><p>Open Lead Capture → Forms → ${esc(f.title)} to see the signature and files.</p>`,"#forms")}});if(n)save()}
 function cloudStep(){if(CS.ready||!CS.staff)return;if(!CS.loaded.has("config")||!CS.loaded.has("students")||!CS.loaded.has("staff"))return;
-  CS.ready=true;migrate();setTimeout(()=>{try{chStart()}catch(e){console.warn(e)}try{bkStart()}catch(e){console.warn(e)}},0);setTimeout(()=>{try{mailDue()}catch(e){}},3000);setTimeout(pushInit,2000);if(isBossRole())save();if(CS.pw){const m=me(),p=CS.pw;CS.pw=null;if(m)unlockKey(m,p).catch(()=>{})}route()}
+  CS.ready=true;migrate();setTimeout(()=>{try{chStart()}catch(e){console.warn(e)}try{bkStart()}catch(e){console.warn(e)}},0);setTimeout(()=>{try{mailDue()}catch(e){}},3000);setTimeout(pushInit,2000);setTimeout(()=>{try{ptSync()}catch(e){}},8000);if(isBossRole())save();if(CS.pw){const m=me(),p=CS.pw;CS.pw=null;if(m)unlockKey(m,p).catch(()=>{})}route()}
 function stopListen(){try{chStop()}catch(e){}try{bkStop()}catch(e){}CS.unsub.forEach(u=>{try{u()}catch(e){}});CS.unsub=[];CS.base={};CS.loaded=new Set();CS.staffDocs={};CS.invites={}}
 async function loadUser(user){stopListen();D=emptyD();CS.ready=false;
   let snap;try{snap=await FB.fs.getDoc(fdoc("staff",user.uid))}catch(e){snap=null}
