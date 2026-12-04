@@ -135,3 +135,41 @@ exports.pushTest = onCall({ region: REGION }, async (req) => {
   await pushTo([req.auth.uid], { title: "AMA Hub 🔔", body: "Test alert — phone notifications are working!", k: "h:chat" });
   return { ok: true, devices: n };
 });
+
+/* ---- Booking links: emails + staff alerts ---- */
+const SITE = "https://alphamartialarts.github.io/ama-hub/";
+const t12 = (hm) => { const [h, m] = String(hm).split(":").map(Number); return (h % 12 || 12) + ":" + String(m).padStart(2, "0") + (h < 12 ? " AM" : " PM"); };
+const dLong = (d) => new Date(d + "T12:00:00").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+const esc = (x) => String(x || "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const shell = (inner) => `<div style="background:#f4f5f7;padding:24px 12px;font-family:Arial,Helvetica,sans-serif"><div style="max-width:600px;margin:0 auto;background:#fff;border-radius:12px;overflow:hidden"><div style="background:#0d0d0f;padding:16px 24px;text-align:center"><img src="${SITE}logo.png" alt="Alpha Martial Arts" width="56" height="56" style="border-radius:50%;background:#fff"></div><div style="padding:24px;color:#121318;font-size:15px;line-height:1.6">${inner}</div><div style="padding:16px 24px;border-top:1px solid #e4e6eb;color:#646a78;font-size:12px;text-align:center">Alpha Martial Arts · 1919 2nd St, Livermore, CA · (925) 895-9337 · info@amatkdo.com</div></div></div>`;
+const btn = (url, label) => `<p style="text-align:center;margin:22px 0"><a href="${url}" style="background:#121318;color:#fff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:bold;display:inline-block">${label}</a></p>`;
+const when = (b) => `<p style="font-size:17px"><b>${dLong(b.date)}</b><br>${t12(b.start)} – ${t12(b.end)}<br><span style="color:#646a78">Alpha Martial Arts · 1919 2nd St, Livermore</span></p>`;
+async function mailOut(id, to, subject, inner) { if (!to) return; await db.doc(`outbox/${id}`).set({ to, replyTo: "info@amatkdo.com", message: { subject, html: shell(inner) }, by: "system", at: new Date().toISOString() }); }
+async function deskStaff() { const q = await db.collection("staff").where("status", "==", "active").get(); return q.docs.filter((d) => ["owner", "manager", "desk"].includes(d.data().role)).map((d) => d.id); }
+const first = (n) => esc(String(n || "").trim().split(/\s+/)[0] || "there");
+
+exports.bookingNew = onDocumentCreated({ document: "bookings/{id}", region: REGION }, async (ev) => {
+  const b = ev.data && ev.data.data(); if (!b || b.status !== "booked") return; const id = ev.params.id;
+  await mailOut(`bk_${id}`, b.email, `Booked: ${b.tname} · ${dLong(b.date)} at ${t12(b.start)}`,
+    `<p>Hi ${first(b.parent)},</p><p>You’re booked! Here are the details for <b>${esc(b.kid)}</b>’s ${esc(b.tname.toLowerCase())}:</p>${when(b)}${btn(SITE + "#bm-" + id, "Change or cancel")}<p>See you soon!<br>Alpha Martial Arts</p>`);
+  await pushTo(await deskStaff(), { title: `📅 New booking · ${b.tname}`, body: `${b.kid} · ${new Date(b.date + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })} ${t12(b.start)}`, k: "h:booking" });
+});
+
+exports.bookingChange = onDocumentWritten({ document: "bookings/{id}", region: REGION }, async (ev) => {
+  const a = ev.data.after.exists ? ev.data.after.data() : null, b = ev.data.before.exists ? ev.data.before.data() : null;
+  if (!a || !b || b.status !== "booked" || a.status !== "cancelled") return; const id = ev.params.id;
+  const moved = a.cBy === "family (rescheduled)", byFam = String(a.cBy || "").startsWith("family");
+  if (!moved) await mailOut(`bkx_${id}`, a.email, `Cancelled: ${a.tname} · ${dLong(a.date)}`,
+    `<p>Hi ${first(a.parent)},</p><p>${byFam ? "Your booking was cancelled:" : "We had to cancel this booking — sorry for the trouble:"}</p>${when(a)}${btn(SITE + "#bk-" + a.type, "Book a new time")}<p>Questions? Just reply to this email.<br>Alpha Martial Arts</p>`);
+  if (byFam) await pushTo(await deskStaff(), { title: moved ? `📅 Booking moved · ${a.tname}` : `📅 Booking cancelled · ${a.tname}`, body: `${a.kid} · was ${t12(a.start)} on ${new Date(a.date + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" })}`, k: "h:booking" });
+});
+
+const { onSchedule } = require("firebase-functions/v2/scheduler");
+exports.bookingRemind = onSchedule({ schedule: "every day 10:00", timeZone: "America/Los_Angeles", region: REGION }, async () => {
+  const now = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Los_Angeles" })); now.setDate(now.getDate() + 1);
+  const tmr = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0") + "-" + String(now.getDate()).padStart(2, "0");
+  const q = await db.collection("bookings").where("date", "==", tmr).get();
+  for (const d of q.docs) { const b = d.data(); if (b.status !== "booked" || b.rem) continue;
+    await mailOut(`bkr_${d.id}`, b.email, `Reminder: ${b.tname} tomorrow at ${t12(b.start)}`, `<p>Hi ${first(b.parent)},</p><p>Just a reminder — <b>${esc(b.kid)}</b> has a ${esc(b.tname.toLowerCase())} tomorrow:</p>${when(b)}${btn(SITE + "#bm-" + d.id, "Change or cancel")}<p>See you tomorrow!<br>Alpha Martial Arts</p>`);
+    await d.ref.update({ rem: 1 }); }
+});

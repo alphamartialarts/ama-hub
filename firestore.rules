@@ -83,6 +83,33 @@ service cloud.firestore {
       allow create, update: if isStaff() && okRecord();
       allow delete: if isStaff();
     }
+    // Booking links: settings are public, families book without signing in
+    match /bookcfg/{id} {
+      allow read: if true;
+      allow create, update: if isStaff() && okRecord();
+      allow delete: if isStaff();
+    }
+    match /bookings/{id} {
+      allow get: if true;              // the id is a long random code only the family has
+      allow list: if isStaff();
+      allow create: if request.resource.data.keys().hasOnly(["type","tname","date","start","end","sl","kid","parent","email","phone","note","sid","status","at","re"])
+        && request.resource.data.status == "booked"
+        && request.resource.data.kid is string && request.resource.data.kid.size() < 120
+        && request.resource.data.email is string && request.resource.data.email.size() < 200
+        && request.resource.data.note is string && request.resource.data.note.size() < 1000
+        && request.resource.data.sl is list && request.resource.data.sl.size() <= 12;
+      allow update: if isStaff()
+        || (resource.data.status == "booked" && request.resource.data.status == "cancelled"
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status","cAt","cBy"]));
+      allow delete: if isStaff();
+    }
+    match /bslot/{id} {
+      allow read: if true;             // only says a time is taken — no names
+      allow create: if request.resource.data.keys().hasOnly(["d","t","p","b"])
+        && getAfter(/databases/$(database)/documents/bookings/$(request.resource.data.b)).data.status == "booked";
+      allow delete: if isStaff()
+        || get(/databases/$(database)/documents/bookings/$(resource.data.b)).data.status == "cancelled";
+    }
     match /pages/{id} {
       allow read: if true;
       allow create, update: if isStaff() && okRecord();
