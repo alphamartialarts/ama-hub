@@ -1057,3 +1057,6 @@ body.chatv .page{padding-bottom:16px}
 .ffpv{position:sticky;top:84px;align-self:start}
 @media(max-width:900px){.ffpv{position:static}}
 .ffprev{margin:0}
+.rqban{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--rdbg);border:1px solid color-mix(in srgb,var(--red) 30%,transparent);border-radius:14px;padding:10px 14px;margin-bottom:14px}
+.rqban b{color:var(--red)}
+.rqban.b{background:color-mix(in srgb,var(--blue,#1d4ed8) 8%,transparent);border-color:color-mix(in srgb,var(--blue,#1d4ed8) 30%,transparent)}.rqban.b b{color:var(--blue,#1d4ed8)}
