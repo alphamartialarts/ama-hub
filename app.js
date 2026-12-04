@@ -1543,7 +1543,7 @@ V.aone=()=>{const boss=isBoss();if(AOD().some(x=>x.k==="staff"&&aoIsOwner(x.uid)
 /* clock in → open checklist; clock out → remind about unfinished items */
 {const _tg=P.tcToggle;P.tcToggle=()=>{const u=tcMe(),o=tcOpen(u);
   if(o&&!AO.force){const p=aoProg(u,today());if(p.left.length){sheet(`<h3 style="font-size:22px">${p.left.length} item${p.left.length>1?"s":""} not checked yet</h3><p class="mut" style="margin:0 0 10px">Mark each one Done or N/A before you go.</p><div class="list">${p.left.slice(0,8).map(it=>`<div class="li"><div class="t"><b style="font-weight:500">${esc(it.t)}</b></div></div>`).join("")}</div><div class="row" style="margin-top:14px"><button class="btn" data-a="aoGoList">Go to my checklist</button><button class="btn pri sp" data-a="aoOutAnyway">Clock out anyway</button></div>`);return}}
-  AO.force=false;if(!o){const st=aoStaff(u);if(st){const tm=(aoPosL().find(p=>p.name===st.pos)||{}).team;TC.job=tm==="teach"?"Teaching":tm==="admin"?"Front desk":TC.job}}_tg();if(!o){AO.peek=false;if(view!=="aone"&&aoStaff(u)){AO.tab="today";location.hash="#aone"}}}}
+  AO.force=false;if(!o){const st=aoStaff(u);if(st){const tm=(aoPosL().find(p=>p.name===st.pos)||{}).team;TC.job=tm==="teach"?"Teaching":tm==="admin"?"Admin":TC.job}}_tg();if(!o){AO.peek=false;if(view!=="aone"&&aoStaff(u)){AO.tab="today";location.hash="#aone"}}}}
 P.aoGoList=()=>{closeSheet();AO.tab="today";if(view!=="aone")location.hash="#aone";else render()};
 P.aoOutAnyway=()=>{closeSheet();AO.force=true;P.tcToggle()};
 
