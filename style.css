@@ -792,3 +792,6 @@ details.fx[open]{padding-bottom:12px}
 .aocvl{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:10px 16px 12px;border-top:1px solid var(--line);background:color-mix(in srgb,var(--blue) 4%,transparent)}
 .aocvt{font:700 11.5px Inter,sans-serif;letter-spacing:.04em;color:var(--blue);margin-right:4px}
 .aocvc{display:inline-flex;gap:6px;align-items:center;border:1px solid color-mix(in srgb,var(--blue) 30%,var(--line));background:var(--card);border-radius:99px;padding:4px 10px;font:inherit;font-size:12.5px;color:var(--ink);cursor:pointer}.aocvc span{color:var(--mut)}
+.grid2.aoeq{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch}.grid2.aoeq>.col{display:flex;flex-direction:column}.grid2.aoeq>.col>.card{flex:1}
+@media(max-width:900px){.grid2.aoeq{grid-template-columns:1fr}}
+.grid2.aoeq{margin-bottom:14px}.grid2.aoeq>.col>.card{margin-bottom:0}
