@@ -8,6 +8,7 @@ messaging.onBackgroundMessage((p) => {
 });
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
-  const url = self.registration.scope + (e.notification.data && e.notification.data.k ? "#chat-" + e.notification.data.k : "#chat");
+  const k = (e.notification.data && e.notification.data.k) || "";
+  const url = self.registration.scope + (k.startsWith("h:") ? "#" + k.slice(2) : k ? "#chat-" + k : "#chat");
   e.waitUntil(clients.matchAll({ type: "window", includeUncontrolled: true }).then((ws) => { for (const w of ws) { if (w.url.startsWith(self.registration.scope)) { w.navigate(url); return w.focus(); } } return clients.openWindow(url); }));
 });

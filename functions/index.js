@@ -1,7 +1,7 @@
 /* AMA Hub server: AMA AI (Claude) + phone notifications for Team Chat.
    The Claude API key lives only in Google Secret Manager (ANTHROPIC_API_KEY). */
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
-const { onDocumentCreated } = require("firebase-functions/v2/firestore");
+const { onDocumentCreated, onDocumentWritten } = require("firebase-functions/v2/firestore");
 const { defineSecret } = require("firebase-functions/params");
 const admin = require("firebase-admin");
 admin.initializeApp();
@@ -113,4 +113,16 @@ exports.pushDM = onDocumentCreated({ document: "dmconv/{c}/msgs/{m}", region: RE
   const c = await db.doc(`dmconv/${ev.params.c}`).get(); if (!c.exists) return;
   const who = Object.keys(c.data().mm || {}).filter((u) => u !== m.u);
   await pushTo(who, { title: await nameOf(m.u), body: body(m), k: "d_" + ev.params.c });
+});
+
+exports.pushTask = onDocumentWritten({ document: "stasks/{id}", region: REGION }, async (ev) => {
+  const a = ev.data && ev.data.after && ev.data.after.exists ? ev.data.after.data() : null; if (!a) return;
+  const b = ev.data.before && ev.data.before.exists ? ev.data.before.data() : null;
+  let t, pt = null; try { t = JSON.parse(a.j); if (b) pt = JSON.parse(b.j); } catch (e) { return; }
+  if (!t || !t.to || (pt && pt.to === t.to)) return;
+  let who = [t.to];
+  if (t.to === "all") { const q = await db.collection("staff").where("status", "==", "active").get(); who = q.docs.map((d) => d.id); }
+  who = who.filter((u) => u && u !== a.by); if (!who.length) return;
+  const due = t.due ? " · due " + new Date(t.due + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "";
+  await pushTo(who, { title: `New task from ${a.by ? await nameOf(a.by) : "AMA Hub"}`, body: (t.t || "").slice(0, 160) + due, k: "h:aone" });
 });
