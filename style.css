@@ -583,3 +583,18 @@ details.fx[open]{padding-bottom:12px}
 .tcrow{display:grid;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
 .three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .lnk.sm,.li small .lnk{font-size:inherit;min-height:0;padding:0}
+.tcsum{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-end}
+.tcsum div{display:grid;gap:0}.tcsum b{font:italic 800 22px/1.1 Saira,sans-serif;font-variant-numeric:tabular-nums}.tcsum span{font-size:12px;color:var(--mut)}
+.tct2{font-size:14px;min-width:1100px}.tct2 th,.tct2 td{padding:8px 4px}.tct2 th.n,.tct2 td.n{text-align:center}.tct2 th small{font-weight:500}
+.tct2 .tcw{background:var(--soft)}
+.tcname{white-space:nowrap}.tcname .mhs{display:inline-flex;align-items:center;gap:8px}
+.av.sm{width:28px;height:28px;font-size:13px;border-radius:50%;display:inline-grid;place-items:center;background:var(--blbg);color:var(--blue);font-weight:800}
+.tciss{min-width:90px}.tciss .tag{font-size:11px;white-space:nowrap}
+.tct2 .tccell{min-width:40px}
+.tcdet{min-width:760px;font-size:14px}.tcdet th,.tcdet td{padding:6px 6px}.tcdet th.n,.tcdet td.n{text-align:center}
+.tcdet .tcin{min-height:36px!important;padding:0 6px!important;font-size:14px!important;width:auto!important}
+.tcdet .tcbr{width:64px!important}
+.page .tcdet select.tcsel{min-height:34px;font-size:13px;width:auto;border-radius:8px;background:var(--blbg);color:var(--blue);border:0;font-weight:700}
+.tcwk td{background:var(--soft);font-size:13px;color:var(--mut);font-weight:600}
+.tcempty td{color:var(--mut)}.tcact{white-space:nowrap}
+.tcrq{outline:2px solid var(--blue);outline-offset:-2px}.tcnote2 td{border-top:0;padding-top:0}
