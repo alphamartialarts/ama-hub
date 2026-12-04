@@ -126,3 +126,12 @@ exports.pushTask = onDocumentWritten({ document: "stasks/{id}", region: REGION }
   const due = t.due ? " · due " + new Date(t.due + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "";
   await pushTo(who, { title: `New task from ${a.by ? await nameOf(a.by) : "AMA Hub"}`, body: (t.t || "").slice(0, 160) + due, k: "h:aone" });
 });
+
+exports.pushTest = onCall({ region: REGION }, async (req) => {
+  if (!req.auth) throw new HttpsError("unauthenticated", "Please sign in.");
+  const d = await db.doc(`pushtok/${req.auth.uid}`).get();
+  const n = d.exists ? (d.data().tokens || []).length : 0;
+  if (!n) return { ok: false, devices: 0 };
+  await pushTo([req.auth.uid], { title: "AMA Hub 🔔", body: "Test alert — phone notifications are working!", k: "h:chat" });
+  return { ok: true, devices: n };
+});
