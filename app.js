@@ -217,6 +217,7 @@ V.home=()=>{
   return ["Dashboard",`
   ${tcBar()}
   <p class="mut" style="margin:0 0 14px">${hi}! Here’s ${fmtD(t,{weekday:"long",month:"long",day:"numeric"})}. ${CLOUD?"":`<span class="sm">· Sample data</span>`}</p>
+  <div class="qabar">${can("checkin")?'<a class="btn pri" href="#checkin">✅ Open check-in</a>':""}${can("people")?'<button class="btn" data-a="newStudent">+ Student</button><button class="btn" data-a="newLead">+ Lead</button>':""}${can("messages")?'<a class="btn" href="#messages">✉️ Send email</a>':""}${can("belts")?'<a class="btn" href="#belts">🥋 Belt testing</a>':""}</div>
   <div class="kpis">
     <a class="kpi" href="#people"><b>${act.length}</b><span>Active students</span></a>
     <a class="kpi b" href="#attendance"><b>${here}</b><span>Checked in today</span></a>
@@ -231,8 +232,6 @@ V.home=()=>{
       <div class="list">${cls.length?cls.map(c=>{const n=D.A.filter(a=>a.cid===c.id&&a.ts.slice(0,10)===t).length;return `<div class="li"><span class="dot" style="background:${cCol(c)}"></span><div class="t"><b>${esc(cName(c))}</b><small>${t12(c.start)} – ${t12(c.end)}</small></div><span class="tag ${n?"b":"n"}">${n} here</span></div>`}).join(""):'<p class="empty hempty">No classes today.</p>'}</div></div>
     ${bd.length?`<div class="card"><div class="ch"><h2>🎂 Birthdays this week</h2><span class="mut sm">${bd.length}</span></div><div class="dbd">${[...new Set(bd.map(([,b])=>b.date))].map(d=>{const L=bd.filter(([,b])=>b.date===d);return `<div class="dbr"><span class="tag ${d===t?"g":"n"}">${d===t?"Today":fmtD(d,{weekday:"short",month:"short",day:"numeric"})}</span><div class="dbc">${L.map(([s,b])=>`<button class="dchip" data-a="openStudent" data-id="${s.id}">${esc(s.first)} ${esc(s.last.slice(0,1))}. <i>${b.age}</i></button>`).join("")}</div></div>`}).join("")}</div></div>`:""}
     </div><div class="col">
-      <div class="card"><div class="ch"><h2>Quick actions</h2></div><div class="row">
-        <a class="btn pri" href="#checkin">Open check-in</a><button class="btn" data-a="newStudent">+ Student</button><button class="btn" data-a="newLead">+ Lead</button><a class="btn" href="#messages">Send email</a><a class="btn" href="#belts">Belt testing</a></div></div>
       <div class="card"><div class="ch"><h2>Coming up</h2></div><div class="list">
         ${ev.map(e=>`<div class="li lib" data-a="openEvent" data-id="${e.id}"><span class="tag r">${fmtD(e.date)}</span><div class="t"><b>${esc(e.title)}</b><small>${t12(e.start)}${e.cap?` · ${e.rsvp.length}/${e.cap} signed up`:""}</small></div></div>`).join("")}
         ${trials.map(l=>`<div class="li lib" data-a="openLead" data-id="${l.id}"><span class="tag b">${fmtD(l.trial)}</span><div class="t"><b>Trial: ${esc(name(l))}</b><small>${esc(l.source)} lead</small></div></div>`).join("")}
