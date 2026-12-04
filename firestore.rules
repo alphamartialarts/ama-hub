@@ -83,6 +83,35 @@ service cloud.firestore {
       allow create, update: if isStaff() && okRecord();
       allow delete: if isStaff();
     }
+    // Family portal: invites (secret link), the parent's link to a family, and the family's portal data
+    match /pinv/{t} {
+      allow get: if true;              // t is a long random code sent only to the parent's email
+      allow list: if isStaff();
+      allow create, delete: if isStaff();
+      allow update: if request.auth != null && resource.data.used == false
+        && request.auth.token.email.lower() == resource.data.email
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["used", "usedBy"])
+        && request.resource.data.used == true && request.resource.data.usedBy == request.auth.uid;
+    }
+    match /plink/{uid} {
+      allow get: if (request.auth != null && request.auth.uid == uid) || isStaff();
+      allow list, delete: if isStaff();
+      allow create: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(["fam", "email", "tok", "at", "last"])
+        && get(/databases/$(database)/documents/pinv/$(request.resource.data.tok)).data.used == false
+        && get(/databases/$(database)/documents/pinv/$(request.resource.data.tok)).data.email == request.auth.token.email.lower()
+        && get(/databases/$(database)/documents/pinv/$(request.resource.data.tok)).data.fam == request.resource.data.fam
+        && get(/databases/$(database)/documents/pinv/$(request.resource.data.tok)).data.exp > request.time.toMillis()
+        && request.resource.data.email == request.auth.token.email.lower();
+      allow update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["last"]);
+    }
+    match /fam/{id} {
+      allow read: if isStaff()
+        || (request.auth != null && exists(/databases/$(database)/documents/plink/$(request.auth.uid))
+            && get(/databases/$(database)/documents/plink/$(request.auth.uid)).data.fam == id);
+      allow create, update, delete: if isBoss();
+    }
     // Booking links: settings are public, families book without signing in
     match /bookcfg/{id} {
       allow read: if true;
