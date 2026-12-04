@@ -120,6 +120,12 @@ service cloud.firestore {
       allow update: if false;
     }
 
+    // Alpha One owner tools: evaluations, 1:1 meetings, Beast evaluations — owner only
+    match /aopriv/{id} {
+      allow read, delete: if isOwner();
+      allow create, update: if isOwner() && okRecord();
+    }
+
     // Everything else staff work with
     match /{col}/{id} {
       allow read, delete: if isStaff()
