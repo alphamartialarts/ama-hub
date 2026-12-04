@@ -567,3 +567,19 @@ details.fx[open]{padding-bottom:12px}
 .tccell.z{background:none;color:var(--mut);font-weight:500}.tccell:hover{outline:1px solid var(--blue)}
 .tct td.n,.tct th.n{text-align:center}
 .page .card+.row .calnav,.calnav b{white-space:nowrap}
+.tcbar.brk,.tcbig.brk .tcring{border-color:var(--blue)}.tcbar.brk{background:var(--blbg)}.tcbar.brk b{color:var(--blue)}
+.tcbig.brk .tcring{box-shadow:0 0 0 8px var(--blbg)}
+.tcbar.warn{border-color:var(--red);background:var(--rdbg)}.tcbar.warn b{color:var(--red)}
+.tcjobs{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.tcjobs button{border:1px solid var(--line);background:var(--card);border-radius:99px;padding:6px 14px;font-weight:600;font-size:14px;color:var(--mut);min-height:36px}
+.tcjobs button[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.tcbtn2{min-height:56px;font-size:17px;border-radius:14px;padding:0 20px}
+.tcnote{max-width:340px}
+.tcwarn{background:var(--rdbg);color:var(--red);border-radius:12px;padding:12px 16px;margin:0 0 14px;font-size:15px}
+.tcbadge{background:var(--red);color:#fff;border-radius:99px;font-size:11px;padding:1px 7px;margin-left:4px}
+.tccell.ot{background:var(--rdbg);color:var(--red)}.tccell.rq{outline:2px solid var(--blue)}
+.okb{color:var(--ok);border-color:var(--ok)}
+.tcreq{margin-bottom:14px;border-color:var(--blue)}
+.tcrow{display:grid;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.lnk.sm,.li small .lnk{font-size:inherit;min-height:0;padding:0}
