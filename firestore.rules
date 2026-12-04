@@ -38,7 +38,9 @@ service cloud.firestore {
           ||
           (exists(invitePath(request.resource.data.invite))
             && get(invitePath(request.resource.data.invite)).data.email == request.auth.token.email
-            && get(invitePath(request.resource.data.invite)).data.role == request.resource.data.role)
+            && get(invitePath(request.resource.data.invite)).data.role == request.resource.data.role
+            && get(invitePath(request.resource.data.invite)).data.get("acc", null) == request.resource.data.get("acc", null)
+            && get(invitePath(request.resource.data.invite)).data.get("pos", "") == request.resource.data.get("pos", ""))
         );
       allow update: if
         (isStaff() && request.auth.uid == uid

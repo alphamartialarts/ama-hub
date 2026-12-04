@@ -299,6 +299,11 @@ const PERMS=[["billing","See billing, invoices & payments"],["assign","Assign ta
 const pDef=r=>Object.fromEntries(PERMS.map(([k])=>[k,r==="owner"||r==="manager"]));
 const accOf=m=>m.role==="owner"?{v:ALLV,p:pDef("owner")}:(m.acc&&m.acc.role===m.role?{v:m.acc.v||ROLES[m.role].v,p:Object.assign(pDef(m.role),m.acc.p||{})}:{v:ROLES[m.role].v,p:pDef(m.role)});
 const can=v=>{if(v==="account")return !!me();if(!hasAccounts())return true;const m=me();return !!m&&accOf(m).v.includes(v)};
+const posBig=["Assistant Manager","General Manager","Master","Head Master"];
+function accPreset(pos){const P=typeof aoPosL==="function"?aoPosL().find(x=>x.name===pos):null,big=posBig.includes(pos)||(P&&P.rank>=4);
+  if(big)return {v:ALLV.filter(v=>v!=="settings"),p:pDef("manager")};const r=P&&P.team==="admin"?"desk":"instructor";return {v:[...ROLES[r].v],p:pDef(r)}}
+const roleFor=(v,pos)=>v.includes("team")?"manager":(aoPosL().find(x=>x.name===pos)?.team==="admin"?"desk":"instructor");
+const posOf=x=>x.role==="owner"?"Owner":(aoStaff(x.id)?.pos||x.pos||"");
 const canP=k=>{if(!hasAccounts())return true;const m=me();return !!m&&!!accOf(m).p[k]};
 const isBoss=()=>!hasAccounts()||["owner","manager"].includes(me()?.role);
 const tok=()=>{const a=new Uint8Array(16);crypto.getRandomValues(a);return Array.from(a,b=>b.toString(16).padStart(2,"0")).join("")};
@@ -319,8 +324,8 @@ function buildNav(){const ok=v=>can(v),p=navP(),all=VIEWS.map(v=>v[0]).filter(k=
     `<button class="ncust" data-a="navCust">⚙︎ Customize menu</button>`;
   const tabs=(fav.length?fav:TABS.filter(ok)).slice(0,4);
   $("#tabbar").innerHTML=tabs.map(k=>`<a href="#${k}" data-v="${k}">${ico(k)}${vLabel(k)}</a>`).join("")+`<button id="moreBtn" aria-haspopup="true">${ico("more")}More</button>`;
-  const m=me();$("#moreNav").innerHTML=`<div class="mhd"><span class="mgrab"></span><b>More</b><button class="medit" data-a="navCust">Edit</button><button class="mx" data-a="moreClose" aria-label="Close">✕</button></div><div class="mscroll">`+groups.map(([g,ks])=>{const L=ks.filter(k=>!tabs.includes(k)&&!hide.has(k));return L.length?`<div class="mgh">${g}</div><div class="mgrid">`+L.map(k=>`<a href="#${k}" class="${view===k?"on":""}"><span class="mic">${ico(k)}</span>${({messages:"Messages",memberships:"Plans"})[k]||vLabel(k)}</a>`).join("")+`</div>`:""}).join("")+`</div>`+(m?`<div class="mfoot"><a href="#account" class="mme"><span class="mav">${esc((m.name||"?").trim()[0]||"?")}</span><span><b>${esc(m.name)}</b><small>${ROLES[m.role].l}</small></span></a><button class="mlo" data-a="logout">Log out</button></div>`:"");
-  $(".navfoot").innerHTML=m?`<a class="who" href="#account" title="My account"><b>${esc(m.name)}</b><small>${ROLES[m.role].l} · My account</small></a><button class="lo" data-a="logout">Log out</button>`:(CLOUD?"Alpha Martial Arts":"Prototype · sample data");
+  const m=me();$("#moreNav").innerHTML=`<div class="mhd"><span class="mgrab"></span><b>More</b><button class="medit" data-a="navCust">Edit</button><button class="mx" data-a="moreClose" aria-label="Close">✕</button></div><div class="mscroll">`+groups.map(([g,ks])=>{const L=ks.filter(k=>!tabs.includes(k)&&!hide.has(k));return L.length?`<div class="mgh">${g}</div><div class="mgrid">`+L.map(k=>`<a href="#${k}" class="${view===k?"on":""}"><span class="mic">${ico(k)}</span>${({messages:"Messages",memberships:"Plans"})[k]||vLabel(k)}</a>`).join("")+`</div>`:""}).join("")+`</div>`+(m?`<div class="mfoot"><a href="#account" class="mme"><span class="mav">${esc((m.name||"?").trim()[0]||"?")}</span><span><b>${esc(m.name)}</b><small>${esc(posOf(m)||ROLES[m.role].l)}</small></span></a><button class="mlo" data-a="logout">Log out</button></div>`:"");
+  $(".navfoot").innerHTML=m?`<a class="who" href="#account" title="My account"><b>${esc(m.name)}</b><small>${esc(posOf(m)||ROLES[m.role].l)} · My account</small></a><button class="lo" data-a="logout">Log out</button>`:(CLOUD?"Alpha Martial Arts":"Prototype · sample data");
   document.querySelectorAll("[data-v]").forEach(a=>{if(a.dataset.v===view)a.setAttribute("aria-current","page")})}
 P.navFav=(d,b,e)=>{e.preventDefault();e.stopPropagation();const p=navP(),i=p.fav.indexOf(d.k);if(i>=0)p.fav.splice(i,1);else{p.fav.push(d.k);p.hide=p.hide.filter(x=>x!==d.k)}navSave(p);toast(i>=0?"Removed from favorites.":"Pinned to favorites.");if($("#sheet.on .ncs"))P.navCust()};
 P.navCol=d=>{const p=navP();p.col[d.g]=!p.col[d.g];navSave(p)};
@@ -364,51 +369,53 @@ V.team=()=>{const T=TEAM(),m=me(),own=!hasAccounts()||m?.role==="owner";
   const st={active:["Active","g"],invited:["Invited","b"],disabled:["Off","n"]};
   return ["Team",`<div class="card"><div class="ch"><h2>Staff · ${T.filter(x=>x.status==="active").length} active</h2></div><div class="list">${T.map(x=>`<div class="li tm">
     <span class="av">${esc((x.name||x.email)[0].toUpperCase())}</span><div class="t"><b>${esc(x.name||x.email)}${x.id===m?.id?' <span class="mut" style="font-weight:500">(you)</span>':""}</b><small>${x.id===m?.id||x.status==="invited"?esc(x.email):esc(maskEmail(x.email))}${x.status==="invited"?" · invited "+fmtD(x.invited,{month:"short",day:"numeric"}):" · 🔒 private info"}</small></div>
-    <span class="tag ${st[x.status][1]}">${st[x.status][0]}</span>${x.acc&&x.acc.role===x.role&&x.role!=="owner"?'<span class="tag b" title="Custom access">Custom</span>':""}
-    ${x.id===m?.id||(!own&&x.role==="owner")?`<span class="mut sm">${ROLES[x.role].l}</span>`:`<select data-ch="tmRole" data-id="${x.id}" aria-label="Role for ${esc(x.name)}">${roleOpts(x.role,own)}</select>`}
+    <span class="tag ${st[x.status][1]}">${st[x.status][0]}</span>
+    <span class="mut sm tmpos">${esc(posOf(x)||"No position yet")}</span>
     ${x.id===m?.id||(!own&&x.role==="owner")?"":`<button class="btn sm" data-a="tmMenu" data-id="${x.id}">More</button>`}</div>`).join("")}</div></div>
   <div class="card"><div class="ch"><h2>🔒 Privacy</h2></div><p class="mut sm" style="margin:0">Passwords are never stored — only a scrambled code that can’t be turned back into the password, so nobody (owner included) can see them. Each person’s phone, address, birthday and emergency contact are locked with their own password and only they can open them in <b>My account</b>. If someone forgets their password, a reset link lets them set a new one, but their locked private info is cleared.</p></div>
-  <div class="card"><div class="ch"><h2>What each role can see</h2></div><dl class="dl">${Object.values(ROLES).map(r=>`<dt>${r.l}</dt><dd style="font-weight:500">${r.d}</dd>`).join("")}</dl><p class="mut sm" style="margin:10px 0 0">Need something different for one person? Tap <b>More → 🔑 Access & permissions</b> next to their name.</p></div>`,
+  <div class="card"><div class="ch"><h2>🔑 Access</h2></div><p class="mut sm" style="margin:0">Positions come from <b>Alpha One</b>. When you invite someone, pick their position and their access fills in automatically. You can turn things on or off before sending, and change it anytime with <b>More → 🔑 Access & permissions</b>.</p></div>`,
   `<button class="btn pri" data-a="tmInvite">+ Invite staff</button>`]};
 P.ownerGo=async f=>{const n=f.n.value.trim(),e=f.e.value.trim(),p=f.p.value,err=t=>$("#fErr").textContent=t;
   if(!n)return err("Please enter your name.");if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e))return err("Please enter a valid email.");if(p.length<8)return err("Use at least 8 characters.");if(p!==f.p2.value)return err("The two passwords don’t match.");
   const x={id:uid("u"),name:n,email:e,role:"owner",status:"active",invited:today(),joined:today()};await setPw(x,p);await unlockKey(x,p);TEAM().push(x);save();signIn(x.id);route();toast("Owner account created. You can invite staff now.")};
-P.tmInvite=()=>{const own=me()?.role==="owner";panel(`<div class="ch"><h2>Invite staff</h2><button class="btn sm" data-close>Close</button></div>
-  <form class="form" data-form="tmInviteGo"><label>Name<input name="n" placeholder="e.g. Yul Kim" autocomplete="off"></label><label>Email <span class="req">*</span><input name="e" type="email" inputmode="email" autocomplete="off"></label>
-  <label>Role<select name="r">${roleOpts("instructor",own)}</select></label><p class="mut sm" style="margin:0" id="rDesc">${ROLES.instructor.d}</p><p class="err" id="fErr"></p><button class="btn pri">Create invite</button></form>`)};
-document.addEventListener("change",e=>{if(e.target.matches('form[data-form=tmInviteGo] select[name=r]'))$("#rDesc").textContent=ROLES[e.target.value].d});
+P.tmInvite=()=>{const a=accPreset("");TA={inv:true,n:"",e:"",pos:"",v:new Set(a.v),p:{...a.p}};taDraw()};
+
 P.tmInviteGo=f=>{const n=f.n.value.trim(),e=f.e.value.trim(),err=t=>$("#fErr").textContent=t;if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e))return err("Please enter a valid email.");
   if(TEAM().some(x=>x.email.toLowerCase()===e.toLowerCase()))return err("Someone with this email is already on the team.");
-  const x={id:uid("u"),name:n,email:e,role:f.r.value,status:"invited",token:tok(),invited:today(),by:me()?.name||"Alpha Martial Arts"};TEAM().push(x);save();closePanel();render();inviteSheet(x,false)};
+  const g=taInv(),x={id:uid("u"),name:n,email:e,role:g.role,acc:g.acc,pos:g.pos,status:"invited",token:tok(),invited:today(),by:me()?.name||"Alpha Martial Arts"};TEAM().push(x);save();closePanel();render();inviteSheet(x,false)};
 function inviteSheet(x,reset){const link=joinLink(x),first=(x.name||"there").split(" ")[0];
-  const body=reset?`Hi ${first},\n\nHere is a link to set a new password for AMA Hub:\n${link}\n\n— ${me()?.name||"Alpha Martial Arts"}`:`Hi ${first},\n\nYou’re invited to join AMA Hub, Alpha Martial Arts’ staff app, as ${ROLES[x.role].l}.\n\nCreate your account here:\n${link}\n\nSee you at the dojang!\n— ${x.by}`;
+  const body=reset?`Hi ${first},\n\nHere is a link to set a new password for AMA Hub:\n${link}\n\n— ${me()?.name||"Alpha Martial Arts"}`:`Hi ${first},\n\nYou’re invited to join AMA Hub, Alpha Martial Arts’ staff app${x.pos?" as "+x.pos:""}.\n\nCreate your account here:\n${link}\n\nSee you at the dojang!\n— ${x.by}`;
   sheet(`<div class="ch"><h2>${reset?"Password reset link":"Invite ready"}</h2><button class="btn sm" data-sx>Close</button></div>
   <p class="mut sm" style="margin:0">To: <b>${esc(x.email)}</b></p><textarea id="invTx" readonly rows="9" style="width:100%;font:14px/1.5 Inter,sans-serif;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)">${esc(body)}</textarea>
   <div class="row"><button class="btn" data-a="copy" data-t="invLk">Copy link only</button><button class="btn pri sp" data-a="copy" data-t="invTx">Copy message</button></div><input id="invLk" value="${esc(link)}" readonly style="position:absolute;left:-9999px" aria-hidden="true" tabindex="-1">
   <p class="mut sm" style="margin:0">Prototype: the email isn’t sent yet — copy the message and send it by text or email. When Brevo is connected, this goes out automatically from info@amatkdo.com.</p>`)}
 IN.tmRole=t=>{const x=TEAM().find(y=>y.id===t.dataset.id),old=x.role;if(old==="owner"&&TEAM().filter(y=>y.role==="owner"&&y.status==="active").length<2&&t.value!=="owner"){t.value=old;return toast("Keep at least one owner.")}x.role=t.value;save();render();toast(`${x.name||x.email} is now ${ROLES[x.role].l}.`,()=>{x.role=old})};
 P.tmMenu=d=>{const x=TEAM().find(y=>y.id===d.id);sheet(`<div class="ch"><h2>${esc(x.name||x.email)}</h2><button class="btn sm" data-sx>Close</button></div><div class="list">
-  ${x.role!=="owner"&&x.status!=="invited"&&(me()?.role==="owner"||!hasAccounts())?`<button class="btn" data-a="tmAcc" data-id="${x.id}">🔑 Access & permissions${x.acc&&x.acc.role===x.role?" · custom":""}</button>`:""}
+  ${x.role!=="owner"&&x.status!=="invited"&&(me()?.role==="owner"||!hasAccounts())?`<button class="btn" data-a="tmAcc" data-id="${x.id}">🔑 Access & permissions</button>`:""}
   ${x.status==="invited"?`<button class="btn" data-a="tmLink" data-id="${x.id}">Show invite link again</button>`:""}
   ${x.status==="active"?`<button class="btn" data-a="tmReset" data-id="${x.id}">Send password reset link</button>`:""}
   ${x.status!=="invited"?`<button class="btn" data-a="tmOff" data-id="${x.id}">${x.status==="disabled"?"Turn account back on":"Turn off account (can’t sign in)"}</button>`:""}
   <button class="btn" data-a="tmDel" data-id="${x.id}" style="color:var(--red)">${x.status==="invited"?"Cancel invite":"Remove from team"}</button></div>`)};
 P.tmLink=d=>inviteSheet(TEAM().find(y=>y.id===d.id),false);
 let TA=null;
-P.tmAcc=d=>{const x=TEAM().find(y=>y.id===d.id);if(!x)return;const a=accOf(x);TA={id:x.id,v:new Set(a.v),p:{...a.p}};closeSheet();taDraw()};
-function taDraw(){const x=TEAM().find(y=>y.id===TA.id),sw=(on,attr)=>`<label class="sw"><input type="checkbox" ${attr} ${on?"checked":""}><span></span></label>`;
-  const grp=NAVG.map(([g,ks])=>{const L=ks.filter(k=>ALLV.includes(k)&&!(k==="settings"));return L.length?`<div class="tagh">${g}</div><div class="tagrid">${L.map(k=>`<div class="taitem"><span>${esc(vLabel(k))}</span>${sw(TA.v.has(k),`data-ch="taV" data-k="${k}"`)}</div>`).join("")}</div>`:""}).join("");
-  const def=!x.acc||x.acc.role!==x.role;
-  panel(`<div class="ch"><h2>🔑 ${esc(x.name||x.email)}</h2><button class="btn sm" data-close>Close</button></div>
-  <p class="mut sm" style="margin:0 0 12px">Role: <b>${ROLES[x.role].l}</b> · ${def?"using the role’s default access":"custom access"}. Turn off anything they shouldn’t see or change.</p>
+P.tmAcc=d=>{const x=TEAM().find(y=>y.id===d.id);if(!x)return;const a=accOf(x);TA={id:x.id,pos:posOf(x),v:new Set(a.v),p:{...a.p}};closeSheet();taDraw()};
+function taInv(){const v=[...TA.v].filter(k=>k!=="settings");if(!v.includes("home"))v.unshift("home");const role=roleFor(v,TA.pos);return {role,pos:TA.pos,acc:{role,v,p:{...TA.p}}}}
+function taDraw(){const x=TA.inv?null:TEAM().find(y=>y.id===TA.id),sw=(on,attr)=>`<label class="sw"><input type="checkbox" ${attr} ${on?"checked":""}><span></span></label>`;
+  const grp=NAVG.map(([g,ks])=>{const L=ks.filter(k=>ALLV.includes(k)&&k!=="settings");return L.length?`<div class="tagh">${g}</div><div class="tagrid">${L.map(k=>`<div class="taitem"><span>${k==="team"?"Team (invite & manage staff)":esc(vLabel(k))}</span>${sw(TA.v.has(k),`data-ch="taV" data-k="${k}"`)}</div>`).join("")}</div>`:""}).join("");
+  const T=aoTeams(),PL=aoPosL(),posSel=`<select data-ch="taPos">${`<option value="">— Choose a position —</option>`}${(T.length?T:[{id:"",name:"Positions"}]).map(t=>`<optgroup label="${esc(t.name)}">${PL.filter(p=>!t.id||p.team===t.id).map(p=>`<option ${p.name===TA.pos?"selected":""}>${esc(p.name)}</option>`).join("")}</optgroup>`).join("")}</select>`;
+  const top=TA.inv?`<div class="card"><div class="form" style="gap:10px"><label>Name<input id="taN" value="${esc(TA.n)}" placeholder="e.g. Yul Kim" autocomplete="off"></label><label>Email <span class="req">*</span><input id="taE" type="email" inputmode="email" value="${esc(TA.e)}" autocomplete="off"></label><label>Position (from Alpha One)${posSel}</label><p class="mut sm" style="margin:0">Picking a position fills in their access below. Adjust anything before you send.</p></div></div>`
+    :`<div class="card"><label class="form" style="gap:6px">Position (from Alpha One)${posSel}</label><p class="mut sm" style="margin:6px 0 0">Changing the position here also updates their Alpha One position.</p></div>`;
+  panel(`<div class="ch"><h2>${TA.inv?"Invite staff":"🔑 "+esc(x.name||x.email)}</h2><button class="btn sm" data-close>Close</button></div>${top}
   <div class="card ta"><div class="ch"><h2>Feature access</h2></div>${grp}<p class="mut sm" style="margin:8px 0 0">Settings is always owner-only.</p></div>
   <div class="card ta"><div class="ch"><h2>Permissions</h2></div>${PERMS.map(([k,l])=>`<div class="taitem"><span>${l}</span>${sw(TA.p[k],`data-ch="taP" data-k="${k}"`)}</div>`).join("")}</div>
-  <div class="row" style="gap:8px;margin-top:4px"><button class="btn" data-a="taReset">Reset to ${ROLES[x.role].l} default</button><button class="btn pri" data-a="taSave" style="flex:1">Save</button></div>`)}
+  <p class="err" id="fErr"></p><div class="row" style="gap:8px;margin-top:4px">${TA.inv?`<button class="btn pri" data-a="taInvite" style="flex:1">Create invite</button>`:`<button class="btn" data-a="taReset">Reset to position default</button><button class="btn pri" data-a="taSave" style="flex:1">Save</button>`}</div>`)}
 IN.taV=t=>{t.checked?TA.v.add(t.dataset.k):TA.v.delete(t.dataset.k)};
 IN.taP=t=>{TA.p[t.dataset.k]=t.checked};
-P.taReset=async()=>{const x=TEAM().find(y=>y.id===TA.id);await taWrite(x,null);closePanel();render();toast("Back to the role’s default access.")};
-P.taSave=async()=>{const x=TEAM().find(y=>y.id===TA.id);const v=[...TA.v].filter(k=>k!=="settings");if(!v.includes("home"))v.unshift("home");await taWrite(x,{role:x.role,v,p:TA.p});closePanel();render();toast(`Access saved for ${x.name||x.email}.`)};
-async function taWrite(x,acc){if(CLOUD){try{await FB.fs.updateDoc(fdoc("staff",x.id),{acc})}catch(e){toast("Couldn’t save. Please publish the latest Firestore rules.");throw e}}x.acc=acc;if(!CLOUD)save()}
+IN.taPos=t=>{if(TA.inv){TA.n=$("#taN").value;TA.e=$("#taE").value}TA.pos=t.value;const a=accPreset(t.value);TA.v=new Set(a.v);TA.p={...a.p};const y=$("#pan")?.scrollTop;taDraw();if($("#pan"))$("#pan").scrollTop=y;toast(t.value?`Access set for ${t.value}.`:"Access reset.")};
+P.taInvite=()=>{const f={n:{value:$("#taN").value},e:{value:$("#taE").value}};P.tmInviteGo(f)};
+P.taReset=()=>{const a=accPreset(TA.pos);TA.v=new Set(a.v);TA.p={...a.p};taDraw();toast("Reset to the position’s default. Tap Save to keep it.")};
+P.taSave=async()=>{const x=TEAM().find(y=>y.id===TA.id),g=taInv();if(g.pos!==posOf(x)&&g.pos)aoSetSt(x.id,"pos",g.pos);await taWrite(x,g);closePanel();render();toast(`Access saved for ${x.name||x.email}.`)};
+async function taWrite(x,g){if(CLOUD){try{await FB.fs.updateDoc(fdoc("staff",x.id),{role:g.role,acc:g.acc})}catch(e){toast("Couldn’t save. Please publish the latest Firestore rules.");throw e}}x.role=g.role;x.acc=g.acc;if(!CLOUD)save()}
 P.tmReset=d=>{const x=TEAM().find(y=>y.id===d.id);x.token=tok();save();inviteSheet(x,true)};
 P.tmOff=d=>{const x=TEAM().find(y=>y.id===d.id);if(x.role==="owner"&&x.status==="active"&&TEAM().filter(y=>y.role==="owner"&&y.status==="active").length<2)return toast("Keep at least one owner.");x.status=x.status==="disabled"?"active":"disabled";save();closeSheet();render();toast(x.status==="disabled"?"Account turned off.":"Account turned back on.")};
 P.tmDel=d=>{const T=TEAM(),i=T.findIndex(y=>y.id===d.id),x=T[i];if(x.role==="owner"&&T.filter(y=>y.role==="owner"&&y.status==="active").length<2&&x.status==="active")return toast("Keep at least one owner.");T.splice(i,1);save();closeSheet();render();toast(x.status==="invited"?"Invite canceled.":"Removed from team.",()=>T.splice(i,0,x))};
@@ -429,7 +436,7 @@ const maskEmail=e=>{const [u,d]=String(e).split("@");return d?u.slice(0,1)+"•�
 const PF=[["phone","Phone","tel"],["addr","Home address","text"],["dob","Birthday","date"],["ecName","Emergency contact name","text"],["ecPhone","Emergency contact phone","tel"],["note","Anything else (sizes, allergies…)","text"]];
 V.account=()=>{const m=me();if(!m)return ["My account",'<p class="empty">Sign in first.</p>'];
   return ["My account",`<div class="grid2"><div class="col">
-  <div class="card"><div class="ch"><h2>${esc(m.name)}</h2><span class="tag n">${ROLES[m.role].l}</span></div><dl class="dl"><dt>Email</dt><dd>${esc(m.email)}</dd><dt>Joined</dt><dd>${m.joined?fmtD(m.joined,{month:"short",day:"numeric",year:"numeric"}):"—"}</dd></dl></div>
+  <div class="card"><div class="ch"><h2>${esc(m.name)}</h2><span class="tag n">${esc(posOf(m)||ROLES[m.role].l)}</span></div><dl class="dl"><dt>Email</dt><dd>${esc(m.email)}</dd><dt>Joined</dt><dd>${m.joined?fmtD(m.joined,{month:"short",day:"numeric",year:"numeric"}):"—"}</dd></dl></div>
   <div class="card"><div class="ch"><h2>Change password</h2></div><form class="form" data-form="pwChange"><label>Current password<input name="o" type="password" autocomplete="current-password"></label><label>New password (8+ characters)<input name="n" type="password" autocomplete="new-password"></label><label>Type it again<input name="n2" type="password" autocomplete="new-password"></label><p class="err" id="pwErr"></p><button class="btn pri">Save new password</button></form></div>
   </div><div class="col"><div class="card"><div class="ch"><h2>🔒 Private info</h2></div><p class="mut sm" style="margin:0 0 12px">Only you can see this. It’s locked with your password, so the owner, managers and other staff can’t open it — not even in the app’s saved data.</p><div id="vBox"><p class="mut">Opening…</p></div></div></div></div>`]};
 async function vRender(){const box=$("#vBox"),m=me();if(!box||!m)return;
@@ -1446,7 +1453,7 @@ const aoPosL=()=>AOD().filter(x=>x.k==="pos").sort((a,b)=>a.ord-b.ord);
 const aoTeams=()=>(AOD().find(x=>x.k==="teams")||{list:[]}).list;
 const aoNorm=n=>String(n||"").toLowerCase().replace(/^(ms|mr|mrs|miss|master|coach|sabumnim)\.?\s+/,"").trim().split(/\s+/)[0]||"";
 const aoIsOwner=id=>TEAM().some(m=>m.id===id&&m.role==="owner")||(id==="local"&&!me());
-function aoStaff(id){if(aoIsOwner(id))return null;const r=AOD().find(x=>x.k==="staff"&&x.uid===id);if(r)return r;const n=aoNorm(tcName(id));return n?AOD().find(x=>x.k==="hint"&&aoNorm(x.name)===n)||null:null}
+function aoStaff(id){if(aoIsOwner(id))return null;const r=AOD().find(x=>x.k==="staff"&&x.uid===id);if(r)return r;const tm=TEAM().find(m=>m.id===id);if(tm&&tm.pos)return {k:"staff",uid:id,pos:tm.pos,lv:""};const n=aoNorm(tcName(id));return n?AOD().find(x=>x.k==="hint"&&aoNorm(x.name)===n)||null:null}
 const aoItems=(pos,f)=>AOD().filter(x=>x.k==="item"&&x.pos===pos&&(!f||x.f===f)).sort((a,b)=>a.ord-b.ord);
 function aoPk(f,d){const y=d.slice(0,4),m=+d.slice(5,7);return f==="daily"?d:f==="weekly"?"w"+wkStartOf(d):f==="monthly"?d.slice(0,7):f==="quarterly"?y+"-q"+Math.ceil(m/3):"x"}
 function aoDue(f,d){if(f==="weekly")return addDays(wkStartOf(d),6);if(f==="monthly"){const x=parseD(d);return ymd(new Date(x.getFullYear(),x.getMonth()+1,0))}if(f==="quarterly"){const x=parseD(d),q=Math.ceil((x.getMonth()+1)/3);return ymd(new Date(x.getFullYear(),q*3,0))}return d}
@@ -3626,7 +3633,7 @@ function listenCol(k,c){return FB.fs.onSnapshot(FB.fs.collection(FB.db,c),snap=>
       if(x.type==="removed"){delete base[id];const i=arr.findIndex(r=>r.id===id);if(i>=0){arr.splice(i,1);ch=true}return}
       const j=x.doc.data().j;if(base[id]===j)return;base[id]=j;let r;try{r=JSON.parse(j)}catch(e){return}const i=arr.findIndex(y=>y.id===id);if(c==="meetings"&&i>=0&&typeof mtMerge==="function"){r=mtMerge(arr[i],r);if(JSON.stringify(r)!==j)CS.rePush=1}if(i>=0)arr[i]=r;else arr.push(r);ch=true});
     CS.loaded.add(c);if(ch){if(c==="submissions")autoLeads();if(c==="submissions"||c==="students")autoReq();if((c==="meetings"||c==="presence")&&typeof mtLive==="function")mtLive();if(CS.rePush){CS.rePush=0;cloudSave()}remoteChanged()}cloudStep()},err=>{CS.loaded.add(c);cloudStep()})}
-function teamMirror(){D.team=[...Object.entries(CS.staffDocs).map(([id,x])=>Object.assign({id},x)),...Object.entries(CS.invites).map(([id,x])=>({id:"inv-"+id,token:id,name:x.name||"",email:x.email,role:x.role,status:"invited",invited:x.invited,by:x.by}))]}
+function teamMirror(){D.team=[...Object.entries(CS.staffDocs).map(([id,x])=>Object.assign({id},x)),...Object.entries(CS.invites).map(([id,x])=>({id:"inv-"+id,token:id,name:x.name||"",email:x.email,role:x.role,pos:x.pos||"",acc:x.acc||null,status:"invited",invited:x.invited,by:x.by}))]}
 function autoLeads(){if(!CS.staff)return;let n=0;(D.subs||[]).forEach(s=>{const f=formOf(s.formId);if(f&&f.toLead&&!s.leadId&&!s.leadDone){toLead(s);s.leadDone=1;n++}
     if(f&&f.alert&&!s.notified&&isBossRole()&&s.at>=addDays(today(),-3)){s.notified=1;n++;const nm=(s.vals.n||"").trim()||"A family";staffMail(ownerMails(),`${f.title} · ${nm}`,`<p><b>${esc(nm)}</b> sent a <b>${esc(f.title)}</b>.</p><p>${f.fields.filter(q=>q.id!=="n"&&s.vals[q.id]&&q.type!=="sig"&&q.type!=="file").map(q=>`${esc(q.label)}: <b>${esc(s.vals[q.id])}</b>`).join("<br>")}</p><p>Open Lead Capture → Forms → ${esc(f.title)} to see the signature and files.</p>`,"#forms")}});if(n)save()}
 function cloudStep(){if(CS.ready||!CS.staff)return;if(!CS.loaded.has("config")||!CS.loaded.has("students")||!CS.loaded.has("staff"))return;
@@ -3677,11 +3684,11 @@ if(CLOUD){
   P.join=async f=>{const err=t=>$("#gErr").textContent=t,t=f.dataset.t,n=f.n.value.trim(),p=f.p.value;if(!n)return err("Please enter your name.");if(p.length<8)return err("Use at least 8 characters.");if(p!==f.p2.value)return err("The two passwords don’t match.");
     let inv;try{inv=(await FB.fs.getDoc(fdoc("invites",t))).data()}catch(e){}if(!inv)return err("This link isn’t valid anymore.");
     CS.creating=true;try{let u;try{u=(await FB.au.createUserWithEmailAndPassword(FB.auth,inv.email,p)).user}catch(x){if(x.code==="auth/email-already-in-use")u=(await FB.au.signInWithEmailAndPassword(FB.auth,inv.email,p)).user;else throw x}
-      await FB.fs.setDoc(fdoc("staff",u.uid),{name:n,email:inv.email,role:inv.role,status:"active",joined:today(),invite:t,vsalt:tok()});try{await FB.fs.deleteDoc(fdoc("invites",t))}catch(e){}
+      await FB.fs.setDoc(fdoc("staff",u.uid),Object.assign({name:n,email:inv.email,role:inv.role,status:"active",joined:today(),invite:t,vsalt:tok()},inv.acc?{acc:inv.acc}:{},inv.pos?{pos:inv.pos}:{}));try{await FB.fs.deleteDoc(fdoc("invites",t))}catch(e){}
       CS.creating=false;CS.pw=p;history.replaceState(null,"","#home");await loadUser(u);toast("You’re all set, "+n.split(" ")[0]+"!")}catch(x){CS.creating=false;err(x.code?fbErr(x):"Couldn’t finish. Ask the owner for a new invite link.")}};
   P.tmInviteGo=async f=>{const n=f.n.value.trim(),e=f.e.value.trim().toLowerCase(),err=t=>$("#fErr").textContent=t;if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e))return err("Please enter a valid email.");
-    if(TEAM().some(x=>x.email.toLowerCase()===e))return err("Someone with this email is already on the team.");const id=tok(),x={email:e,name:n,role:f.r.value,by:me()?.name||"Alpha Martial Arts",invited:today()};
-    try{await FB.fs.setDoc(fdoc("invites",id),x);closePanel();inviteSheet({token:id,email:e,name:n,role:x.role,by:x.by},false)}catch(z){err("Couldn’t create the invite.")}};
+    if(TEAM().some(x=>x.email.toLowerCase()===e))return err("Someone with this email is already on the team.");const id=tok(),g=taInv(),x={email:e,name:n,role:g.role,acc:g.acc,pos:g.pos,by:me()?.name||"Alpha Martial Arts",invited:today()};
+    try{await FB.fs.setDoc(fdoc("invites",id),x);closePanel();inviteSheet({token:id,email:e,name:n,role:x.role,pos:x.pos,by:x.by},false)}catch(z){err("Couldn’t create the invite.")}};
   P.tmReset=async d=>{const x=TEAM().find(y=>y.id===d.id);try{await FB.au.sendPasswordResetEmail(FB.auth,x.email);closeSheet();toast(`Password reset email sent to ${x.email}.`)}catch(e){toast(fbErr(e))}};
   P.tmOff=async d=>{const x=TEAM().find(y=>y.id===d.id);try{await FB.fs.updateDoc(fdoc("staff",x.id),{status:x.status==="disabled"?"active":"disabled"});closeSheet();toast(x.status==="disabled"?"Account turned back on.":"Account turned off.")}catch(e){toast("You don’t have permission to change that.")}};
   P.tmDel=async d=>{const x=TEAM().find(y=>y.id===d.id);try{if(x.status==="invited")await FB.fs.deleteDoc(fdoc("invites",x.token));else await FB.fs.deleteDoc(fdoc("staff",x.id));closeSheet();toast(x.status==="invited"?"Invite canceled.":"Removed from team.")}catch(e){toast("You don’t have permission to change that.")}};
