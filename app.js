@@ -167,9 +167,9 @@ addEventListener("keydown",e=>{if(e.key==="Escape"){closePanel();closeSheet();$(
 /* ================= navigation ================= */
 const I={home:'<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>',checkin:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 12l2 2 4-4"/>',people:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14.6c2.6.2 4.4 2 5 5.4"/>',attendance:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',belts:'<path d="M2 10h20v4H2z"/><path d="M10 14l-2 7M14 14l2 7"/>',calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',events:'<path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/>',messages:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',money:'<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',forms:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/>',more:'<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>'};
 I.memberships='<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2.2"/><path d="M5.8 16.5c.6-1.7 1.8-2.5 3.2-2.5s2.6.8 3.2 2.5M14 10h4M14 13.5h4"/>';I.programs='<path d="M4 6h16M4 12h16M4 18h10"/><circle cx="18" cy="18" r="2"/>';
-I.agreements='<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17c1.2-1.6 2.2-1.6 3 0s1.8 1.6 3-.5"/>';I.reports='<path d="M4 20V4M4 20h16"/><path d="M8 15l4-4 3 3 5-6"/>';I.team='<circle cx="12" cy="8" r="3.5"/><path d="M5 20c.9-3.8 3.7-5.8 7-5.8s6.1 2 7 5.8"/><path d="M4 11.5h3M17 11.5h3"/>';I.out='<path d="M15 4h4v16h-4"/><path d="M10 8l-4 4 4 4M6 12h10"/>';
+I.agreements='<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17c1.2-1.6 2.2-1.6 3 0s1.8 1.6 3-.5"/>';I.timeclock='<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>';I.reports='<path d="M4 20V4M4 20h16"/><path d="M8 15l4-4 3 3 5-6"/>';I.team='<circle cx="12" cy="8" r="3.5"/><path d="M5 20c.9-3.8 3.7-5.8 7-5.8s6.1 2 7 5.8"/><path d="M4 11.5h3M17 11.5h3"/>';I.out='<path d="M15 4h4v16h-4"/><path d="M10 8l-4 4 4 4M6 12h10"/>';
 const ico=k=>`<svg viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>`;
-const VIEWS=[["home","Dashboard"],["checkin","Check-in"],["people","Students"],["attendance","Attendance"],["belts","Belts"],["calendar","Calendar"],["events","Events"],["messages","Communication"],["forms","Lead Capture"],["agreements","Agreements"],["memberships","Memberships"],["programs","Programs"],["reports","Reports"],["money","Billing"],["team","Team"],["settings","Settings"],["account","My account"]];
+const VIEWS=[["home","Dashboard"],["checkin","Check-in"],["timeclock","Time Clock"],["people","Students"],["attendance","Attendance"],["belts","Belts"],["calendar","Calendar"],["events","Events"],["messages","Communication"],["forms","Lead Capture"],["agreements","Agreements"],["memberships","Memberships"],["programs","Programs"],["reports","Reports"],["money","Billing"],["team","Team"],["settings","Settings"],["account","My account"]];
 const TABS=["home","checkin","people","calendar"];
 document.addEventListener("click",e=>{if(e.target.closest("#moreBtn"))$("#more").classList.add("on")});
 $("#more").addEventListener("click",e=>{if(e.target.id==="more"||e.target.closest("a"))$("#more").classList.remove("on")});
@@ -211,6 +211,7 @@ V.home=()=>{
   const trials=D.L.filter(l=>l.status==="Trial Booked"&&l.trial&&l.trial>=t&&l.trial<=addDays(t,7)).sort((a,b)=>a.trial.localeCompare(b.trial));
   const hr=new Date().getHours(),hi=hr<12?"Good morning":hr<17?"Good afternoon":"Good evening";
   return ["Dashboard",`
+  ${tcBar()}
   <p class="mut" style="margin:0 0 14px">${hi}! Here’s ${fmtD(t,{weekday:"long",month:"long",day:"numeric"})}. ${CLOUD?"":`<span class="sm">· Sample data</span>`}</p>
   <div class="kpis">
     <a class="kpi" href="#people"><b>${act.length}</b><span>Active students</span></a>
@@ -280,11 +281,11 @@ P.kCode=()=>kSetCode();
 
 /* ================= TEAM & LOGIN ================= */
 const ME="alphaDesk.me";
-const ALLV=["home","checkin","people","attendance","belts","calendar","events","messages","forms","agreements","memberships","programs","reports","money","team","settings"];
+const ALLV=["home","checkin","timeclock","people","attendance","belts","calendar","events","messages","forms","agreements","memberships","programs","reports","money","team","settings"];
 const ROLES={owner:{l:"Owner",d:"Everything, including team, billing and settings.",v:ALLV},
   manager:{l:"Manager",d:"Everything except Settings. Can invite staff.",v:ALLV.filter(v=>v!=="settings")},
-  instructor:{l:"Instructor",d:"Check-in, students, attendance, belts, calendar and events.",v:["home","checkin","people","attendance","belts","calendar","events"]},
-  desk:{l:"Front desk",d:"Check-in, students & leads, attendance, calendar, events, emails and Lead Capture.",v:["home","checkin","people","attendance","calendar","events","messages","forms","agreements"]}};
+  instructor:{l:"Instructor",d:"Check-in, students, attendance, belts, calendar and events.",v:["home","checkin","timeclock","people","attendance","belts","calendar","events"]},
+  desk:{l:"Front desk",d:"Check-in, students & leads, attendance, calendar, events, emails and Lead Capture.",v:["home","checkin","timeclock","people","attendance","calendar","events","messages","forms","agreements"]}};
 const TEAM=()=>D.team||(D.team=[]);
 const hasAccounts=()=>CLOUD||TEAM().some(m=>m.status==="active"&&m.hash);
 const meId=()=>{if(CLOUD)return CS.user?.uid||null;try{return localStorage.getItem(ME)}catch(e){return null}};
@@ -1281,6 +1282,50 @@ P.ksGo=()=>{if(!KSI)return;const snap=JSON.stringify({S:D.S,programs:D.cfg.progr
       if(d.ks.note)s.cmt=[{id:uid("c"),text:d.ks.note,pin:true,at:nowTs(),by:"Kicksite"}];
       logH(s,`Imported from Kicksite${o.mid?" · "+o.rank:""}`);D.S.push(s);n++}}
   save();closeSheet();KSI=null;render();toast(`Imported ${n} new · updated ${u}.`,()=>{const x=JSON.parse(snap);D.S=x.S;D.cfg.programs=x.programs;D.cfg.classes=x.classes;D.cfg.sources=x.sources;save();render()})};
+/* ================= TIME CLOCK (staff) ================= */
+const SH=()=>D.shifts||(D.shifts=[]);
+const tcMe=()=>me()?.id||"local",tcName=id=>{const m=TEAM().find(x=>x.id===id);return m?(m.name||m.email):id==="local"?"You":"Former staff"};
+const tcBoss=()=>CLOUD?isBossRole():(!me()||["owner","manager"].includes(me().role));
+const tcOpen=id=>SH().find(s=>s.uid===id&&!s.out);
+const tsMs=ts=>new Date(ts.length===16?ts+":00":ts).getTime();
+const shMin=s=>Math.max(0,Math.round(((s.out?tsMs(s.out):Date.now())-tsMs(s.in))/60000));
+const hm=m=>`${Math.floor(m/60)}h ${String(m%60).padStart(2,"0")}m`;
+const hDec=m=>(Math.round(m/6)/10).toFixed(1);
+const TC={tab:"me",wk:null};
+const wkOf=d=>wkStartOf(d);
+function tcBar(){const o=tcOpen(tcMe());return `<div class="tcbar${o?" on":""}"><div><b>${o?"On the clock":"Clocked out"}</b><span>${o?`since ${t12(o.in.slice(11,16))} · <span data-tclive="${o.id}">${hm(shMin(o))}</span>`:"Tap to start your shift"}</span></div><button class="btn ${o?"":"pri"}" data-a="tcToggle">${o?"Clock out":"Clock in"}</button></div>`}
+P.tcToggle=()=>{const id=tcMe(),o=tcOpen(id),t=nowTs();
+  if(o){o.out=t;o.by=who();save();render();toast(`Clocked out · ${hm(shMin(o))} today.`,()=>{delete o.out;save();render()})}
+  else{const s={id:uid("sh"),uid:id,name:me()?.name||"You",in:t};SH().push(s);save();render();toast(`Clocked in at ${t12(t.slice(11,16))}. Have a great shift!`,()=>{SH().splice(SH().indexOf(s),1);save();render()})}};
+setInterval(()=>{document.querySelectorAll("[data-tclive]").forEach(e=>{const s=SH().find(x=>x.id===e.dataset.tclive);if(s)e.textContent=hm(shMin(s))})},30000);
+function tcWeek(uid,ws){const days=[...Array(7)].map((_,i)=>addDays(ws,i));return days.map(d=>{const L=SH().filter(s=>s.uid===uid&&s.in.slice(0,10)===d).sort((a,b)=>a.in.localeCompare(b.in));return {d,L,min:L.reduce((a,s)=>a+shMin(s),0)}})}
+V.timeclock=()=>{const ws=TC.wk||wkOf(today()),boss=tcBoss(),t=today();
+  const nav=`<div class="row calnav"><button class="btn sm" data-a="tcWk" data-n="-7" aria-label="Previous week">‹</button><b>${fmtD(ws)} – ${fmtD(addDays(ws,6),{month:"short",day:"numeric",year:"numeric"})}</b><button class="btn sm" data-a="tcWk" data-n="7" aria-label="Next week" ${ws>=wkOf(t)?"disabled":""}>›</button>${ws!==wkOf(t)?'<button class="btn sm" data-a="tcWk" data-n="0">This week</button>':""}</div>`;
+  const seg=boss?`<div class="seg"><button data-a="tcTab" data-t="me" aria-pressed="${TC.tab==="me"}">My time</button><button data-a="tcTab" data-t="team" aria-pressed="${TC.tab==="team"}">Team</button></div>`:"";
+  let body="";
+  if(TC.tab==="team"&&boss){const ids=[...new Set([...TEAM().filter(m=>m.status==="active").map(m=>m.id),...SH().filter(s=>s.in.slice(0,10)>=ws&&s.in.slice(0,10)<=addDays(ws,6)).map(s=>s.uid)])];if(!ids.length)ids.push(tcMe());
+    const now=SH().filter(s=>!s.out);const days=[...Array(7)].map((_,i)=>addDays(ws,i));let grand=0;
+    const rows=ids.map(id=>{const W=tcWeek(id,ws),tot=W.reduce((a,x)=>a+x.min,0);grand+=tot;return `<tr><td data-l="Staff"><b>${esc(tcName(id))}</b>${tcOpen(id)?' <span class="tag g">On now</span>':""}</td>${W.map(x=>`<td class="n" data-l="${DAYS[parseD(x.d).getDay()]}"><button class="tccell${x.L.length?"":" z"}" data-a="tcDay" data-u="${id}" data-d="${x.d}">${x.L.length?hDec(x.min):"—"}</button></td>`).join("")}<td class="n" data-l="Total"><b>${hDec(tot)}</b></td></tr>`}).join("");
+    TC.csv=[["Staff","Date","In","Out","Hours"],...SH().filter(s=>s.in.slice(0,10)>=ws&&s.in.slice(0,10)<=addDays(ws,6)).sort((a,b)=>a.in.localeCompare(b.in)).map(s=>[tcName(s.uid),s.in.slice(0,10),t12(s.in.slice(11,16)),s.out?t12(s.out.slice(11,16)):"(open)",hDec(shMin(s))])];
+    body=`<div class="tcnow">${now.length?now.map(s=>`<span class="chip"><i class="dot" style="background:var(--ok)"></i>${esc(tcName(s.uid))} · ${t12(s.in.slice(11,16))}</span>`).join(""):'<span class="mut sm">No one is on the clock right now.</span>'}</div>
+    <div class="card" style="padding:4px 16px"><div class="tscroll"><table class="stack tct"><thead><tr><th>Staff</th>${days.map(d=>`<th class="n">${DAYS[parseD(d).getDay()]} ${parseD(d).getDate()}</th>`).join("")}<th class="n">Total</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td><b>All staff</b></td>${days.map(()=>"<td></td>").join("")}<td class="n"><b>${hDec(grand)}</b></td></tr></tfoot></table></div></div>
+    <div class="row" style="margin-top:12px"><span class="mut sm">Hours in decimals (1.5 = 1h 30m). Tap a day to fix or add a shift.</span><button class="btn sm sp" data-a="tcCsv">Export CSV</button></div>`}
+  else{const W=tcWeek(tcMe(),ws),tot=W.reduce((a,x)=>a+x.min,0),o=tcOpen(tcMe());
+    body=`<div class="tcbig${o?" on":""}"><div class="tcring"><b data-tclive="${o?o.id:""}">${o?hm(shMin(o)):"0h 00m"}</b><span>${o?"since "+t12(o.in.slice(11,16)):"Not clocked in"}</span></div><button class="btn ${o?"":"pri"} tcbtn" data-a="tcToggle">${o?"Clock out":"Clock in"}</button><p class="mut sm" style="margin:0">${esc(me()?.name||"You")}</p></div>
+    <div class="card" style="margin-top:16px"><div class="ch"><h2>This week</h2><span class="tctot">${hm(tot)}</span></div><div class="list">${W.map(x=>`<div class="li${x.d===t?" tctoday":""}"><div class="t"><b>${fmtD(x.d,{weekday:"short",month:"short",day:"numeric"})}</b><small>${x.L.length?x.L.map(s=>`${t12(s.in.slice(11,16))} – ${s.out?t12(s.out.slice(11,16)):"now"}`).join(" · "):"—"}</small></div><span class="${x.min?"":"mut"}">${x.min?hm(x.min):""}</span></div>`).join("")}</div></div>`}
+  return ["Time Clock",`<div class="row" style="margin-bottom:14px">${seg}${nav}</div>${body}`,""]};
+P.tcTab=d=>{TC.tab=d.t;render()};P.tcWk=d=>{TC.wk=+d.n?addDays(TC.wk||wkOf(today()),+d.n):null;render()};
+P.tcCsv=()=>{const c=TC.csv;if(!c)return;const k={t:RP.tab,y:RP.yr};RP.csv={head:c[0],rows:c.slice(1)};RP.tab="timesheet";RP.yr=TC.wk||wkOf(today());P.rCsv();RP.tab=k.t;RP.yr=k.y};
+P.tcDay=d=>{const L=SH().filter(s=>s.uid===d.u&&s.in.slice(0,10)===d.d).sort((a,b)=>a.in.localeCompare(b.in));
+  sheet(`<h3 style="font-size:22px">${esc(tcName(d.u))} · ${fmtD(d.d,{weekday:"long",month:"short",day:"numeric"})}</h3>
+  <form class="form" data-form="tcSave" data-u="${d.u}" data-d="${d.d}">${L.map(s=>`<div class="two tcrow" data-id="${s.id}"><label>In<input type="time" name="in_${s.id}" value="${s.in.slice(11,16)}"></label><label>Out<span style="display:flex;gap:6px"><input type="time" name="out_${s.id}" value="${s.out?s.out.slice(11,16):""}" style="flex:1"><button type="button" class="btn ghost" data-a="tcDel" data-id="${s.id}" data-u="${d.u}" data-d="${d.d}" aria-label="Delete shift">✕</button></span></label></div>`).join("")||'<p class="mut" style="margin:0">No shifts this day.</p>'}
+  <div class="two"><label>Add shift — in<input type="time" name="nin"></label><label>Out<input type="time" name="nout"></label></div><p class="err" id="tcErr"></p>
+  <div class="row"><button type="button" class="btn sp" data-sx>Cancel</button><button class="btn pri">Save</button></div></form>`)};
+P.tcSave=f=>{const d=f.dataset.d,err=m=>$("#tcErr").textContent=m,L=SH().filter(s=>s.uid===f.dataset.u&&s.in.slice(0,10)===d);
+  for(const s of L){const i=f["in_"+s.id].value,o=f["out_"+s.id].value;if(!i)return err("Every shift needs a start time.");if(o&&o<=i)return err("Out must be after in.");s.in=d+"T"+i;if(o)s.out=d+"T"+o;else if(d<today())return err("Add an out time for past days.");else delete s.out;s.edited=who()}
+  const ni=f.nin.value,no=f.nout.value;if(ni||no){if(!ni||!no)return err("Add both in and out for the new shift.");if(no<=ni)return err("Out must be after in.");SH().push({id:uid("sh"),uid:f.dataset.u,name:tcName(f.dataset.u),in:d+"T"+ni,out:d+"T"+no,edited:who()})}
+  save();closeSheet();render();toast("Timesheet saved.")};
+P.tcDel=d=>{const i=SH().findIndex(s=>s.id===d.id);if(i<0)return;const [x]=SH().splice(i,1);save();P.tcDay({u:d.u,d:d.d});render();toast("Shift deleted.",()=>{SH().push(x);save();render()})};
 V.memberships=()=>["Memberships",`<p class="mut sm" style="margin:0 0 12px">What families can sign up for. Changes here also show in Settings, student profiles and the Billing page.</p><div style="max-width:760px">${listCard("mems")}<div class="card"><div class="ch"><h2>Membership terms</h2></div><textarea data-ch="cfgText" data-k="memNote" placeholder="e.g. All memberships are non-refundable…" aria-label="Membership terms">${esc(D.cfg.memNote||"")}</textarea><small class="mut">Shown under your plans. Saves when you tap outside the box.</small></div></div>`,`<button class="btn pri" data-a="memNew">+ Membership</button>`];
 V.programs=()=>["Programs",`<p class="mut sm" style="margin:0 0 12px">Your class programs. Renaming one updates the schedule, students and attendance everywhere.</p><div style="max-width:760px">${listCard("programs")}<div class="card"><div class="ch"><h2>Staff programs</h2></div><p class="mut sm" style="margin:-4px 0 6px">Turn on for staff-only programs. Their check-ins are recorded but never counted in a class.</p><div class="list">${D.cfg.programs.map((p,i)=>`<label class="li" style="cursor:pointer"><span class="dot" style="background:${p.color}"></span><div class="t"><b>${esc(p.name)}</b></div><input type="checkbox" class="pstf" data-ch="progStaff" data-i="${i}" ${p.staff?"checked":""} aria-label="${esc(p.name)} is a staff program"></label>`).join("")}</div></div></div>`];
 IN.progStaff=t=>{const p=D.cfg.programs[+t.dataset.i];p.staff=t.checked;save();render();toast(p.name+(p.staff?" is now a staff program.":" counts in classes again."))};
@@ -1635,7 +1680,7 @@ P.pubSubmit=fm=>{const f=formOf(fm.dataset.f),p=fm.dataset.p&&pageOf(fm.dataset.
 /* ================= start ================= */
 /* ================= CLOUD (Firebase) ================= */
 const FBV="10.12.2";
-const CC={S:"students",A:"attendance",L:"leads",E:"events",pays:"payments",promo:"promotions",mail:"mail",media:"media",forms:"forms",pages:"pages",subs:"submissions",appts:"appointments"};
+const CC={S:"students",A:"attendance",L:"leads",E:"events",pays:"payments",promo:"promotions",mail:"mail",media:"media",forms:"forms",pages:"pages",subs:"submissions",appts:"appointments",shifts:"shifts"};
 const CS={user:null,staff:null,ready:false,base:{},unsub:[],timer:0,rt:0,ownerExists:null,creating:false,pw:null,loaded:new Set(),staffDocs:{},invites:{}};
 let FB=null;
 const isBossRole=()=>["owner","manager"].includes(CS.staff?.role);

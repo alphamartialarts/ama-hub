@@ -123,9 +123,9 @@ service cloud.firestore {
     // Everything else staff work with
     match /{col}/{id} {
       allow read, delete: if isStaff()
-        && col in ["students", "attendance", "leads", "events", "promotions", "mail", "media", "appointments"];
+        && col in ["students", "attendance", "leads", "events", "promotions", "mail", "media", "appointments", "shifts"];
       allow create, update: if isStaff() && okRecord()
-        && col in ["students", "attendance", "leads", "events", "promotions", "mail", "media", "appointments"];
+        && col in ["students", "attendance", "leads", "events", "promotions", "mail", "media", "appointments", "shifts"];
     }
   }
 }

@@ -550,3 +550,20 @@ details.fx[open]{padding-bottom:12px}
 .sbox input:not([type=checkbox]):not([type=radio]):not(.inp),.sbox select{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 12px;font-size:16px;width:100%}
 .mhs{padding:0;min-height:0;text-align:left;text-decoration:none;color:var(--ink);font-weight:700}.mhs:hover{text-decoration:underline;color:var(--blue)}
 .mview{border:1px solid var(--line);border-radius:12px;padding:16px;max-height:50vh;overflow:auto;background:var(--card);line-height:1.55}.mview img{max-width:100%}
+/* time clock */
+.tcbar{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px 12px 16px;margin-bottom:14px}
+.tcbar div{display:grid;gap:1px}.tcbar b{font-size:15px}.tcbar span{font-size:13px;color:var(--mut)}
+.tcbar.on{border-color:color-mix(in srgb,var(--ok) 45%,var(--line));background:var(--okbg)}.tcbar.on b{color:var(--ok)}
+.tcbig{display:grid;justify-items:center;gap:16px;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:32px 20px 24px;max-width:520px;margin:0 auto}
+.tcring{width:200px;height:200px;border-radius:50%;display:grid;place-content:center;text-align:center;gap:4px;border:10px solid var(--soft);transition:border-color .3s}
+.tcbig.on .tcring{border-color:var(--ok);box-shadow:0 0 0 8px var(--okbg)}
+.tcring b{font:italic 800 38px/1 Saira,sans-serif;font-variant-numeric:tabular-nums}.tcring span{font-size:13px;color:var(--mut)}
+.tcbtn{min-height:56px;min-width:220px;font-size:18px;border-radius:14px}
+.tcbig.on .tcbtn{border-color:var(--red);color:var(--red)}
+.tctot{font:italic 800 22px Saira,sans-serif}
+.tctoday{background:var(--soft);border-radius:10px;padding-inline:8px}
+.tcnow{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.tcnow .dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.tccell{border:0;background:var(--blbg);color:var(--blue);font-weight:700;border-radius:8px;min-width:44px;min-height:34px;font-variant-numeric:tabular-nums}
+.tccell.z{background:none;color:var(--mut);font-weight:500}.tccell:hover{outline:1px solid var(--blue)}
+.tct td.n,.tct th.n{text-align:center}
+.page .card+.row .calnav,.calnav b{white-space:nowrap}
