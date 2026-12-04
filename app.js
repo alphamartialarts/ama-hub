@@ -2254,7 +2254,7 @@ function chMiniHTML(){const k=CH.mini.k,c=k&&chConv(k);
   const tot=chTotals(),men=chConvs().reduce((a,c)=>a+chList(c.k).filter(m=>m.t>chRd(c.k)&&!m.del&&chForMe(m)).length,0);
   return `<div class="chmh"><b>Team Chat</b><button class="chtl" data-a="chNewDM" title="New message">✎</button><button class="chtl" data-a="chFull" title="Open full Team Chat">⤢ Full view</button><button class="chtl" data-a="chFab" aria-label="Close">✕</button></div>
    <div class="chmtabs">${[["all","All"],["un","Unread"+(tot.n?" "+tot.n:"")],["ment","@ Mentions"+(men?" "+men:"")],["dm","DMs"]].map(([v,l])=>`<button class="${tab===v?"on":""}" data-a="chMiniTab" data-t="${v}">${l}</button>`).join("")}</div>
-   <div class="chml"><button class="chmr" data-a="chMiniGo" data-k="ai">${aiOk()?'<span class="chav aiav">✦</span>':'<span class="chav qkav">⚡</span>'}<span class="chmb"><b>${aiOk()?"AMA AI":"Quick lists"}</b><small>${aiOk()?"Ask about students, meetings, or write an email":"Absent alerts, memberships, belt testing…"}</small></span><span class="chmt2">${aiOk()?aiPct()+"%":""}</span></button>${cs.map(({c,l})=>{const n=chUnread(c.k),mt=chUnMent(c.k);return `<button class="chmr${n?" un":""}" data-a="chMiniGo" data-k="${c.k}">${c.t==="c"?'<span class="chav hash">#</span>':c.ids.length>1?`<span class="chav grp">${c.ids.length}</span>`:chAv(c.ids[0]||chMe())}<span class="chmb"><b>${esc(chLabel(c))}</b><small>${l?(l.u===chMe()?"You: ":c.t==="c"?esc(chNm(l.u).split(" ").pop())+": ":"")+esc((l.x||"📎 "+((l.a||[])[0]||{}).n||"").slice(0,80)):'<i>No messages yet</i>'}</small></span><span class="chmt2">${l?chShort(l.t):""}${n?`<em class="${mt?"m":""}">${n}</em>`:""}</span></button>`}).join("")||'<p class="chempty mut">Nothing here.</p>'}</div>
+   <div class="chml"><button class="chmr" data-a="chMiniGo" data-k="ai">${aiOk()?'<span class="chav aiav">✦</span>':'<span class="chav qkav">⚡</span>'}<span class="chmb"><b>${aiOk()?"AMA AI":"Quick lists"}</b><small>${aiOk()?"Ask about students, meetings, or write an email":"Absent alerts, memberships, belt testing…"}</small></span><span class="chmt2">${aiOk()?aiPct()+"% this month":""}</span></button>${cs.map(({c,l})=>{const n=chUnread(c.k),mt=chUnMent(c.k);return `<button class="chmr${n?" un":""}" data-a="chMiniGo" data-k="${c.k}">${c.t==="c"?'<span class="chav hash">#</span>':c.ids.length>1?`<span class="chav grp">${c.ids.length}</span>`:chAv(c.ids[0]||chMe())}<span class="chmb"><b>${esc(chLabel(c))}</b><small>${l?(l.u===chMe()?"You: ":c.t==="c"?esc(chNm(l.u).split(" ").pop())+": ":"")+esc((l.x||"📎 "+((l.a||[])[0]||{}).n||"").slice(0,80)):'<i>No messages yet</i>'}</small></span><span class="chmt2">${l?chShort(l.t):""}${n?`<em class="${mt?"m":""}">${n}</em>`:""}</span></button>`}).join("")||'<p class="chempty mut">Nothing here.</p>'}</div>
    <div class="chmf"><span class="mut">Tap a chat to reply here</span><a href="#chat">Open Team Chat →</a></div>`}
 function chMiniRefresh(k){const w=$("#chMini");if(!w)return;const f=w.querySelector("#chFeed");if(CH.mini.k&&f){if(!k||k===CH.mini.k)chFeedRefresh(f)}else if(!CH.mini.k){const y=w.querySelector(".chml")?.scrollTop||0;w.innerHTML=chMiniHTML();const l=w.querySelector(".chml");if(l)l.scrollTop=y}}
 P.chMiniTab=d=>{CH.mini.tab=d.t;chMiniRefresh()};
@@ -2406,14 +2406,18 @@ P.qlTaskGo=f=>{const r=QL.res[+f.dataset.i],t=f.t.value.trim();if(!t)return;cons
 /* ================= AMA AI (18+ staff, owner turns it on) ================= */
 /* The browser runs the tools on data the person can already see; the server (Cloud Function aiAsk) holds the
    Claude key, the fixed instructions, the model, and the daily limit. */
-const AI={msgs:[],items:[],busy:false,day:{c:0,n:0},tot:0,unsub:[],on:false,err:""};
+const AI={msgs:[],items:[],busy:false,day:{c:0,n:0},mon:{c:0,n:0},tot:0,unsub:[],on:false,err:""};
 const aiOk=()=>{if(!CLOUD)return true;const m=me();return !!m&&(m.role==="owner"||m.ai===true)};
 const aiDayKey=()=>new Date().toLocaleDateString("en-CA",{timeZone:"America/Los_Angeles"});
-const aiLimit=()=>+D.cfg.aiDay||1;
-const aiPct=()=>Math.min(100,Math.round((AI.day.c||0)/aiLimit()*100));
+const aiPerDay=()=>+D.cfg.aiDay||1,aiPerMonth=()=>+D.cfg.aiMonth||20,aiLimit=aiPerMonth;
+const aiCap=()=>Math.min(+aiDayKey().slice(8,10)*aiPerDay(),aiPerMonth());
+const aiLeft=()=>Math.max(0,aiCap()-(AI.mon.c||0));
+const aiPct=()=>Math.min(100,Math.round((AI.mon.c||0)/aiPerMonth()*100));
+const aiLeftPct=()=>Math.round(aiLeft()/aiPerMonth()*100);
 function aiStart(){if(AI.on||!CLOUD||!CS.staff||!aiOk())return;AI.on=true;const f=FB.fs,uidv=chMe();
   AI.unsub.push(f.onSnapshot(f.query(f.collection(FB.db,"aichat",uidv,"msgs"),f.orderBy("t","desc"),f.limit(80)),s=>{s.docChanges().forEach(x=>{const i=AI.msgs.findIndex(m=>m.id===x.doc.id);if(x.type==="removed"){if(i>=0)AI.msgs.splice(i,1);return}const m=Object.assign({id:x.doc.id},x.doc.data());if(i>=0)AI.msgs[i]=m;else AI.msgs.push(m)});AI.msgs.sort((a,b)=>a.t-b.t);aiRefresh()},()=>{}));
   AI.unsub.push(f.onSnapshot(f.doc(FB.db,"aiuse",aiDayKey()),d=>{AI.day=d.exists()?d.data():{c:0,n:0};aiRefresh(true)},()=>{}));
+  AI.unsub.push(f.onSnapshot(f.doc(FB.db,"aiuse","m-"+aiDayKey().slice(0,7)),d=>{AI.mon=d.exists()?d.data():{c:0,n:0};aiRefresh(true)},()=>{}));
   AI.unsub.push(f.onSnapshot(f.doc(FB.db,"aiuse","total"),d=>{AI.tot=d.exists()?(d.data().c||0):0;aiLowCheck();aiRefresh(true)},()=>{}))}
 function aiStop(){AI.unsub.forEach(u=>{try{u()}catch(e){}});AI.unsub=[];AI.on=false;AI.msgs=[];AI.items=[]}
 function aiLowCheck(){const cr=D.cfg.aiCredit;if(!cr||!tcBoss())return;const left=cr.amt-(AI.tot-cr.base);if(left<5&&!cr.warned){cr.warned=1;save();staffMail(ownerMails(),"AMA AI credits are running low",`<p>About <b>$${Math.max(0,left).toFixed(2)}</b> of Claude credits are left.</p><p>Add credits at platform.claude.com → Billing, then update the amount in Team Chat → AMA AI → ⚙️.</p>`,"#chat")}}
@@ -2448,28 +2452,28 @@ async function aiCall(messages){const base=window.AMA_FB_BASE||`https://www.gsta
 async function aiSave(m){if(!CLOUD){AI.msgs.push(Object.assign({id:uid("a")},m));return}try{await FB.fs.setDoc(FB.fs.doc(FB.db,"aichat",chMe(),"msgs",uid("a")),m)}catch(e){AI.msgs.push(Object.assign({id:uid("a")},m))}}
 P.aiSend=async()=>{const tx=$("#aiTx");const q=(tx?tx.value:"").trim();if(!q||AI.busy)return;if(tx){tx.value="";chGrow(tx)}
   if(!CLOUD){await aiSave({r:"u",x:q,t:Date.now()});await aiSave({r:"a",x:"AMA AI works on the live AMA Hub after the server is set up.",t:Date.now()});return aiRefresh()}
-  if(aiPct()>=100&&!tcBoss()){toast("Today’s AI limit is used up. It resets at midnight.");if(tx)tx.value=q;return}
+  if(aiPct()>=100||(aiLeft()<=0&&!tcBoss())){toast(aiPct()>=100?"This month’s AI budget is used up.":"Today’s AI budget is used up. More is added at midnight.");if(tx)tx.value=q;return}
   AI.busy=true;AI.err="";const t0=Date.now();await aiSave({r:"u",x:q,t:t0});aiRefresh();
   const hist=AI.msgs.filter(m=>m.x&&m.t<t0).slice(-10).map(m=>({role:m.r==="u"?"user":"assistant",content:m.x}));const msgs=[];hist.forEach(h=>{if(msgs.length&&msgs[msgs.length-1].role===h.role)msgs[msgs.length-1].content+="\n"+h.content;else msgs.push(h)});if(msgs.length&&msgs[0].role!=="user")msgs.shift();
   if(msgs.length&&msgs[msgs.length-1].role==="user")msgs[msgs.length-1].content+="\n"+q;else msgs.push({role:"user",content:q});
   let cost=0,text="";AI.lastTask=null;
-  try{for(let round=0;round<5;round++){const r=await aiCall(msgs);cost+=r.cost||0;if(r.day)AI.day=r.day;
+  try{for(let round=0;round<5;round++){const r=await aiCall(msgs);cost+=r.cost||0;if(r.day)AI.day=r.day;if(r.month)AI.mon=r.month;
       const tu=(r.content||[]).filter(c=>c.type==="tool_use");text=(r.content||[]).filter(c=>c.type==="text").map(c=>c.text).join("\n").trim()||text;
       if(r.stop_reason!=="tool_use"||!tu.length)break;msgs.push({role:"assistant",content:r.content});
       msgs.push({role:"user",content:tu.map(c=>{let out;try{out=aiTool(c.name,c.input)}catch(e){out="Tool error: "+e.message}return {type:"tool_result",tool_use_id:c.id,content:String(out).slice(0,20000)}})})}}
-  catch(e){const m=String(e&&e.message||e);AI.err=/resource-exhausted|limit/i.test(m)?"Today’s AI limit is used up. It resets at midnight.":/permission|unauthenticated/i.test(m)?"AI isn’t turned on for your account.":/not-found|internal/i.test(m)?"AMA AI isn’t set up on the server yet.":"Couldn’t reach AMA AI. Try again.";}
-  AI.busy=false;if(text)await aiSave({r:"a",x:text,t:Date.now(),pct:Math.max(1,Math.round(cost/aiLimit()*100)),task:AI.lastTask||""});aiRefresh()};
+  catch(e){const m=String(e&&e.message||e);AI.err=/monthly/i.test(m)?"This month’s AI budget is used up.":/resource-exhausted|limit|budget/i.test(m)?"Today’s AI budget is used up. More is added at midnight.":/permission|unauthenticated/i.test(m)?"AI isn’t turned on for your account.":/not-found|internal/i.test(m)?"AMA AI isn’t set up on the server yet.":"Couldn’t reach AMA AI. Try again.";}
+  AI.busy=false;if(text)await aiSave({r:"a",x:text,t:Date.now(),pct:Math.max(.1,Math.round(cost/aiPerMonth()*1000)/10),task:AI.lastTask||""});aiRefresh()};
 P.aiFill=d=>{const t=$("#aiTx");if(!t)return;t.value=d.q;t.focus();t.setSelectionRange(t.value.length,t.value.length);chGrow(t)};
 P.aiQuick=d=>{const r=qlRun(d.k,true);if(r){AI.items.push({t:Date.now(),r});aiRefresh()}};
 
 /* ---------- view ---------- */
-function aiRing(){const p=aiPct(),col=p>=90?"#dc2626":p>=70?"#f59e0b":"#16a34a",c=2*Math.PI*16;return `<div class="airing" title="Today’s AI use (team total)"><svg viewBox="0 0 40 40"><circle class="bg" cx="20" cy="20" r="16"/><circle cx="20" cy="20" r="16" style="stroke:${col}" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c*(1-p/100)).toFixed(1)}"/></svg><span><b>${p}% used today</b><small>Team total · resets at midnight</small></span></div>`}
+function aiRing(){const p=aiPct(),lp=aiLeftPct(),col=lp<=3?"#dc2626":lp<=10?"#f59e0b":"#16a34a",c=2*Math.PI*16;return `<div class="airing" title="Team AI use this month. Unused days roll over."><svg viewBox="0 0 40 40"><circle class="bg" cx="20" cy="20" r="16"/><circle cx="20" cy="20" r="16" style="stroke:${col}" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c*(1-p/100)).toFixed(1)}"/></svg><span><b>${p}% used this month</b><small>${lp}% available today · team total</small></span></div>`}
 function aiFeedHTML(){const all=AI.msgs.map(m=>({t:m.t,m})).concat(AI.items.map(i=>({t:i.t,q:i.r}))).sort((a,b)=>a.t-b.t);let pd="",h="";
   if(!all.length)h=`<div class="chempty"><div class="chbig aibig">✦</div><b>Hi ${esc((me()?.name||"").split(" ").pop()||"there")}!</b><p class="mut">Ask about students, classes and meeting notes, or have me write an email.<br>Green ⚡ buttons are instant and free.</p></div>`;
   all.forEach(x=>{const d=chDay(x.t);if(d!==pd){h+=`<div class="chday"><span>${d}</span></div>`;pd=d}
     if(x.q){const r=x.q;h+=`<div class="chm"><span class="chav qkav">⚡</span><div class="chb"><div class="chhd"><b>AMA Hub</b><span>${chTime(x.t)} · instant</span></div><div class="qlcard">${`<div class="h">${r.title}<small>⚡ Free · no AI</small></div>`}${r.h}</div></div></div>`;return}
     const m=x.m;if(m.r==="u")h+=`<div class="chm"><span class="chav" style="background:${chCol(chMe())}">${esc((chNm(chMe()).replace(/^(Master|Mr\.?|Ms\.?|Mrs\.?)\s+/i,"")[0]||"?").toUpperCase())}</span><div class="chb"><div class="chhd"><b>${esc(chNm(chMe()))}</b><span>${chTime(m.t)}</span></div><p>${esc(m.x).replace(/\n/g,"<br>")}</p></div></div>`;
-    else h+=`<div class="chm"><span class="chav aiav">✦</span><div class="chb"><div class="chhd"><b>AMA AI</b><span>${chTime(m.t)}</span></div><div class="aimsg">${aiMd(m.x)}</div>${m.task?chTaskChip({task:m.task}):""}${m.pct?`<div class="aibar">This answer <i><em style="width:${Math.min(100,m.pct)}%"></em></i> ${m.pct}% of today</div>`:""}</div></div>`});
+    else h+=`<div class="chm"><span class="chav aiav">✦</span><div class="chb"><div class="chhd"><b>AMA AI</b><span>${chTime(m.t)}</span></div><div class="aimsg">${aiMd(m.x)}</div>${m.task?chTaskChip({task:m.task}):""}${m.pct?`<div class="aibar">This answer <i><em style="width:${Math.min(100,m.pct*4)}%"></em></i> ${m.pct}% of the month</div>`:""}</div></div>`});
   if(AI.busy)h+=`<div class="chm"><span class="chav aiav">✦</span><div class="chb"><div class="chhd"><b>AMA AI</b></div><div class="aimsg aityping"><i></i><i></i><i></i></div></div></div>`;
   if(AI.err)h+=`<p class="aierr">${esc(AI.err)}</p>`;return h}
 function aiMainHTML(){aiStart();const back=`<button class="chback" data-a="chBack" aria-label="Back">‹</button>`;
@@ -2477,7 +2481,7 @@ function aiMainHTML(){aiStart();const back=`<button class="chback" data-a="chBac
   <div class="chfeedw"><div class="chfeed" id="aiFeed">${aiFeedHTML()}</div></div>
   <div class="qb"><div class="qbr fast"><small>⚡ Instant · free</small>${QLB.map(([k,i,l])=>`<button data-a="aiQuick" data-k="${k}">${i} ${l}</button>`).join("")}</div>
   <div class="qbr ai"><small>✦ Ask AI</small><button data-a="aiFill" data-q="Write an email to ">✉️ Write an email</button><button data-a="aiFill" data-q="Summarize what was said in #general in the last 2 days">🧾 Summarize a channel</button><button data-a="aiFill" data-q="Find the meeting note where we talked about ">📝 Find a meeting note</button></div></div>
-  <div class="chcomp"><div class="chbox"><textarea id="aiTx" rows="1" data-in="aiTx" placeholder="Ask AMA AI…" aria-label="Ask AMA AI"></textarea><div class="chbar"><span class="chhint">✦ Uses AI · about 2–5% of today per question</span><button class="btn pri chsend" data-a="aiSend" ${AI.busy?"disabled":""}>Ask</button></div></div></div>`}
+  <div class="chcomp"><div class="chbox"><textarea id="aiTx" rows="1" data-in="aiTx" placeholder="Ask AMA AI…" aria-label="Ask AMA AI"></textarea><div class="chbar"><span class="chhint">✦ Uses AI · about 0.1–0.3% of the month per question</span><button class="btn pri chsend" data-a="aiSend" ${AI.busy?"disabled":""}>Ask</button></div></div></div>`}
 IN.aiTx=t=>chGrow(t);
 document.addEventListener("keydown",e=>{if(e.target&&e.target.id==="aiTx"&&e.key==="Enter"&&!e.shiftKey&&!e.isComposing&&!matchMedia("(pointer:coarse)").matches){e.preventDefault();P.aiSend()}},true);
 function aiRefresh(ringOnly){const inMini=CH.mini.open&&CH.mini.k==="ai";if(!(view==="chat"&&CH.sec==="ai")&&!inMini)return;const r=$(".airing");if(r)r.outerHTML=aiRing();if(ringOnly)return;const f=$("#aiFeed");if(f){f.innerHTML=aiFeedHTML();f.scrollTop=f.scrollHeight}const b=$('[data-a="aiSend"]');if(b)b.disabled=AI.busy}
@@ -2487,12 +2491,13 @@ P.aiSet=()=>{const st=TEAM().filter(m=>m.status==="active"&&m.role!=="owner"),cr
   sheet(`<h3 style="font-size:22px">AMA AI settings</h3>
   <p class="mut sm" style="margin:2px 0 8px">Turn AI on only for staff who are <b>18 or older</b>. Staff with it off don’t see AI at all — they get ⚡ Quick lists instead.</p>
   <div class="chpick">${st.length?st.map(m=>`<label class="chpk"><input type="checkbox" data-ch="aiStaff" data-id="${m.id}" ${m.ai?"checked":""}>${chAv(m.id)}<b>${esc(m.name||m.email)}</b><small>18+ · AI on</small></label>`).join(""):'<p class="mut sm" style="padding:10px">No staff yet.</p>'}</div>
-  <form class="form" data-form="aiSetGo" style="margin-top:12px"><label>Daily limit for the team ($)<input name="d" type="number" min="0.1" step="0.1" value="${aiLimit()}"></label>
+  <form class="form" data-form="aiSetGo" style="margin-top:12px"><div class="two"><label>Added each day ($)<input name="d" type="number" min="0.1" step="0.1" value="${aiPerDay()}"></label><label>Most per month ($)<input name="mo" type="number" min="1" step="1" value="${aiPerMonth()}"></label></div>
+  <p class="mut sm" style="margin:0">Unused days roll over. Example: $1/day → on the 10th the team can have used up to $10 this month, never more than the monthly max.</p>
   <label>Credits I added at platform.claude.com ($)<input name="c" type="number" min="0" step="1" placeholder="e.g. 20"></label>
-  <p class="mut sm" style="margin:0">${cr?`About <b>$${Math.max(0,left).toFixed(2)}</b> left of $${cr.amt} (we email you under $5). `:""}Used today: $${(AI.day.c||0).toFixed(2)}. You (owner) can keep using AI after the daily limit.</p>
+  <p class="mut sm" style="margin:0">${cr?`About <b>$${Math.max(0,left).toFixed(2)}</b> left of $${cr.amt} (we email you under $5). `:""}This month: $${(AI.mon.c||0).toFixed(2)} used · $${aiLeft().toFixed(2)} available today. You (owner) can go past the daily amount, but not the monthly max.</p>
   <button class="btn pri" style="width:100%">Save</button></form>`)};
 IN.aiStaff=async t=>{try{await FB.fs.updateDoc(fdoc("staff",t.dataset.id),{ai:t.checked});toast(t.checked?"AI turned on.":"AI turned off.")}catch(e){t.checked=!t.checked;toast("Only the owner can change this.")}};
-P.aiSetGo=f=>{D.cfg.aiDay=Math.max(.1,+f.d.value||1);const c=+f.c.value;if(c>0)D.cfg.aiCredit={amt:c,base:AI.tot,at:today()};save();closeSheet();aiRefresh(true);toast("Saved.")};
+P.aiSetGo=f=>{D.cfg.aiDay=Math.max(.1,+f.d.value||1);D.cfg.aiMonth=Math.max(1,+f.mo.value||20);const c=+f.c.value;if(c>0)D.cfg.aiCredit={amt:c,base:AI.tot,at:today()};save();closeSheet();aiRefresh(true);toast("Saved.")};
 
 /* ---------- phone notifications ---------- */
 const PUSH={state:""};

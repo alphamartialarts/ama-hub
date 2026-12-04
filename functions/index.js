@@ -13,6 +13,8 @@ const MODEL = "claude-sonnet-5-5";
 const PRICE = { in: 2, out: 10, cread: 0.1, cwrite: 2.5 };
 
 const dayKey = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
+const monthKey = () => "m-" + dayKey().slice(0, 7);
+const dayOfMonth = () => +dayKey().slice(8, 10);
 const prettyDay = () => new Date().toLocaleDateString("en-US", { timeZone: "America/Los_Angeles", weekday: "long", month: "long", day: "numeric", year: "numeric" });
 
 const TOOLS = [
@@ -52,11 +54,15 @@ exports.aiAsk = onCall({ region: REGION, secrets: [KEY], timeoutSeconds: 120, me
   if (!Array.isArray(messages) || !messages.length) throw new HttpsError("invalid-argument", "No question.");
   if (JSON.stringify(messages).length > 250000) throw new HttpsError("invalid-argument", "Too long.");
 
-  let limit = 1;
-  try { const c = await db.doc("config/main").get(); if (c.exists) { const j = JSON.parse(c.data().j || "{}"); if (+j.aiDay > 0) limit = +j.aiDay; } } catch (e) {}
-  const dref = db.doc(`aiuse/${dayKey()}`);
-  const used = (await dref.get()).data() || { c: 0, n: 0 };
-  if (!owner && (used.c || 0) >= limit) throw new HttpsError("resource-exhausted", "Daily AI limit reached.");
+  // Budget: $perDay builds up each day of the month (unused days roll over), never more than $perMonth in a month.
+  let perDay = 1, perMonth = 20;
+  try { const c = await db.doc("config/main").get(); if (c.exists) { const j = JSON.parse(c.data().j || "{}"); if (+j.aiDay > 0) perDay = +j.aiDay; if (+j.aiMonth > 0) perMonth = +j.aiMonth; } } catch (e) {}
+  const dref = db.doc(`aiuse/${dayKey()}`), mref = db.doc(`aiuse/${monthKey()}`);
+  const [ds, ms] = await Promise.all([dref.get(), mref.get()]);
+  const used = ds.data() || { c: 0, n: 0 }, mused = ms.data() || { c: 0, n: 0 };
+  const cap = Math.min(dayOfMonth() * perDay, perMonth);
+  if ((mused.c || 0) >= perMonth) throw new HttpsError("resource-exhausted", "Monthly AI limit reached.");
+  if (!owner && (mused.c || 0) >= cap) throw new HttpsError("resource-exhausted", "Today's AI budget is used up.");
 
   const r = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
@@ -73,8 +79,8 @@ exports.aiAsk = onCall({ region: REGION, secrets: [KEY], timeoutSeconds: 120, me
   const u = out.usage || {};
   const cost = ((u.input_tokens || 0) * PRICE.in + (u.output_tokens || 0) * PRICE.out + (u.cache_read_input_tokens || 0) * PRICE.cread + (u.cache_creation_input_tokens || 0) * PRICE.cwrite) / 1e6;
   const inc = admin.firestore.FieldValue.increment;
-  await Promise.all([dref.set({ c: inc(cost), n: inc(1) }, { merge: true }), db.doc("aiuse/total").set({ c: inc(cost), n: inc(1) }, { merge: true })]);
-  return { content: out.content, stop_reason: out.stop_reason, cost, day: { c: (used.c || 0) + cost, n: (used.n || 0) + 1 }, limit };
+  await Promise.all([dref.set({ c: inc(cost), n: inc(1) }, { merge: true }), mref.set({ c: inc(cost), n: inc(1) }, { merge: true }), db.doc("aiuse/total").set({ c: inc(cost), n: inc(1) }, { merge: true })]);
+  return { content: out.content, stop_reason: out.stop_reason, cost, day: { c: (used.c || 0) + cost, n: (used.n || 0) + 1 }, month: { c: (mused.c || 0) + cost, n: (mused.n || 0) + 1 }, perDay, perMonth };
 });
 
 /* ---------- phone notifications for Team Chat ---------- */
