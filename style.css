@@ -1141,3 +1141,8 @@ body.chatv .page{padding-bottom:16px}
 @keyframes amaspin{to{transform:rotate(360deg)}}
 .busy{pointer-events:none;opacity:.8}
 .busy::after{content:"";display:inline-block;width:14px;height:14px;margin-left:8px;vertical-align:-2px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:amaspin .7s linear infinite}
+/* per-person access */
+.ta .tagh{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin:10px 0 4px}
+.ta .tagrid{display:grid;grid-template-columns:1fr 1fr;column-gap:22px}
+.ta .taitem{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+@media(max-width:620px){.ta .tagrid{grid-template-columns:1fr}}

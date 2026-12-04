@@ -7,6 +7,8 @@ service cloud.firestore {
     function role() { return get(staffPath()).data.role; }
     function isOwner() { return isStaff() && role() == "owner"; }
     function isBoss() { return isStaff() && (role() == "owner" || role() == "manager"); }
+    function canBill() { return isBoss() || (isStaff() && get(staffPath()).data.get("acc", null) != null
+      && get(staffPath()).data.acc.get("role", "") == role() && get(staffPath()).data.acc.get("p", {}).get("billing", false) == true); }
     function okRecord() {
       return request.resource.data.keys().hasOnly(["j", "by", "at"])
         && request.resource.data.j is string
@@ -42,7 +44,7 @@ service cloud.firestore {
         (isStaff() && request.auth.uid == uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["name", "vault", "vsalt"]))
         || (isOwner() && request.auth.uid != uid
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["role", "status", "ai"]))
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["role", "status", "ai", "acc"]))
         || (isBoss() && request.auth.uid != uid
           && resource.data.role != "owner" && request.resource.data.role != "owner"
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["role", "status"]));
@@ -67,14 +69,14 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // Money: owner and manager only
+    // Money: owner, manager, or staff given the billing permission
     match /payments/{id} {
-      allow read, delete: if isBoss();
-      allow create, update: if isBoss() && okRecord();
+      allow read, delete: if canBill();
+      allow create, update: if canBill() && okRecord();
     }
     match /invoices/{id} {
-      allow read, delete: if isBoss();
-      allow create, update: if isBoss() && okRecord();
+      allow read, delete: if canBill();
+      allow create, update: if canBill() && okRecord();
     }
 
     // Lead Capture: public can read forms/pages, staff edit them
