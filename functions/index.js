@@ -314,6 +314,7 @@ exports.payLink = onRequest({ region: REGION, secrets: [STRIPE_SECRET] }, async 
     if (!pc || !pc.cus) { const c = await st.customers.create({ email, name: (kids[0] && kids[0].parent) || email, metadata: { fk } }); pc = await pcSet(fk, { cus: c.id, email }); }
     const P = priceFns(await cfgOf()), lines = priceLines(kids, P);
     const ses = await st.checkout.sessions.create({ mode: "setup", customer: pc.cus, currency: "usd", payment_method_types: ["card", "us_bank_account"],
+      payment_method_options: { us_bank_account: { verification_method: "instant" } },
       success_url: SITE + "paydone.html?ok=1", cancel_url: SITE + "paydone.html?c=1", metadata: { fk },
       custom_text: lines.length ? { submit: { message: lines.join("\n").slice(0, 1150) } } : undefined });
     res.redirect(303, ses.url);
