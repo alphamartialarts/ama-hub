@@ -781,3 +781,4 @@ details.fx[open]{padding-bottom:12px}
 .scg .scn{display:table-cell}.scnm{display:flex;gap:10px;align-items:center}.scnm>div:last-child{display:grid;min-width:0}
 .scg .scn{box-shadow:1px 0 0 var(--line)}
 .scg .scn>.scnm{display:flex}.scseg{margin-right:6px}.scseg button{min-height:34px;padding:0 12px}
+.scbadge{display:inline-block;background:var(--red);color:#fff;border-radius:99px;font-size:11px;padding:0 6px;margin-left:4px}

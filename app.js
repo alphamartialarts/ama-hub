@@ -169,7 +169,7 @@ const I={home:'<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>',checkin:'<re
 I.memberships='<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2.2"/><path d="M5.8 16.5c.6-1.7 1.8-2.5 3.2-2.5s2.6.8 3.2 2.5M14 10h4M14 13.5h4"/>';I.programs='<path d="M4 6h16M4 12h16M4 18h10"/><circle cx="18" cy="18" r="2"/>';
 I.agreements='<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17c1.2-1.6 2.2-1.6 3 0s1.8 1.6 3-.5"/>';I.timeclock='<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>';I.reports='<path d="M4 20V4M4 20h16"/><path d="M8 15l4-4 3 3 5-6"/>';I.team='<circle cx="12" cy="8" r="3.5"/><path d="M5 20c.9-3.8 3.7-5.8 7-5.8s6.1 2 7 5.8"/><path d="M4 11.5h3M17 11.5h3"/>';I.schedule='<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M7 14h4M7 17h7"/>';I.aone='<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>';I.out='<path d="M15 4h4v16h-4"/><path d="M10 8l-4 4 4 4M6 12h10"/>';
 const ico=k=>`<svg viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>`;
-const VIEWS=[["home","Dashboard"],["checkin","Check-in"],["timeclock","Time Clock"],["people","Students"],["attendance","Attendance"],["belts","Belts"],["calendar","Calendar"],["events","Events"],["aone","Alpha One"],["schedule","Schedule"],["messages","Communication"],["forms","Lead Capture"],["agreements","Agreements"],["memberships","Memberships"],["programs","Programs"],["reports","Reports"],["money","Billing"],["team","Team"],["settings","Settings"],["account","My account"]];
+const VIEWS=[["home","Dashboard"],["checkin","Check-in"],["timeclock","Time Clock"],["people","Students"],["attendance","Attendance"],["belts","Belts"],["calendar","Calendar"],["events","Events"],["aone","Alpha One"],["messages","Communication"],["forms","Lead Capture"],["agreements","Agreements"],["memberships","Memberships"],["programs","Programs"],["reports","Reports"],["money","Billing"],["team","Team"],["settings","Settings"],["account","My account"]];
 const TABS=["home","checkin","people","calendar"];
 document.addEventListener("click",e=>{if(e.target.closest("#moreBtn"))$("#more").classList.add("on")});
 $("#more").addEventListener("click",e=>{if(e.target.id==="more"||e.target.closest("a"))$("#more").classList.remove("on")});
@@ -184,7 +184,7 @@ function route(){const h=location.hash.slice(1);
   if(isKiosk()&&(!CLOUD||me())){document.body.classList.add("kmode");document.body.classList.remove("pub");if(h!=="checkin")history.replaceState(null,"","#checkin");view="checkin";closePanel();closeSheet();$("#more").classList.remove("on");render();scrollTo(0,0);return}
   document.body.classList.remove("kmode");
   if(!/^[fpk]-/.test(h)&&hasAccounts()&&!me())return loginRender();
-  document.body.classList.remove("gate");buildNav();if(/^[fpk]-/.test(h)){closePanel();closeSheet();pubRender();return}document.body.classList.remove("pub");const pv=view;view=VIEWS.some(v=>v[0]===h)?h:"home";if(!can(view))view=VIEWS.map(v=>v[0]).find(can)||"checkin";if(view==="forms"&&pv!=="forms"&&typeof FO!=="undefined"){FO.open=null;FO.edit=null}if(view==="people"&&pv!=="people"&&!PE.keep)PE.open=null;PE.keep=false;document.querySelectorAll("[data-v]").forEach(a=>a.toggleAttribute("aria-current",a.dataset.v===view)||true);document.querySelectorAll("[data-v][aria-current]").forEach(a=>a.setAttribute("aria-current","page"));
+  document.body.classList.remove("gate");buildNav();if(/^[fpk]-/.test(h)){closePanel();closeSheet();pubRender();return}document.body.classList.remove("pub");const pv=view;if(h==="schedule"){window.__aoTab="schedule";h="aone";history.replaceState(null,"","#aone")}view=VIEWS.some(v=>v[0]===h)?h:"home";if(!can(view))view=VIEWS.map(v=>v[0]).find(can)||"checkin";if(view==="forms"&&pv!=="forms"&&typeof FO!=="undefined"){FO.open=null;FO.edit=null}if(view==="people"&&pv!=="people"&&!PE.keep)PE.open=null;PE.keep=false;document.querySelectorAll("[data-v]").forEach(a=>a.toggleAttribute("aria-current",a.dataset.v===view)||true);document.querySelectorAll("[data-v][aria-current]").forEach(a=>a.setAttribute("aria-current","page"));
   const more=!TABS.includes(view);$("#moreBtn").toggleAttribute("aria-current",more);if(more)$("#moreBtn").setAttribute("aria-current","page");
   closePanel();render();scrollTo(0,0)}
 addEventListener("hashchange",route);
@@ -281,11 +281,11 @@ P.kCode=()=>kSetCode();
 
 /* ================= TEAM & LOGIN ================= */
 const ME="alphaDesk.me";
-const ALLV=["home","checkin","timeclock","people","attendance","belts","calendar","events","aone","schedule","messages","forms","agreements","memberships","programs","reports","money","team","settings"];
+const ALLV=["home","checkin","timeclock","people","attendance","belts","calendar","events","aone","messages","forms","agreements","memberships","programs","reports","money","team","settings"];
 const ROLES={owner:{l:"Owner",d:"Everything, including team, billing and settings.",v:ALLV},
   manager:{l:"Manager",d:"Everything except Settings. Can invite staff.",v:ALLV.filter(v=>v!=="settings")},
-  instructor:{l:"Instructor",d:"Check-in, students, attendance, belts, calendar and events.",v:["home","checkin","timeclock","people","attendance","belts","calendar","events","aone","schedule"]},
-  desk:{l:"Front desk",d:"Check-in, students & leads, attendance, calendar, events, emails and Lead Capture.",v:["home","checkin","timeclock","people","attendance","calendar","events","aone","schedule","messages","forms","agreements"]}};
+  instructor:{l:"Instructor",d:"Check-in, students, attendance, belts, calendar and events.",v:["home","checkin","timeclock","people","attendance","belts","calendar","events","aone"]},
+  desk:{l:"Front desk",d:"Check-in, students & leads, attendance, calendar, events, emails and Lead Capture.",v:["home","checkin","timeclock","people","attendance","calendar","events","aone","messages","forms","agreements"]}};
 const TEAM=()=>D.team||(D.team=[]);
 const hasAccounts=()=>CLOUD||TEAM().some(m=>m.status==="active"&&m.hash);
 const meId=()=>{if(CLOUD)return CS.user?.uid||null;try{return localStorage.getItem(ME)}catch(e){return null}};
@@ -297,7 +297,7 @@ async function hashPw(pw,salt){const b=await crypto.subtle.digest("SHA-256",new 
 const joinLink=m=>location.href.split("#")[0]+"#join-"+m.token;
 const roleOpts=(sel,owner)=>Object.entries(ROLES).filter(([k])=>owner||k!=="owner").map(([k,r])=>`<option value="${k}" ${k===sel?"selected":""}>${r.l}</option>`).join("");
 function signIn(id){try{localStorage.setItem(ME,id)}catch(e){}}
-const NAVG=[["Daily",["home","checkin","timeclock","calendar","attendance"]],["Students",["people","belts","events"]],["Team",["aone","schedule"]],["Engage",["messages","forms","agreements"]],["Business",["memberships","programs","reports","money"]],["Admin",["team","settings"]]];
+const NAVG=[["Daily",["home","checkin","timeclock","calendar","attendance"]],["Students",["people","belts","events"]],["Team",["aone"]],["Engage",["messages","forms","agreements"]],["Business",["memberships","programs","reports","money"]],["Admin",["team","settings"]]];
 const NPK=()=>"amaHub.nav."+(meId()||"local");
 const navP=()=>{let p=null;try{p=JSON.parse(localStorage.getItem(NPK())||"null")}catch(e){}return Object.assign({fav:[],hide:[],col:{}},p||{})};
 const navSave=p=>{try{localStorage.setItem(NPK(),JSON.stringify(p))}catch(e){}buildNav();route()};
@@ -1536,9 +1536,9 @@ P.aoItRm=d=>{const i=AOD().findIndex(y=>y.id===d.id);if(i<0)return;const [x]=AOD
 P.aoImp=()=>{const f=document.createElement("input");f.type="file";f.accept=".json,application/json";f.onchange=()=>{const x=f.files[0];if(!x)return;const r=new FileReader();r.onload=()=>{let j;try{j=JSON.parse(r.result)}catch(e){return toast("That file couldn’t be read.")}if(j.kind!=="ama-alpha-one")return toast("That isn’t an Alpha One import file.");
   const keep=AOD().filter(y=>y.k==="staff"||(y.k==="doc"&&String(y.id).startsWith("doc")&&!String(y.id).startsWith("doc-"))),add=[{id:"teams",k:"teams",list:j.teams},{id:"training",k:"training",...j.training},...(j.src?[{id:"src",k:"src",...j.src}]:[]),...j.positions,...j.items,...j.docs,...j.staff.map(s=>({id:"hint-"+aoNorm(s.name),k:"hint",...s}))];
   D.ao=[...keep,...add];save();render();toast(`Imported ${j.positions.length} positions, ${j.items.length} checklist items and ${j.docs.length} manual pages.`)};r.readAsText(x)};f.click()};
-V.aone=()=>{const boss=isBoss();if(AOD().some(x=>x.k==="staff"&&aoIsOwner(x.uid))&&tcBoss()){D.ao=AOD().filter(x=>!(x.k==="staff"&&aoIsOwner(x.uid)));save()}if(!AO.tab)AO.tab=boss&&!aoStaff(tcMe())?"team":"today";if((!boss&&(AO.tab==="team"||AO.tab==="setup"))||(AO.tab==="owner"&&!tcBoss()))AO.tab="today";
-  const tabs=[["today","Today"],...(boss?[["team","Team today"]]:[]),["manual","Manual & Kits"],...(tcBoss()?[["owner","Owner 🔒"]]:[]),...(boss?[["setup","Setup"]]:[])];
-  const body=AO.tab==="owner"?owOwner():AO.tab==="team"?aoTeam():AO.tab==="manual"?aoManual():AO.tab==="setup"?aoSetup():aoToday();
+V.aone=()=>{const boss=isBoss();if(window.__aoTab){AO.tab=window.__aoTab;window.__aoTab=null}if(AOD().some(x=>x.k==="staff"&&aoIsOwner(x.uid))&&tcBoss()){D.ao=AOD().filter(x=>!(x.k==="staff"&&aoIsOwner(x.uid)));save()}if(!AO.tab)AO.tab=boss&&!aoStaff(tcMe())?"team":"today";if((!boss&&(AO.tab==="team"||AO.tab==="setup"))||(AO.tab==="owner"&&!tcBoss()))AO.tab="today";
+  const tabs=[["today","Today"],...(boss?[["team","Team today"]]:[]),["schedule","Schedule"+(tcBoss()&&TOR().some(r=>r.status==="pending")?" •":"")],["manual","Manual & Kits"],...(tcBoss()?[["owner","Owner 🔒"]]:[]),...(boss?[["setup","Setup"]]:[])];
+  const body=AO.tab==="schedule"?V.schedule()[1]:AO.tab==="owner"?owOwner():AO.tab==="team"?aoTeam():AO.tab==="manual"?aoManual():AO.tab==="setup"?aoSetup():aoToday();
   return ["Alpha One",`<div class="ptabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" data-a="aoTab" data-t="${k}" aria-selected="${k===AO.tab}">${l}</button>`).join("")}</div>${body}`]};
 /* clock in → open checklist; clock out → remind about unfinished items */
 {const _tg=P.tcToggle;P.tcToggle=()=>{const u=tcMe(),o=tcOpen(u);
@@ -1760,8 +1760,8 @@ function scReqs(){const boss=tcBoss(),u=tcMe(),L=TOR().filter(r=>boss||r.uid===u
   return `<div class="card"><div class="ch"><h2>${boss?"Time off requests":"My time off"}</h2><button class="btn sm blu" data-a="scTo">+ Request time off</button></div>${L.length?`<div class="list">${L.map(row).join("")}</div>`:'<p class="mut sm" style="margin:0">No requests yet.</p>'}</div>`}
 const scHit=r=>{let n=0;for(let d=r.from;d<=(r.to||r.from);d=addDays(d,1)){const dow=parseD(d).getDay();n+=SCH().filter(x=>x.uid===r.uid&&((x.k==="one"&&x.date===d)||(x.k==="rec"&&x.dow===dow&&x.from<=d&&(!x.to||d<=x.to)))).length}return n};
 V.schedule=()=>{if(!SC.mode)SC.mode=innerWidth<760?"day":"week";const pend=TOR().filter(r=>r.status==="pending").length,boss=tcBoss();
-  const tabs=[["week","Schedule"],["req",boss?"Time off requests":"My time off"]];
-  return ["Schedule",scToday()+`<div class="ptabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" data-a="scTab" data-t="${k}" aria-selected="${SC.tab===k}">${l}${k==="req"&&boss&&pend?` <small class="r">${pend}</small>`:""}</button>`).join("")}</div>`+(SC.tab==="req"?scReqs():SC.mode==="day"?scDay():scWeek()),`<button class="btn" data-a="scTo">Request time off</button>`]};
+  const tabs=[["week","📅 Weekly schedule"],["req",boss?"🌴 Time off requests":"🌴 My time off"]];
+  return ["Schedule",scToday()+`<div class="aochips" style="margin:14px 0 12px">${tabs.map(([k,l])=>`<button data-a="scTab" data-t="${k}" aria-pressed="${SC.tab===k}">${l}${k==="req"&&boss&&pend?` <span class="scbadge">${pend}</span>`:""}</button>`).join("")}</div>`+(SC.tab==="req"?scReqs():SC.mode==="day"?scDay():scWeek()),`<button class="btn" data-a="scTo">Request time off</button>`]};
 P.scTab=d=>{SC.tab=d.t;render()};P.scMode=d=>{SC.mode=d.m;render()};
 P.scWk=d=>{SC.wk=+d.n?addDays(SC.wk||wkStartOf(today()),+d.n):null;render()};P.scDy=d=>{SC.day=+d.n?addDays(SC.day||today(),+d.n):null;render()};
 const scJobOf=u=>{const st=aoStaff(u),tm=st&&(aoPosL().find(p=>p.name===st.pos)||{}).team;return tm==="teach"?"Teaching":tm==="admin"?"Admin":JOBS()[0]||"Teaching"};
