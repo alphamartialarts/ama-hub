@@ -314,7 +314,7 @@ function buildNav(){const ok=v=>can(v),p=navP(),all=VIEWS.map(v=>v[0]).filter(k=
     `<button class="ncust" data-a="navCust">⚙︎ Customize menu</button>`;
   const tabs=(fav.length?fav:TABS.filter(ok)).slice(0,4);
   $("#tabbar").innerHTML=tabs.map(k=>`<a href="#${k}" data-v="${k}">${ico(k)}${vLabel(k)}</a>`).join("")+`<button id="moreBtn" aria-haspopup="true">${ico("more")}More</button>`;
-  const m=me();$("#moreNav").innerHTML=groups.map(([g,ks])=>{const L=ks.filter(k=>!tabs.includes(k)&&!hide.has(k));return L.length?`<div class="mgh">${g}</div>`+L.map(k=>`<a href="#${k}">${ico(k)}${vLabel(k)}</a>`).join(""):""}).join("")+`<a href="#" data-a="navCust">${ico("settings")}Customize menu</a>`+(m?`<a href="#account">${ico("team")}My account</a><a href="#" data-a="logout">${ico("out")}Log out</a>`:"");
+  const m=me();$("#moreNav").innerHTML=`<div class="mhd"><span class="mgrab"></span><b>More</b><button class="medit" data-a="navCust">Edit</button><button class="mx" data-a="moreClose" aria-label="Close">✕</button></div><div class="mscroll">`+groups.map(([g,ks])=>{const L=ks.filter(k=>!tabs.includes(k)&&!hide.has(k));return L.length?`<div class="mgh">${g}</div><div class="mgrid">`+L.map(k=>`<a href="#${k}" class="${view===k?"on":""}"><span class="mic">${ico(k)}</span>${({messages:"Messages",memberships:"Plans"})[k]||vLabel(k)}</a>`).join("")+`</div>`:""}).join("")+`</div>`+(m?`<div class="mfoot"><a href="#account" class="mme"><span class="mav">${esc((m.name||"?").trim()[0]||"?")}</span><span><b>${esc(m.name)}</b><small>${ROLES[m.role].l}</small></span></a><button class="mlo" data-a="logout">Log out</button></div>`:"");
   $(".navfoot").innerHTML=m?`<a class="who" href="#account" title="My account"><b>${esc(m.name)}</b><small>${ROLES[m.role].l} · My account</small></a><button class="lo" data-a="logout">Log out</button>`:(CLOUD?"Alpha Martial Arts":"Prototype · sample data");
   document.querySelectorAll("[data-v]").forEach(a=>{if(a.dataset.v===view)a.setAttribute("aria-current","page")})}
 P.navFav=(d,b,e)=>{e.preventDefault();e.stopPropagation();const p=navP(),i=p.fav.indexOf(d.k);if(i>=0)p.fav.splice(i,1);else{p.fav.push(d.k);p.hide=p.hide.filter(x=>x!==d.k)}navSave(p);toast(i>=0?"Removed from favorites.":"Pinned to favorites.");if($("#sheet.on .ncs"))P.navCust()};
@@ -2416,6 +2416,7 @@ document.addEventListener("click",e=>{if(!CH.mini.open)return;const t=e.target;i
 
 /* ---------- actions ---------- */
 P.chOpen=d=>{CH.sec=null;CH.cur=d.k;CH.mob="conv";CH.openedK=d.k;CH.openedR=chRd(d.k);CH.stick=true;CH.newBelow=0;if(view==="chat"&&$("#chW")){$("#chW").className="chw"+(innerWidth<=900?" mconv":"");chSideRefresh();$("#chMain").innerHTML=chMainHTML();chMount()}else{location.hash="#chat"}};
+P.moreClose=()=>$("#more").classList.remove("on");
 P.chClose=()=>{location.hash="#"+((window.__lastV&&window.__lastV!=="chat")?window.__lastV:"home")};
 P.chBack=()=>{CH.mob="list";CH.sec=null;$("#chW").className="chw mlist"};
 P.chSec=d=>{CH.sec=d.s;CH.mob="conv";if(innerWidth<=900)$("#chW").className="chw mconv";chSideRefresh();$("#chMain").innerHTML=chMainHTML();chMount()};
