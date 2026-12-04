@@ -985,3 +985,7 @@ body.chatv .page{padding-bottom:16px}
 .chpush{border:1px dashed var(--line);background:var(--card);border-radius:12px;padding:9px 12px;font-size:13px;font-weight:700;color:var(--mut);text-align:left;margin-top:auto}.chpush.on{border-style:solid;color:var(--ok)}
 .chpush+.chuse{margin-top:6px}
 @media(max-width:900px){.qbr small{display:none}.airing small{display:none}.airing{padding:3px 8px 3px 3px}.airing svg{width:30px;height:30px}}
+
+.aimini{padding:8px 12px 0}.aimini .airing{width:100%}
+.chmini .qb{padding:6px 10px 4px}.chmini .qbr button{font-size:12px;padding:4px 10px}
+.chmini .aimsg{font-size:13.5px}.chmini .qlcard table{font-size:12.5px}.chmini .qlcard td,.chmini .qlcard th{padding:5px 8px}
