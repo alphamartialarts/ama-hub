@@ -715,3 +715,17 @@ details.fx[open]{padding-bottom:12px}
 .aodoc .aoladder li:before{content:counter(l);position:absolute;left:-15px;top:8px;width:28px;height:28px;border-radius:50%;background:#111;color:#fff;display:grid;place-items:center;font:700 13px Inter,sans-serif}
 .aodoc .aoladder li span{color:#444;font-size:14px}
 .aodoc h3{font:800 18px/1.3 Inter,sans-serif;margin:22px 0 8px;padding-bottom:6px;border-bottom:2px solid #111}.aodoc h3:first-child{margin-top:0}
+.aodoc{--p0:#16a34a;--p1:#0891b2;--p2:#1656b0;--p3:#7c3aed;--p4:#d97706;--p5:#d6262d}
+.aodoc .p0{--pc:var(--p0)}.aodoc .p1{--pc:var(--p1)}.aodoc .p2{--pc:var(--p2)}.aodoc .p3{--pc:var(--p3)}.aodoc .p4{--pc:var(--p4)}.aodoc .p5{--pc:var(--p5)}
+.aodoc .aokv[data-p]{border-top:0;border-left:4px solid var(--pc);padding:6px 0 6px 10px;margin:6px 0;background:color-mix(in srgb,var(--pc) 7%,#fff);border-radius:0 8px 8px 0}
+.aodoc .aokv[data-p] span{color:var(--pc)}
+.aodoc .aokv.p0:not([data-p]),.aodoc .aokv.p1:not([data-p]),.aodoc .aokv.p2:not([data-p]){border-left:4px solid var(--pc);padding-left:10px;border-top:0;margin:6px 0}
+.aodoc .aokv:not([data-p]) span{color:var(--pc)}
+.aodoc .aokv.dim,.aodoc .aocard.dim{opacity:.28}.aodoc .aokv,.aodoc .aocard{transition:opacity .2s}
+.aodoc .aoleg{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 12px;position:sticky;top:-22px;background:#fff;padding:8px 0;z-index:1}
+.aodoc .aoleg .mut{font-size:12.5px;margin-right:4px}
+.aodoc .aoleg button{border:1.5px solid var(--pc);color:var(--pc);background:#fff;border-radius:99px;font:600 12.5px Inter,sans-serif;padding:5px 11px;cursor:pointer}
+.aodoc .aoleg button:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--pc);margin-right:6px}
+.aodoc .aoleg button[aria-pressed=true]{background:var(--pc);color:#fff}.aodoc .aoleg button[aria-pressed=true]:before{background:#fff}
+.aodoc .aoladder li:before{background:var(--pc,#111)}.aodoc .aoladder li b{color:var(--pc,#111)}
+.aodoc .aotc{border-top:4px solid var(--pc)}.aodoc .aotc .aotier{background:var(--pc)}
