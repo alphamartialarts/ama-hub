@@ -1197,3 +1197,8 @@ body.chatv .page{padding-bottom:16px}
  .kpdet .kp em.mut{background:none;padding:0;color:var(--mut)}
  .kpbody select.kpsel{width:108px}
 }
+/* dual pricing */
+.dpc .dpex{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;background:var(--soft);border-radius:12px;padding:12px 14px;margin-top:4px}
+.dpc .dpex span{font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
+.dpseg{display:inline-flex;margin:4px 0 2px}.dpseg button{padding:5px 10px;font-size:13px}
+.bk .dpseg{display:flex;flex-direction:row;gap:2px;width:max-content;max-width:100%}.bk .dpseg button{white-space:nowrap}
