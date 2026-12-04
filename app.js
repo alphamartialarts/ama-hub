@@ -297,11 +297,39 @@ async function hashPw(pw,salt){const b=await crypto.subtle.digest("SHA-256",new 
 const joinLink=m=>location.href.split("#")[0]+"#join-"+m.token;
 const roleOpts=(sel,owner)=>Object.entries(ROLES).filter(([k])=>owner||k!=="owner").map(([k,r])=>`<option value="${k}" ${k===sel?"selected":""}>${r.l}</option>`).join("");
 function signIn(id){try{localStorage.setItem(ME,id)}catch(e){}}
-function buildNav(){const ok=v=>can(v),V2=VIEWS.filter(v=>v[0]!=="account"&&ok(v[0])),tabs=TABS.filter(ok);
-  $("#nav").innerHTML=V2.map(([k,l])=>(k==="calendar"||k==="team"?'<div class="gap"></div>':"")+`<a href="#${k}" data-v="${k}">${ico(k)}${l}</a>`).join("");
-  $("#tabbar").innerHTML=tabs.map(k=>`<a href="#${k}" data-v="${k}">${ico(k)}${VIEWS.find(v=>v[0]===k)[1]}</a>`).join("")+`<button id="moreBtn" aria-haspopup="true">${ico("more")}More</button>`;
-  const m=me();$("#moreNav").innerHTML=V2.filter(v=>!tabs.includes(v[0])).map(([k,l])=>`<a href="#${k}">${ico(k)}${l}</a>`).join("")+(m?`<a href="#account">${ico("team")}My account</a><a href="#" data-a="logout">${ico("out")}Log out</a>`:"");
-  $(".navfoot").innerHTML=m?`<a class="who" href="#account" title="My account"><b>${esc(m.name)}</b><small>${ROLES[m.role].l} · My account</small></a><button class="lo" data-a="logout">Log out</button>`:(CLOUD?"Alpha Martial Arts":"Prototype · sample data")}
+const NAVG=[["Daily",["home","checkin","timeclock","calendar","attendance"]],["Students",["people","belts","events"]],["Engage",["messages","forms","agreements"]],["Business",["memberships","programs","reports","money"]],["Admin",["team","settings"]]];
+const NPK=()=>"amaHub.nav."+(meId()||"local");
+const navP=()=>{let p=null;try{p=JSON.parse(localStorage.getItem(NPK())||"null")}catch(e){}return Object.assign({fav:[],hide:[],col:{}},p||{})};
+const navSave=p=>{try{localStorage.setItem(NPK(),JSON.stringify(p))}catch(e){}buildNav();route()};
+const vLabel=k=>(VIEWS.find(v=>v[0]===k)||[,k])[1];
+function buildNav(){const ok=v=>can(v),p=navP(),all=VIEWS.map(v=>v[0]).filter(k=>k!=="account"&&ok(k)),fav=p.fav.filter(k=>all.includes(k)),hide=new Set(p.hide);
+  const grouped=new Set(NAVG.flatMap(g=>g[1])),groups=NAVG.map(([g,ks])=>[g,ks.filter(k=>all.includes(k))]).concat([["More",all.filter(k=>!grouped.has(k))]]).filter(g=>g[1].length);
+  const item=(k,f)=>`<a href="#${k}" data-v="${k}"${f?` draggable="true" data-fav="${k}"`:""}>${ico(k)}<span>${vLabel(k)}</span><button class="nstar${f?" on":""}" data-a="navFav" data-k="${k}" aria-label="${f?"Remove from":"Add to"} favorites" title="${f?"Unpin":"Pin to favorites"}">★</button></a>`;
+  $("#nav").innerHTML=(fav.length?`<div class="ngrp"><div class="ngh fav" data-drop="fav">★ Favorites</div>${fav.map(k=>item(k,true)).join("")}</div>`:"")+
+    groups.map(([g,ks])=>{const L=ks.filter(k=>!fav.includes(k)&&!hide.has(k));if(!L.length)return "";const c=!!p.col[g];return `<div class="ngrp"><button class="ngh" data-a="navCol" data-g="${g}" aria-expanded="${!c}" data-drop="${fav.length?"":"fav"}">${g}<i>${c?"▸":"▾"}</i></button>${c?"":L.map(k=>item(k,false)).join("")}</div>`}).join("")+
+    `<button class="ncust" data-a="navCust">⚙︎ Customize menu</button>`;
+  const tabs=(fav.length?fav:TABS.filter(ok)).slice(0,4);
+  $("#tabbar").innerHTML=tabs.map(k=>`<a href="#${k}" data-v="${k}">${ico(k)}${vLabel(k)}</a>`).join("")+`<button id="moreBtn" aria-haspopup="true">${ico("more")}More</button>`;
+  const m=me();$("#moreNav").innerHTML=groups.map(([g,ks])=>{const L=ks.filter(k=>!tabs.includes(k)&&!hide.has(k));return L.length?`<div class="mgh">${g}</div>`+L.map(k=>`<a href="#${k}">${ico(k)}${vLabel(k)}</a>`).join(""):""}).join("")+`<a href="#" data-a="navCust">${ico("settings")}Customize menu</a>`+(m?`<a href="#account">${ico("team")}My account</a><a href="#" data-a="logout">${ico("out")}Log out</a>`:"");
+  $(".navfoot").innerHTML=m?`<a class="who" href="#account" title="My account"><b>${esc(m.name)}</b><small>${ROLES[m.role].l} · My account</small></a><button class="lo" data-a="logout">Log out</button>`:(CLOUD?"Alpha Martial Arts":"Prototype · sample data");
+  document.querySelectorAll("[data-v]").forEach(a=>{if(a.dataset.v===view)a.setAttribute("aria-current","page")})}
+P.navFav=(d,b,e)=>{e.preventDefault();e.stopPropagation();const p=navP(),i=p.fav.indexOf(d.k);if(i>=0)p.fav.splice(i,1);else{p.fav.push(d.k);p.hide=p.hide.filter(x=>x!==d.k)}navSave(p);toast(i>=0?"Removed from favorites.":"Pinned to favorites.");if($("#sheet.on .ncs"))P.navCust()};
+P.navCol=d=>{const p=navP();p.col[d.g]=!p.col[d.g];navSave(p)};
+P.navHide=d=>{const p=navP(),i=p.hide.indexOf(d.k);if(i>=0)p.hide.splice(i,1);else{p.hide.push(d.k);p.fav=p.fav.filter(x=>x!==d.k)}navSave(p);P.navCust()};
+P.navMv=d=>{const p=navP(),i=p.fav.indexOf(d.k),j=i+ +d.n;if(i<0||j<0||j>=p.fav.length)return;[p.fav[i],p.fav[j]]=[p.fav[j],p.fav[i]];navSave(p);P.navCust()};
+P.navReset=()=>{try{localStorage.removeItem(NPK())}catch(e){}buildNav();route();closeSheet();toast("Menu reset.")};
+P.navCust=()=>{$("#more").classList.remove("on");const p=navP(),all=VIEWS.map(v=>v[0]).filter(k=>k!=="account"&&can(k)),fav=p.fav.filter(k=>all.includes(k)),grouped=new Set(NAVG.flatMap(g=>g[1]));
+  const groups=NAVG.map(([g,ks])=>[g,ks.filter(k=>all.includes(k))]).concat([["More",all.filter(k=>!grouped.has(k))]]).filter(g=>g[1].length);
+  const row=(k,f,i)=>`<div class="ncr${p.hide.includes(k)?" off":""}">${ico(k)}<b>${vLabel(k)}</b>${f?`<button class="btn sm ghost" data-a="navMv" data-k="${k}" data-n="-1" ${i===0?"disabled":""} aria-label="Move up">↑</button><button class="btn sm ghost" data-a="navMv" data-k="${k}" data-n="1" ${i===fav.length-1?"disabled":""} aria-label="Move down">↓</button>`:""}<button class="nst${f?" on":""}" data-a="navFav" data-k="${k}" aria-pressed="${!!f}" aria-label="Favorite">★</button>${f?"":`<button class="neye" data-a="navHide" data-k="${k}" aria-pressed="${!p.hide.includes(k)}" aria-label="${p.hide.includes(k)?"Show":"Hide"}">${p.hide.includes(k)?"Hidden":"Shown"}</button>`}</div>`;
+  sheet(`<div class="ncs"><h3 style="font-size:22px;margin:0">Customize your menu</h3><p class="mut sm" style="margin:4px 0 0">Just for you on this device. ★ pins to Favorites at the top — your first 4 also become the phone tab bar. You can also drag favorites in the sidebar.</p>
+  <div class="ncsec"><div class="mgh">★ Favorites</div>${fav.length?fav.map((k,i)=>row(k,true,i)).join(""):'<p class="mut sm" style="margin:4px 0">Nothing pinned yet. Tap ★ below.</p>'}</div>
+  ${groups.map(([g,ks])=>{const L=ks.filter(k=>!fav.includes(k));return L.length?`<div class="ncsec"><div class="mgh">${g}</div>${L.map(k=>row(k,false)).join("")}</div>`:""}).join("")}
+  <div class="row"><button class="btn ghost" data-a="navReset">Reset</button><button class="btn pri sp" data-sx>Done</button></div></div>`)};
+/* drag to reorder favorites (or drop any item on Favorites to pin) */
+document.addEventListener("dragstart",e=>{const a=e.target.closest&&e.target.closest("#nav a[data-v]");if(!a)return;e.dataTransfer.setData("text/nav",a.dataset.v);e.dataTransfer.effectAllowed="move";a.classList.add("drag")});
+document.addEventListener("dragend",e=>{document.querySelectorAll("#nav .drag,#nav .dover").forEach(x=>x.classList.remove("drag","dover"))});
+document.addEventListener("dragover",e=>{const t=e.target.closest&&e.target.closest("#nav a[data-fav],#nav [data-drop=fav]");if(!t)return;e.preventDefault();document.querySelectorAll("#nav .dover").forEach(x=>x.classList.remove("dover"));t.classList.add("dover")});
+document.addEventListener("drop",e=>{const t=e.target.closest&&e.target.closest("#nav a[data-fav],#nav [data-drop=fav]");if(!t)return;e.preventDefault();const k=e.dataTransfer.getData("text/nav");if(!k)return;const p=navP();p.fav=p.fav.filter(x=>x!==k);const at=t.dataset.fav?p.fav.indexOf(t.dataset.fav):p.fav.length;p.fav.splice(at<0?p.fav.length:at,0,k);p.hide=p.hide.filter(x=>x!==k);navSave(p)});
 P.logout=()=>{for(const k in VK)delete VK[k];try{localStorage.removeItem(ME)}catch(e){}$("#more").classList.remove("on");location.hash="home";route()};
 
 /* full-screen screens (login / join) */

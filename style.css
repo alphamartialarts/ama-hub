@@ -598,3 +598,25 @@ details.fx[open]{padding-bottom:12px}
 .tcwk td{background:var(--soft);font-size:13px;color:var(--mut);font-weight:600}
 .tcempty td{color:var(--mut)}.tcact{white-space:nowrap}
 .tcrq{outline:2px solid var(--blue);outline-offset:-2px}.tcnote2 td{border-top:0;padding-top:0}
+/* grouped, customizable nav */
+.nav .ngrp{display:grid;gap:2px;margin-bottom:6px}
+.nav .ngh{display:flex;align-items:center;justify-content:space-between;background:none;border:0;color:#7d8390;font:700 11px/1 Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;padding:10px 12px 6px;border-radius:8px;text-align:left;cursor:pointer}
+.nav .ngh:hover{color:#c3c8d1}.nav .ngh.fav{color:#f5c542;cursor:default}.nav .ngh i{font-style:normal;font-size:10px}
+.nav a{position:relative}
+.nav a span{flex:1;min-width:0}
+.nav .nstar{opacity:0;border:0;background:none;color:#7d8390;font-size:14px;width:26px;height:26px;border-radius:6px;cursor:pointer;flex:none}
+.nav a:hover .nstar,.nav .nstar:focus{opacity:1}.nav .nstar:hover{color:#f5c542;background:#ffffff14}
+.nav .nstar.on{color:#f5c542}.nav a[aria-current=page] .nstar{color:#c99a00}
+.nav a.drag{opacity:.4}.nav .dover{box-shadow:inset 0 2px 0 #f5c542}
+.nav a[draggable=true]{cursor:grab}
+.nav .ncust{margin-top:auto;background:none;border:1px dashed #ffffff26;color:#9aa1ad;border-radius:10px;min-height:40px;font-weight:600;font-size:13px;cursor:pointer}
+.nav .ncust:hover{color:#fff;border-color:#ffffff55}
+.mgh{font:700 11px/1 Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);padding:12px 4px 6px}
+#moreNav .mgh{padding:14px 16px 4px}
+.ncs{display:grid;gap:6px}.ncsec{display:grid;gap:2px}
+.ncr{display:flex;align-items:center;gap:10px;padding:6px 4px;border-bottom:1px solid var(--line)}
+.ncr svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ncr b{flex:1;font-weight:600}.ncr.off b,.ncr.off svg{opacity:.4}
+.nst{border:0;background:none;font-size:20px;color:var(--line);width:36px;height:36px;border-radius:8px;cursor:pointer}.nst.on{color:#e0a800}.nst:hover{background:var(--soft)}
+.neye{border:1px solid var(--line);background:var(--card);border-radius:99px;font-size:12px;font-weight:600;padding:4px 10px;color:var(--ink);min-width:66px;cursor:pointer}.neye[aria-pressed=false]{color:var(--mut);background:var(--soft)}
+#moreNav .mgh{grid-column:1/-1;padding:10px 4px 2px}
