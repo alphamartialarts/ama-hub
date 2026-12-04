@@ -775,7 +775,7 @@ details.fx[open]{padding-bottom:12px}
 .scs{display:block;width:100%;text-align:left;border:0;border-radius:9px;padding:6px 8px;margin:0 0 4px;background:var(--sc);color:#fff;font:inherit;cursor:pointer}
 .scs b{display:block;font-size:12.5px;white-space:nowrap}.scs b i{font-style:normal;opacity:.8}.scs span{display:block;font-size:11.5px;opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .scoff{border-radius:9px;padding:6px 8px;margin:0 0 4px;font:600 12px Inter,sans-serif;color:var(--red);background:repeating-linear-gradient(135deg,var(--rdbg) 0 8px,transparent 8px 14px);border:1px dashed color-mix(in srgb,var(--red) 50%,transparent);cursor:pointer}
-.scleg{display:flex;flex-wrap:wrap;gap:14px;margin:-4px 0 14px;font-size:12.5px;color:var(--mut)}.scleg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.scleg{display:flex;flex-wrap:wrap;gap:8px 16px;margin:12px 2px 18px;font-size:12.5px;color:var(--mut)}.scleg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
 .scdr{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.scdr:first-child{border-top:0}.scdr .scs{display:inline-block;width:auto;margin:4px 6px 0 0}
 .ptabs .seg button{min-height:32px}
 .scg .scn{display:table-cell}.scnm{display:flex;gap:10px;align-items:center}.scnm>div:last-child{display:grid;min-width:0}
