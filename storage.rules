@@ -1,0 +1,29 @@
+rules_version = '2';
+// AMA Hub file storage rules (Firebase Console > Storage > Rules > Publish)
+service firebase.storage {
+  match /b/{bucket}/o {
+    function staff() {
+      return request.auth != null
+        && firestore.get(/databases/(default)/documents/staff/$(request.auth.uid)).data.status == "active";
+    }
+    function dmMember(c) {
+      return firestore.get(/databases/(default)/documents/dmconv/$(c)).data.mm[request.auth.uid] == true;
+    }
+    // Email attachments (Communication)
+    match /mail/{id}/{f} {
+      allow read: if staff();
+      allow create, update: if staff() && request.resource.size < 25 * 1024 * 1024;
+      allow delete: if staff();
+    }
+    // Team Chat channel files: everyone on staff. Kept forever (no delete).
+    match /chat/c/{c}/{f} {
+      allow read: if staff();
+      allow create: if staff() && request.resource.size < 1024 * 1024 * 1024;
+    }
+    // Team Chat DM files: only the people in that conversation.
+    match /chat/d/{c}/{f} {
+      allow read: if staff() && dmMember(c);
+      allow create: if staff() && dmMember(c) && request.resource.size < 1024 * 1024 * 1024;
+    }
+  }
+}

@@ -168,15 +168,16 @@ addEventListener("keydown",e=>{if(e.key==="Escape"){closePanel();closeSheet();$(
 const I={home:'<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>',checkin:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 12l2 2 4-4"/>',people:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14.6c2.6.2 4.4 2 5 5.4"/>',attendance:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',belts:'<path d="M2 10h20v4H2z"/><path d="M10 14l-2 7M14 14l2 7"/>',calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',events:'<path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/>',messages:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',money:'<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',forms:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/>',more:'<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>'};
 I.memberships='<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2.2"/><path d="M5.8 16.5c.6-1.7 1.8-2.5 3.2-2.5s2.6.8 3.2 2.5M14 10h4M14 13.5h4"/>';I.programs='<path d="M4 6h16M4 12h16M4 18h10"/><circle cx="18" cy="18" r="2"/>';
 I.agreements='<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17c1.2-1.6 2.2-1.6 3 0s1.8 1.6 3-.5"/>';I.timeclock='<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>';I.reports='<path d="M4 20V4M4 20h16"/><path d="M8 15l4-4 3 3 5-6"/>';I.team='<circle cx="12" cy="8" r="3.5"/><path d="M5 20c.9-3.8 3.7-5.8 7-5.8s6.1 2 7 5.8"/><path d="M4 11.5h3M17 11.5h3"/>';I.schedule='<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M7 14h4M7 17h7"/>';I.aone='<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>';I.out='<path d="M15 4h4v16h-4"/><path d="M10 8l-4 4 4 4M6 12h10"/>';
+I.chat='<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 10.5h7M8.5 14h4.5"/>';
 const ico=k=>`<svg viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>`;
-const VIEWS=[["home","Dashboard"],["checkin","Check-in"],["timeclock","Time Clock"],["people","Students"],["attendance","Attendance"],["belts","Belts"],["calendar","Calendar"],["events","Events"],["aone","Alpha One"],["messages","Communication"],["forms","Lead Capture"],["agreements","Agreements"],["memberships","Memberships"],["programs","Programs"],["reports","Reports"],["money","Billing"],["team","Team"],["settings","Settings"],["account","My account"]];
+const VIEWS=[["home","Dashboard"],["checkin","Check-in"],["timeclock","Time Clock"],["people","Students"],["attendance","Attendance"],["belts","Belts"],["calendar","Calendar"],["events","Events"],["aone","Alpha One"],["chat","Team Chat"],["messages","Communication"],["forms","Lead Capture"],["agreements","Agreements"],["memberships","Memberships"],["programs","Programs"],["reports","Reports"],["money","Billing"],["team","Team"],["settings","Settings"],["account","My account"]];
 const TABS=["home","checkin","people","calendar"];
 document.addEventListener("click",e=>{if(e.target.closest("#moreBtn"))$("#more").classList.add("on")});
 $("#more").addEventListener("click",e=>{if(e.target.id==="more"||e.target.closest("a"))$("#more").classList.remove("on")});
 let view="home";
 const KIO="alphaDesk.kiosk";
 const isKiosk=()=>{try{return localStorage.getItem(KIO)==="1"}catch(e){return false}};
-function route(){const h=location.hash.slice(1);
+function route(){let h=location.hash.slice(1);
   if(/^s-/.test(h))return signRoute(h.slice(2));
   if(/^join-/.test(h))return joinRender(h.slice(5));
   if(CLOUD&&/^[fpk]-/.test(h)&&!CS.loaded.has("forms")){fbInit().then(loadPublic);return gateScreen(`<h1>Loading…</h1>`)}
@@ -184,14 +185,14 @@ function route(){const h=location.hash.slice(1);
   if(isKiosk()&&(!CLOUD||me())){document.body.classList.add("kmode");document.body.classList.remove("pub");if(h!=="checkin")history.replaceState(null,"","#checkin");view="checkin";closePanel();closeSheet();$("#more").classList.remove("on");render();scrollTo(0,0);return}
   document.body.classList.remove("kmode");
   if(!/^[fpk]-/.test(h)&&hasAccounts()&&!me())return loginRender();
-  document.body.classList.remove("gate");buildNav();if(/^[fpk]-/.test(h)){closePanel();closeSheet();pubRender();return}document.body.classList.remove("pub");const pv=view;if(h==="schedule"){window.__aoTab="schedule";h="aone";history.replaceState(null,"","#aone")}view=VIEWS.some(v=>v[0]===h)?h:"home";if(!can(view))view=VIEWS.map(v=>v[0]).find(can)||"checkin";if(view==="forms"&&pv!=="forms"&&typeof FO!=="undefined"){FO.open=null;FO.edit=null}if(view==="people"&&pv!=="people"&&!PE.keep)PE.open=null;PE.keep=false;document.querySelectorAll("[data-v]").forEach(a=>a.toggleAttribute("aria-current",a.dataset.v===view)||true);document.querySelectorAll("[data-v][aria-current]").forEach(a=>a.setAttribute("aria-current","page"));
+  document.body.classList.remove("gate");buildNav();if(/^[fpk]-/.test(h)){closePanel();closeSheet();pubRender();return}document.body.classList.remove("pub");const pv=view;if(h==="schedule"){window.__aoTab="schedule";h="aone";history.replaceState(null,"","#aone")}if(/^chat-[cd]_/.test(h)){CH.cur=h.slice(5);CH.sec=null;CH.mob="conv";h="chat";history.replaceState(null,"","#chat")}view=VIEWS.some(v=>v[0]===h)?h:"home";if(!can(view))view=VIEWS.map(v=>v[0]).find(can)||"checkin";if(view==="forms"&&pv!=="forms"&&typeof FO!=="undefined"){FO.open=null;FO.edit=null}if(view==="people"&&pv!=="people"&&!PE.keep)PE.open=null;PE.keep=false;document.querySelectorAll("[data-v]").forEach(a=>a.toggleAttribute("aria-current",a.dataset.v===view)||true);document.querySelectorAll("[data-v][aria-current]").forEach(a=>a.setAttribute("aria-current","page"));
   const more=!TABS.includes(view);$("#moreBtn").toggleAttribute("aria-current",more);if(more)$("#moreBtn").setAttribute("aria-current","page");
   closePanel();render();scrollTo(0,0)}
 addEventListener("hashchange",route);
 
 /* ================= render dispatcher ================= */
 const V={};
-function render(){if(/^s-/.test(location.hash.slice(1)))return;kCamStop();const [title,html,act]=V[view]();$("#title").textContent=title;$("#topAct").innerHTML=act||"";$("#page").innerHTML=html;if(view==="checkin")kRender();if(view==="messages")mInit();if(view==="account")vRender();if(view==="agreements")agPrev()}
+function render(){if(/^s-/.test(location.hash.slice(1)))return;kCamStop();const [title,html,act]=V[view]();$("#title").textContent=title;$("#topAct").innerHTML=act||"";$("#page").innerHTML=html;if(view==="checkin")kRender();if(view==="messages")mInit();if(view==="account")vRender();if(view==="agreements")agPrev();document.body.classList.toggle("chatv",view==="chat");if(CH.on&&CH.me!==chMe())chStop();if(!CH.on&&(!CLOUD||(CS.ready&&CS.staff)))chStart();if(view==="chat")chMount();chFab()}
 const P={};/* page click handlers: data-a="name" */
 document.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(!b)return;const f=P[b.dataset.a];if(f){e.preventDefault();f(b.dataset,b,e)}});
 document.addEventListener("submit",e=>{const f=e.target.closest("[data-form]");if(!f)return;e.preventDefault();const h=P[f.dataset.form];if(h)h(f)});
@@ -281,11 +282,11 @@ P.kCode=()=>kSetCode();
 
 /* ================= TEAM & LOGIN ================= */
 const ME="alphaDesk.me";
-const ALLV=["home","checkin","timeclock","people","attendance","belts","calendar","events","aone","messages","forms","agreements","memberships","programs","reports","money","team","settings"];
+const ALLV=["home","checkin","timeclock","people","attendance","belts","calendar","events","aone","chat","messages","forms","agreements","memberships","programs","reports","money","team","settings"];
 const ROLES={owner:{l:"Owner",d:"Everything, including team, billing and settings.",v:ALLV},
   manager:{l:"Manager",d:"Everything except Settings. Can invite staff.",v:ALLV.filter(v=>v!=="settings")},
-  instructor:{l:"Instructor",d:"Check-in, students, attendance, belts, calendar and events.",v:["home","checkin","timeclock","people","attendance","belts","calendar","events","aone"]},
-  desk:{l:"Front desk",d:"Check-in, students & leads, attendance, calendar, events, emails and Lead Capture.",v:["home","checkin","timeclock","people","attendance","calendar","events","aone","messages","forms","agreements"]}};
+  instructor:{l:"Instructor",d:"Check-in, students, attendance, belts, calendar and events.",v:["home","checkin","timeclock","people","attendance","belts","calendar","events","aone","chat"]},
+  desk:{l:"Front desk",d:"Check-in, students & leads, attendance, calendar, events, emails and Lead Capture.",v:["home","checkin","timeclock","people","attendance","calendar","events","aone","chat","messages","forms","agreements"]}};
 const TEAM=()=>D.team||(D.team=[]);
 const hasAccounts=()=>CLOUD||TEAM().some(m=>m.status==="active"&&m.hash);
 const meId=()=>{if(CLOUD)return CS.user?.uid||null;try{return localStorage.getItem(ME)}catch(e){return null}};
@@ -297,7 +298,7 @@ async function hashPw(pw,salt){const b=await crypto.subtle.digest("SHA-256",new 
 const joinLink=m=>location.href.split("#")[0]+"#join-"+m.token;
 const roleOpts=(sel,owner)=>Object.entries(ROLES).filter(([k])=>owner||k!=="owner").map(([k,r])=>`<option value="${k}" ${k===sel?"selected":""}>${r.l}</option>`).join("");
 function signIn(id){try{localStorage.setItem(ME,id)}catch(e){}}
-const NAVG=[["Daily",["home","checkin","timeclock","calendar","attendance"]],["Students",["people","belts","events"]],["Team",["aone"]],["Engage",["messages","forms","agreements"]],["Business",["memberships","programs","reports","money"]],["Admin",["team","settings"]]];
+const NAVG=[["Daily",["home","checkin","timeclock","calendar","attendance"]],["Students",["people","belts","events"]],["Team",["aone","chat"]],["Engage",["messages","forms","agreements"]],["Business",["memberships","programs","reports","money"]],["Admin",["team","settings"]]];
 const NPK=()=>"amaHub.nav."+(meId()||"local");
 const navP=()=>{let p=null;try{p=JSON.parse(localStorage.getItem(NPK())||"null")}catch(e){}return Object.assign({fav:[],hide:[],col:{}},p||{})};
 const navSave=p=>{try{localStorage.setItem(NPK(),JSON.stringify(p))}catch(e){}buildNav();route()};
@@ -1996,6 +1997,385 @@ const mtEditingBy=id=>{const now=Date.now();return PRES().filter(p=>p.id!==tcMe(
 setInterval(()=>{if(MT.edit&&$("#mtLive")){mtPres(null,0);mtPresLine()}},20000);
 document.addEventListener("focusin",e=>{if(MT.edit&&e.target.closest&&e.target.closest("#pan"))mtPres(e.target,0)});
 
+/* ================= TEAM CHAT ================= */
+/* Channels (everyone on staff) + direct messages (only the people in them; the owner can't read DMs he isn't in).
+   Cloud: chatch/{ch}/msgs/{id}, dmconv/{c} + dmconv/{c}/msgs/{id}, chread/{uid}, chmeta/usage; files in Storage chat/c|d/{conv}/…  */
+const CH={on:false,ready:false,boot:0,me:"",dms:{},msgs:{},init:{},more:{},full:{},rd:{},since:0,rdOk:false,cur:null,sec:null,mob:"list",draft:{},pend:{},reply:{},usage:{b:0,n:0,al:0},unsub:{},base:[],mini:{open:false,k:null,tab:"all"},peek:null,q:"",pins:{},stick:true,newBelow:0,flash:null};
+const CHE=["👍","❤️","😂","🎉","🙏","✅","👀","🔥"];
+const CHX=["😀","😂","😊","😍","🥳","😎","🤔","😅","😢","🙌","👏","💪","🙏","👍","👀","🔥","🎉","❤️","✅","🥋","🏆","⭐","📌","📣"];
+const CHMAX=1024*1024*1024;
+const CHDEF=[["general","Everyone at Alpha"],["teaching","Classes, curriculum, poomsae"],["admin","Front desk, billing, families"],["belt-testing","Testing prep and results"],["events","Camps, PNO, outings"]];
+const CHC=()=>D.chch||(D.chch=[]);
+const chMe=()=>meId()||"local";
+const chKey=(t,id)=>t+"_"+id;
+const chT=k=>k.slice(0,1),chI=k=>k.slice(2);
+const chCols=["#7c3aed","#0f766e","#b45309","#c2410c","#be185d","#0369a1","#4d7c0f","#9333ea","#0e7490","#a16207"];
+const chCol=u=>{let h=0;for(const c of String(u))h=(h*31+c.charCodeAt(0))>>>0;return u===TEAM().find(m=>m.role==="owner")?.id?"#111":chCols[h%chCols.length]};
+const chNm=u=>u===chMe()&&!TEAM().length?"You":tcName(u);
+const chAv=(u,cls="")=>{const n=chNm(u).replace(/^(Master|Mr\.?|Ms\.?|Mrs\.?)\s+/i,"");return `<span class="chav ${cls}" style="background:${chCol(u)}" aria-hidden="true">${esc((n[0]||"?").toUpperCase())}${tcOpen&&tcOpen(u)?'<i class="chon" title="On the clock"></i>':""}</span>`};
+const chTeam=()=>TEAM().filter(m=>m.status==="active");
+const chTime=t=>new Date(t).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"});
+const chDay=t=>{const d=ymd(new Date(t)),n=today();if(d===n)return "Today";const y=new Date();y.setDate(y.getDate()-1);if(d===ymd(y))return "Yesterday";return new Date(t).toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric",year:new Date(t).getFullYear()===new Date().getFullYear()?undefined:"numeric"})};
+const chShort=t=>{const d=ymd(new Date(t));if(d===today())return chTime(t);const w=(Date.now()-t)/864e5;return w<6?new Date(t).toLocaleDateString("en-US",{weekday:"short"}):new Date(t).toLocaleDateString("en-US",{month:"short",day:"numeric"})};
+const chSize=b=>b>=1073741824?(b/1073741824).toFixed(b>=10737418240?0:1)+" GB":b>=1048576?(b/1048576).toFixed(1)+" MB":Math.max(1,Math.round(b/1024))+" KB";
+
+/* ---------- conversations ---------- */
+function chConvs(){const me=chMe();
+  const c=CHC().filter(x=>!x.arch).map(x=>({k:chKey("c",x.id),t:"c",id:x.id,name:x.name,desc:x.desc||""}));
+  const d=Object.entries(CH.dms).filter(([id,x])=>x.mm&&x.mm[me]).map(([id,x])=>{const o=(x.ids||Object.keys(x.mm)).filter(u=>u!==me);return {k:chKey("d",id),t:"d",id,ids:o,name:x.name||o.map(u=>chNm(u)).join(", ")||"Just you",last:Math.max(x.last||0,x.at||0,chLast(chKey("d",id))?.t||0)}}).sort((a,b)=>b.last-a.last);
+  return c.concat(d)}
+const chConv=k=>chConvs().find(c=>c.k===k);
+const chLabel=c=>c?(c.t==="c"?"# "+c.name:c.name):"";
+function chList(k){const m=CH.msgs[k];return m?[...m.values()].sort((a,b)=>a.t-b.t):[]}
+function chLast(k){const L=chList(k);for(let i=L.length-1;i>=0;i--)if(!L[i].del)return L[i];return null}
+const chRd=k=>CH.rd[k]||CH.since||0;
+const chMine=m=>m.u===chMe();
+const chForMe=m=>!chMine(m)&&((m.mt||[]).includes(chMe())||(m.q&&m.q.u===chMe()));
+function chUnread(k){if(!CH.rdOk)return 0;const r=chRd(k);return chList(k).filter(m=>m.t>r&&!chMine(m)&&!m.del).length}
+function chUnMent(k){if(!CH.rdOk)return 0;const r=chRd(k);return chList(k).filter(m=>m.t>r&&!m.del&&(chForMe(m)||(chT(k)==="d"&&!chMine(m)))).length}
+function chTotals(){let n=0,at=0;chConvs().forEach(c=>{n+=chUnread(c.k);if(chList(c.k).some(m=>m.t>chRd(c.k)&&!m.del&&chForMe(m)))at=1});return {n,at}}
+
+/* ---------- backend: Firestore (cloud) or this browser (prototype) ---------- */
+const CHB_CLOUD={
+  col:k=>chT(k)==="c"?FB.fs.collection(FB.db,"chatch",chI(k),"msgs"):FB.fs.collection(FB.db,"dmconv",chI(k),"msgs"),
+  ops(p){const o={};for(const [k,v] of Object.entries(p))o[k]=v&&v.$add!==undefined?FB.fs.arrayUnion(v.$add):v&&v.$rm!==undefined?FB.fs.arrayRemove(v.$rm):v&&v.$inc!==undefined?FB.fs.increment(v.$inc):v;return o},
+  listen(k,cb){const f=FB.fs;return f.onSnapshot(f.query(this.col(k),f.orderBy("t","desc"),f.limit(120)),s=>cb(s.docChanges().map(x=>({type:x.type,id:x.doc.id,d:x.doc.data()}))),e=>{console.warn("chat",k,e);cb([])})},
+  async older(k,t,n){const f=FB.fs;const s=await f.getDocs(f.query(this.col(k),f.where("t","<",t),f.orderBy("t","desc"),f.limit(n)));return s.docs.map(x=>Object.assign({id:x.id},x.data()))},
+  async all(k){const f=FB.fs;const s=await f.getDocs(f.query(this.col(k),f.orderBy("t","asc")));return s.docs.map(x=>Object.assign({id:x.id},x.data()))},
+  async pinned(k){const f=FB.fs;const s=await f.getDocs(f.query(this.col(k),f.where("pin","==",1)));return s.docs.map(x=>Object.assign({id:x.id},x.data()))},
+  add(k,id,d){return FB.fs.setDoc(FB.fs.doc(this.col(k),id),d)},
+  upd(k,id,p){return FB.fs.updateDoc(FB.fs.doc(this.col(k),id),this.ops(p))},
+  listenDMs(cb){const f=FB.fs;return f.onSnapshot(f.query(f.collection(FB.db,"dmconv"),f.where("mm."+chMe(),"==",true)),s=>cb(s.docChanges().map(x=>({type:x.type,id:x.doc.id,d:x.doc.data()}))),e=>{console.warn("dm",e);cb([])})},
+  newDM(id,d){return FB.fs.setDoc(FB.fs.doc(FB.db,"dmconv",id),d)},
+  updDM(id,p){return FB.fs.updateDoc(FB.fs.doc(FB.db,"dmconv",id),p)},
+  listenRead(cb){return FB.fs.onSnapshot(FB.fs.doc(FB.db,"chread",chMe()),s=>cb(s.exists()?s.data():null),()=>cb({since:Date.now(),m:{}}))},
+  setRead(p){return FB.fs.setDoc(FB.fs.doc(FB.db,"chread",chMe()),p,{merge:true})},
+  listenUse(cb){return FB.fs.onSnapshot(FB.fs.doc(FB.db,"chmeta","usage"),s=>cb(s.exists()?s.data():{}),()=>{})},
+  addUse(b,n){return FB.fs.setDoc(FB.fs.doc(FB.db,"chmeta","usage"),{b:FB.fs.increment(b),n:FB.fs.increment(n)},{merge:true})},
+  setAlert(l){return FB.fs.setDoc(FB.fs.doc(FB.db,"chmeta","usage"),{al:l},{merge:true})},
+  async upload(path,file,type,prog){const base=window.AMA_FB_BASE||`https://www.gstatic.com/firebasejs/${FBV}/`;const st=await import(base+"firebase-storage.js");const S=st.getStorage(FB.app);if(window.AMA_FB_EMU&&!S.__emu){try{st.connectStorageEmulator(S,"127.0.0.1",9199)}catch(e){}S.__emu=1}const r=st.ref(S,path);
+    await new Promise((ok,no)=>{const t=st.uploadBytesResumable(r,file,{contentType:type||"application/octet-stream"});t.on("state_changed",s=>prog&&prog(s.bytesTransferred/(s.totalBytes||1)),no,ok)});return st.getDownloadURL(r)}
+};
+const CHL="amaHub.chat.v1";
+const CHB_LOCAL={L:{m:{},dm:[],rd:[],u:[]},
+  db(){try{return JSON.parse(localStorage.getItem(CHL))||{m:{},dm:{},rd:{},u:{}}}catch(e){return {m:{},dm:{},rd:{},u:{}}}},
+  put(x){try{localStorage.setItem(CHL,JSON.stringify(x))}catch(e){toast("This device is out of space for chat files.")}},
+  fire(){const x=this.db();Object.entries(this.L.m).forEach(([k,ls])=>ls.forEach(l=>l.diff(x.m[k]||{})));this.L.dm.forEach(l=>l.diff(x.dm||{}));this.L.rd.forEach(f=>f((x.rd||{})[chMe()]||null));this.L.u.forEach(f=>f(x.u||{}))},
+  differ(cb,filter){let last={};return src=>{const ch=[];const now={};Object.entries(src).forEach(([id,d])=>{if(filter&&!filter(d))return;now[id]=JSON.stringify(d);if(!(id in last))ch.push({type:"added",id,d});else if(last[id]!==now[id])ch.push({type:"modified",id,d})});Object.keys(last).forEach(id=>{if(!(id in now))ch.push({type:"removed",id,d:{}})});last=now;if(ch.length||!cb.__done){cb.__done=1;cb(ch)}}},
+  listen(k,cb){const l={diff:this.differ(cb)};(this.L.m[k]||(this.L.m[k]=[])).push(l);setTimeout(()=>l.diff(this.db().m[k]||{}),5);return()=>{const a=this.L.m[k];a.splice(a.indexOf(l),1)}},
+  async older(k,t,n){return Object.entries(this.db().m[k]||{}).map(([id,d])=>Object.assign({id},d)).filter(m=>m.t<t).sort((a,b)=>b.t-a.t).slice(0,n)},
+  async all(k){return Object.entries(this.db().m[k]||{}).map(([id,d])=>Object.assign({id},d)).sort((a,b)=>a.t-b.t)},
+  async pinned(k){return (await this.all(k)).filter(m=>m.pin===1)},
+  async add(k,id,d){const x=this.db();(x.m[k]||(x.m[k]={}))[id]=d;this.put(x);this.fire()},
+  apply(o,p){for(const [k,v] of Object.entries(p)){const ps=k.split(".");let t=o;for(let i=0;i<ps.length-1;i++)t=t[ps[i]]||(t[ps[i]]={});const f=ps[ps.length-1];if(v&&v.$add!==undefined){const a=t[f]||(t[f]=[]);if(!a.includes(v.$add))a.push(v.$add)}else if(v&&v.$rm!==undefined)t[f]=(t[f]||[]).filter(z=>z!==v.$rm);else if(v&&v.$inc!==undefined)t[f]=(t[f]||0)+v.$inc;else t[f]=v}},
+  async upd(k,id,p){const x=this.db(),m=(x.m[k]||{})[id];if(!m)throw new Error("not-found");this.apply(m,p);this.put(x);this.fire()},
+  listenDMs(cb){const l={diff:this.differ(cb,d=>d.mm&&d.mm[chMe()])};this.L.dm.push(l);setTimeout(()=>l.diff(this.db().dm||{}),5);return()=>this.L.dm.splice(this.L.dm.indexOf(l),1)},
+  async newDM(id,d){const x=this.db();x.dm=x.dm||{};if(x.dm[id])throw new Error("exists");x.dm[id]=d;this.put(x);this.fire()},
+  async updDM(id,p){const x=this.db();Object.assign(x.dm[id],p);this.put(x);this.fire()},
+  listenRead(cb){this.L.rd.push(cb);setTimeout(()=>cb((this.db().rd||{})[chMe()]||null),5);return()=>this.L.rd.splice(this.L.rd.indexOf(cb),1)},
+  async setRead(p){const x=this.db();x.rd=x.rd||{};const r=x.rd[chMe()]||(x.rd[chMe()]={m:{}});if(p.since)r.since=p.since;Object.assign(r.m||(r.m={}),p.m||{});this.put(x);this.fire()},
+  listenUse(cb){this.L.u.push(cb);setTimeout(()=>cb(this.db().u||{}),5);return()=>{}},
+  async addUse(b,n){const x=this.db();x.u=x.u||{};x.u.b=(x.u.b||0)+b;x.u.n=(x.u.n||0)+n;this.put(x);this.fire()},
+  async setAlert(l){const x=this.db();x.u=x.u||{};x.u.al=l;this.put(x);this.fire()},
+  async upload(path,file,type,prog){prog&&prog(.5);const u=file.size<2.5e6?await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(file)}):URL.createObjectURL(file);prog&&prog(1);return u}
+};
+const CHB=()=>CLOUD?CHB_CLOUD:CHB_LOCAL;
+if(!CLOUD)addEventListener("storage",e=>{if(e.key===CHL&&CH.on)CHB_LOCAL.fire()});
+
+/* ---------- start / stop ---------- */
+function chStart(){if(CH.on)return;if(CLOUD&&!CS.staff)return;if(!CLOUD&&hasAccounts()&&!me())return;CH.on=true;CH.boot=Date.now();CH.me=chMe();const B=CHB();
+  CH.base.push(B.listenRead(r=>{if(!r){CH.since=Date.now();CH.rd={};B.setRead({since:CH.since,m:{}}).catch(()=>{})}else{CH.since=r.since||CH.boot;const m=r.m||{};for(const k in m)if(!CH.rd[k]||m[k]>CH.rd[k])CH.rd[k]=m[k]}CH.rdOk=true;chUI()}));
+  CH.base.push(B.listenDMs(ch=>{ch.forEach(x=>{if(x.type==="removed")delete CH.dms[x.id];else CH.dms[x.id]=x.d});chSync();chUI()}));
+  CH.base.push(B.listenUse(u=>{CH.usage={b:u.b||0,n:u.n||0,al:u.al||0};chUI()}));
+  if(!CHC().length&&(isBoss()||!CLOUD))setTimeout(chSeed,CLOUD?2500:0);
+  chSync();chFab()}
+function chSeed(){if(CLOUD&&!CS.loaded.has("chatch"))return setTimeout(chSeed,1500);if(CHC().length||!(isBoss()||!CLOUD))return;CHDEF.forEach(([n,d],i)=>CHC().push({id:n,name:n,desc:d,o:i,by:chMe(),at:nowTs()}));save();chSync();chUI()}
+function chStop(){Object.values(CH.unsub).forEach(u=>{try{u()}catch(e){}});CH.base.forEach(u=>{try{u()}catch(e){}});Object.assign(CH,{on:false,unsub:{},base:[],dms:{},msgs:{},init:{},more:{},full:{},rd:{},rdOk:false,cur:null,sec:null,peek:null,usage:{b:0,n:0,al:0}});chFab()}
+function chSync(){if(!CH.on)return;const want=new Set(chConvs().map(c=>c.k));
+  for(const k of want)if(!CH.unsub[k]){CH.msgs[k]=CH.msgs[k]||new Map();CH.unsub[k]=CHB().listen(k,ch=>chOnMsgs(k,ch))}
+  for(const k of Object.keys(CH.unsub))if(!want.has(k)){try{CH.unsub[k]()}catch(e){}delete CH.unsub[k]}}
+function chOnMsgs(k,ch){const M=CH.msgs[k]||(CH.msgs[k]=new Map()),first=!CH.init[k];
+  ch.forEach(x=>{if(x.type==="removed"){/* fell out of the newest-120 window: keep it */return}const m=Object.assign({id:x.id},x.d);const old=M.get(x.id);M.set(x.id,m);
+    if(x.type==="added"&&!old&&!first&&!chMine(m)&&m.t>CH.boot-5000&&!m.del)chArrive(k,m)});
+  if(first){CH.init[k]=1;if(CH.more[k]===undefined)CH.more[k]=M.size>=120}
+  chUI(k)}
+function chViewing(k){return document.visibilityState==="visible"&&((view==="chat"&&CH.cur===k&&!CH.sec&&(innerWidth>900||CH.mob==="conv"))||(CH.mini.open&&CH.mini.k===k))}
+function chArrive(k,m){if(chViewing(k)){if(!CH.stick)CH.newBelow++;return}
+  const loud=chForMe(m)||chT(k)==="d";if(loud)chBeep();
+  if(view!=="chat"||innerWidth<=900)chPeekShow(k,m)}
+let chAC=null;function chBeep(){try{chAC=chAC||new (window.AudioContext||window.webkitAudioContext)();const o=chAC.createOscillator(),g=chAC.createGain();o.frequency.value=880;g.gain.setValueAtTime(.0001,chAC.currentTime);g.gain.exponentialRampToValueAtTime(.08,chAC.currentTime+.02);g.gain.exponentialRampToValueAtTime(.0001,chAC.currentTime+.25);o.connect(g).connect(chAC.destination);o.start();o.stop(chAC.currentTime+.3)}catch(e){}}
+
+/* ---------- read state ---------- */
+let chRT=0;
+function chMarkRead(k){if(!k||!CH.rdOk||!chViewing(k)||!CH.stick)return;const L=chList(k);const t=L.length?L[L.length-1].t:0;if(t&&t>chRd(k)){CH.rd[k]=t;clearTimeout(chRT);chRT=setTimeout(()=>{const m={};chConvs().forEach(c=>{if(CH.rd[c.k])m[c.k]=CH.rd[c.k]});CHB().setRead({m}).catch(()=>{})},600);chFab();chSideRefresh()}}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&CH.on){chMarkRead(view==="chat"?CH.cur:CH.mini.k);chFab()}});
+
+/* ---------- message text ---------- */
+function chText(m){let s=esc(m.x||"");
+  s=s.replace(/(https?:\/\/[^\s<]+[^\s<.,;:!?)\]'"])/g,u=>`<a href="${u}" target="_blank" rel="noopener">${u.length>60?u.slice(0,57)+"…":u}</a>`);
+  const names=chTeam().map(t=>({id:t.id,n:t.name||""})).filter(t=>t.n).sort((a,b)=>b.n.length-a.n.length);
+  names.forEach(t=>{const e=esc(t.n).replace(/[.*+?^${}()|[\]\\]/g,"\\$&");s=s.replace(new RegExp("@"+e+"(?![\\w])","gi"),`<span class="chmt${t.id===chMe()?" me":""}">@${esc(t.n)}</span>`)});
+  return s.replace(/\*\*([^*\n]+)\*\*/g,"<b>$1</b>").replace(/\n/g,"<br>")}
+function chMentions(x){const L=x.toLowerCase();return chTeam().filter(t=>t.name&&t.id!==chMe()&&new RegExp("@"+t.name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"(?![\\w])").test(L)).map(t=>t.id)}
+
+/* ---------- message HTML ---------- */
+function chAttHTML(m,k){const a=m.a||[];if(!a.length)return "";const im=a.filter(f=>/^image\//.test(f.ty)),vd=a.filter(f=>/^video\//.test(f.ty)),ot=a.filter(f=>!/^(image|video)\//.test(f.ty));
+  return `<div class="chatt">${im.map((f,i)=>`<button class="chimg${im.length===1?" one":""}" data-a="chView" data-k="${k}" data-id="${m.id}" data-i="${a.indexOf(f)}" aria-label="Open ${esc(f.n)}"><img src="${esc(f.th||f.u)}" alt="${esc(f.n)}" loading="lazy"></button>`).join("")}
+  ${vd.map(f=>`<div class="chvid"><video src="${esc(f.u)}" ${f.th?`poster="${esc(f.th)}"`:""} controls preload="metadata" playsinline></video><a href="${esc(f.u)}" target="_blank" rel="noopener" download="${esc(f.n)}">${esc(f.n)} · ${chSize(f.s)} ↓</a></div>`).join("")}
+  ${ot.map(f=>{const ext=(f.n.split(".").pop()||"file").slice(0,4).toUpperCase();return `<a class="chfile" href="${esc(f.u)}" target="_blank" rel="noopener" download="${esc(f.n)}"><i class="${ext==="PDF"?"pdf":""}">${esc(ext)}</i><span><b>${esc(f.n)}</b><small>${chSize(f.s)} · Download</small></span></a>`}).join("")}</div>`}
+function chTaskChip(m){if(!m.task)return "";const t=STK().find(x=>x.id===m.task);if(!t)return `<div class="chtask gone">✓ Task was removed</div>`;
+  const done=t.to==="all"?false:!!t.done?.[t.to];return `<a class="chtask${done?" done":""}" href="#aone">✓ <b>${done?"Done":"Task"}</b><span>${esc(t.t)}</span><small>→ ${t.to==="all"?"Everyone":esc(tcName(t.to))}${t.due?" · due "+esc(t.due===today()?"today":fmtD(t.due,{weekday:"short",month:"short",day:"numeric"})):""}</small></a>`}
+function chMsgHTML(m,prev,k,o={}){const me=chMe(),grp=prev&&!prev.del&&prev.u===m.u&&m.t-prev.t<5*6e4&&!m.q&&chDay(prev.t)===chDay(m.t)&&!o.solo;
+  if(m.del)return `<div class="chm del${grp?" grp":""}" id="m-${m.id}">${grp?'<span class="chgut"></span>':chAv(m.u)}<div class="chb">${grp?"":`<div class="chhd"><b>${esc(chNm(m.u))}</b><span>${chTime(m.t)}</span></div>`}<p class="mut"><i>Message deleted</i></p></div></div>`;
+  const r=m.r||{},reac=CHE.map((e,i)=>{const L=r["e"+i]||[];return L.length?`<button class="chre${L.includes(me)?" on":""}" data-a="chReact" data-k="${k}" data-id="${m.id}" data-e="${i}" title="${esc(L.map(chNm).join(", "))}">${e} ${L.length}</button>`:""}).join("");
+  const q=m.q?`<button class="chq" data-a="chJump" data-k="${k}" data-id="${m.q.id}"><b>${esc(chNm(m.q.u))}</b><span>${esc(m.q.x||"📎 Attachment")}</span></button>`:"";
+  const ment=!chMine(m)&&chForMe(m);
+  return `<div class="chm${grp?" grp":""}${ment?" ment":""}${m.pin?" pinned":""}" id="m-${m.id}" data-k="${k}" data-id="${m.id}">
+    ${grp?`<span class="chgut">${chTime(m.t).replace(/\s?[AP]M/,"")}</span>`:chAv(m.u)}
+    <div class="chb">${m.pin?'<div class="chpinl">📌 Pinned</div>':""}${grp?"":`<div class="chhd"><b>${esc(chNm(m.u))}</b><span>${o.where?esc(o.where)+" · ":""}${o.where?chShort(m.t):chTime(m.t)}</span></div>`}
+      ${q}${m.x?`<p>${chText(m)}${m.e?' <small class="mut">(edited)</small>':""}</p>`:""}${chAttHTML(m,k)}${chTaskChip(m)}
+      ${reac?`<div class="chres">${reac}<button class="chre add" data-a="chEmo" data-k="${k}" data-id="${m.id}" aria-label="Add reaction">☺+</button></div>`:""}</div>
+    ${o.noAct?"":`<div class="chact" role="toolbar" aria-label="Message actions"><button data-a="chReact" data-k="${k}" data-id="${m.id}" data-e="0" title="Thumbs up">👍</button><button data-a="chEmo" data-k="${k}" data-id="${m.id}" title="React">☺</button><button data-a="chReply" data-k="${k}" data-id="${m.id}" title="Reply">↩ Reply</button><button class="tk" data-a="chTask" data-k="${k}" data-id="${m.id}" title="Make a task">→ Task</button><button data-a="chMore" data-k="${k}" data-id="${m.id}" title="More" aria-label="More">⋯</button></div>`}
+  </div>`}
+function chFeedHTML(k){const L=chList(k),r=chRd(k);if(!CH.init[k])return '<p class="chempty mut">Loading…</p>';
+  if(!L.length){const c=chConv(k);return `<div class="chempty"><div class="chbig">${c&&c.t==="c"?"#":"💬"}</div><b>${c?esc(chLabel(c)):""}</b><p class="mut">${c&&c.t==="d"?"This conversation is private — only the people in it can see it.":"This is the start of the channel. Say hello!"}</p></div>`}
+  let h=CH.more[k]?`<div class="chtopload"><button class="btn sm ghost" data-a="chOlder" data-k="${k}">Load earlier messages</button></div>`:`<div class="chstart mut">${chT(k)==="d"?"🔒 Private conversation — only the people in it can see these messages.":"Beginning of "+esc(chLabel(chConv(k)))}</div>`;
+  let pd="",nw=false;L.forEach((m,i)=>{const d=chDay(m.t);if(d!==pd){h+=`<div class="chday"><span>${d}</span></div>`;pd=d}
+    if(!nw&&CH.rdOk&&m.t>r&&!chMine(m)&&k===CH.openedK&&CH.openedR!==undefined&&m.t>CH.openedR){nw=true;h+=`<div class="chnew"><span>New</span></div>`}
+    h+=chMsgHTML(m,i&&chDay(L[i-1].t)===d?L[i-1]:null,k)});
+  return h}
+
+/* ---------- composer ---------- */
+function chCompHTML(k){const c=chConv(k);if(!c)return "";const rp=CH.reply[k],pend=CH.pend[k]||[];
+  return `<div class="chcomp" data-k="${k}">${rp?`<div class="chrbar"><span>↩ Replying to <b>${esc(chNm(rp.u))}</b><small>${esc(rp.x||"📎 Attachment")}</small></span><button data-a="chReplyX" data-k="${k}" aria-label="Cancel reply">✕</button></div>`:""}
+    ${pend.length?`<div class="chpend">${pend.map(p=>`<span class="chpf${p.st==="err"?" err":""}" data-id="${p.id}">${/^image\//.test(p.ty)&&p.pv?`<img src="${p.pv}" alt="">`:`<i>${/^video\//.test(p.ty)?"🎬":"📄"}</i>`}<span><b>${esc(p.n)}</b><small>${p.st==="up"?Math.round(p.prog*100)+"%":p.st==="err"?"Didn’t upload":chSize(p.s)}</small></span>${p.st==="up"?`<em style="width:${Math.round(p.prog*100)}%"></em>`:""}<button data-a="chPendX" data-k="${k}" data-id="${p.id}" aria-label="Remove">✕</button></span>`).join("")}</div>`:""}
+    <div class="chbox"><div class="chatpop" id="chAt" hidden></div><div class="chemopop" id="chEmoPop" hidden>${CHX.map(e=>`<button data-a="chIns" data-e="${e}">${e}</button>`).join("")}</div>
+      <textarea id="chTx" rows="1" data-in="chTx" data-k="${k}" placeholder="Message ${esc(chLabel(c))}" aria-label="Message">${esc(CH.draft[k]||"")}</textarea>
+      <div class="chbar"><label class="chib" title="Attach a file">📎<input type="file" multiple data-ch="chPick" data-k="${k}" hidden></label><label class="chib" title="Photo or video">📷<input type="file" accept="image/*,video/*" multiple data-ch="chPick" data-k="${k}" hidden></label><button class="chib" data-a="chAtBtn" title="Mention someone">@</button><button class="chib" data-a="chEmoBtn" title="Emoji">😀</button><span class="chhint">Enter to send · Shift+Enter new line</span><button class="btn pri chsend" data-a="chSend" data-k="${k}" ${pend.some(p=>p.st==="up")?"disabled":""}>Send</button></div></div></div>`}
+
+/* ---------- sidebar ---------- */
+function chSideHTML(){const cs=chConvs(),cur=CH.sec?null:CH.cur,boss=isBoss();
+  const row=c=>{const n=chUnread(c.k),mt=chUnMent(c.k);return `<button class="chsr${c.k===cur?" on":""}${n?" un":""}" data-a="chOpen" data-k="${c.k}">${c.t==="c"?'<i class="chh">#</i>':c.ids.length>1?`<span class="chav grp">${c.ids.length}</span>`:chAv(c.ids[0]||chMe())}<span class="chsn">${esc(c.t==="c"?c.name:c.name)}</span>${n?`<em class="${mt?"m":""}">${n>99?"99+":n}</em>`:""}</button>`};
+  const tot=chTotals(),ments=chConvs().reduce((a,c)=>a+chList(c.k).filter(m=>m.t>chRd(c.k)&&!m.del&&chForMe(m)).length,0);
+  const us=CH.usage,lim=(+D.cfg.chatGB||5)*1073741824,pct=Math.min(100,us.b/lim*100);
+  return `<div class="chsg"><div class="chsgh">Channels${boss?`<button data-a="chNewCh" aria-label="New channel" title="New channel">＋</button>`:""}</div>${cs.filter(c=>c.t==="c").map(row).join("")||'<p class="mut sm">No channels yet.</p>'}</div>
+   <div class="chsg"><div class="chsgh">Direct messages<button data-a="chNewDM" aria-label="New message" title="New message">＋</button></div>${cs.filter(c=>c.t==="d").map(row).join("")||'<button class="chsr" data-a="chNewDM"><i class="chh">＋</i><span class="chsn mut">Message someone</span></button>'}</div>
+   <div class="chsg"><div class="chsgh">Find</div>
+    <button class="chsr${CH.sec==="ment"?" on":""}" data-a="chSec" data-s="ment"><i class="chh">@</i><span class="chsn">Mentions & replies</span>${ments?`<em class="m">${ments}</em>`:""}</button>
+    <button class="chsr${CH.sec==="pins"?" on":""}" data-a="chSec" data-s="pins"><i class="chh">📌</i><span class="chsn">Pinned</span></button>
+    <button class="chsr${CH.sec==="files"?" on":""}" data-a="chSec" data-s="files"><i class="chh">📎</i><span class="chsn">Files</span></button>
+    <button class="chsr${CH.sec==="tasks"?" on":""}" data-a="chSec" data-s="tasks"><i class="chh">✓</i><span class="chsn">Tasks from chat</span></button>
+    <button class="chsr${CH.sec==="search"?" on":""}" data-a="chSec" data-s="search"><i class="chh">🔍</i><span class="chsn">Search</span></button></div>
+   ${tcBoss()?`<button class="chuse${pct>=80?" warn":""}" data-a="chStore"><span>Chat storage</span><b>${chSize(us.b)} of ${+D.cfg.chatGB||5} GB</b><i><em style="width:${pct.toFixed(1)}%"></em></i></button>`:""}`}
+
+/* ---------- full view ---------- */
+V.chat=()=>{if(!CH.on)chStart();chMiniClose(true);chPeekHide();const cs=chConvs();if(!CH.sec&&(!CH.cur||!chConv(CH.cur)))CH.cur=(cs[0]||{}).k||null;if(CH.cur&&CH.openedK!==CH.cur){CH.openedK=CH.cur;CH.openedR=chRd(CH.cur)}if(innerWidth<=900&&!CH.cur&&!CH.sec)CH.mob="list";
+  const L=innerWidth<=900?(CH.mob==="list"?" mlist":" mconv"):"";
+  return ["Team Chat",`<div class="chw${L}" id="chW"><aside class="chside" id="chSide">${chSideHTML()}</aside><section class="chmain" id="chMain">${chMainHTML()}</section></div>`,""]};
+function chMainHTML(){if(!CH.sec&&(!CH.cur||!chConv(CH.cur))){CH.cur=(chConvs()[0]||{}).k||null;if(CH.cur){CH.openedK=CH.cur;CH.openedR=chRd(CH.cur)}}const back=`<button class="chback" data-a="chBack" aria-label="Back">‹</button>`;
+  if(CH.sec)return `<div class="chtop">${back}<b>${{ment:"@ Mentions & replies",pins:"📌 Pinned",files:"📎 Files",tasks:"✓ Tasks from chat",search:"🔍 Search"}[CH.sec]}</b></div><div class="chfeed chlist" id="chFeed">${chSecHTML()}</div>`;
+  const c=chConv(CH.cur);if(!c)return `<div class="chempty" style="margin:auto"><div class="chbig">💬</div><b>No conversations yet</b><p class="mut">${isBoss()?"Create a channel to get started.":"Ask the owner to add a channel."}</p></div>`;
+  const mem=c.t==="c"?(c.desc||"Everyone on staff"):(c.ids.length?"🔒 Private · "+[chMe(),...c.ids].map(chNm).join(", "):"🔒 Private");
+  const pins=chList(c.k).filter(m=>m.pin&&!m.del).length;
+  return `<div class="chtop">${back}<div class="chtt"><b>${esc(chLabel(c))}</b><span class="mut">${esc(mem)}</span></div><div class="chtools"><button class="chtl" data-a="chSec" data-s="search" title="Search">🔍<span> Search</span></button>${pins?`<button class="chtl" data-a="chPins" data-k="${c.k}" title="Pinned">📌 ${pins}</button>`:""}${c.t==="c"&&isBoss()?`<button class="chtl" data-a="chChEdit" data-k="${c.k}" title="Channel settings" aria-label="Channel settings">⋯</button>`:""}</div></div>
+   <div class="chfeedw"><div class="chfeed" id="chFeed" data-k="${c.k}">${chFeedHTML(c.k)}</div><button class="chdown" id="chDown" data-a="chDown" hidden>↓<em id="chDownN"></em></button></div>${chCompHTML(c.k)}`}
+function chSecHTML(){const me=chMe(),cs=chConvs(),where=k=>chLabel(chConv(k));
+  const item=(k,m)=>`<div class="chhit" data-a="chJump" data-k="${k}" data-id="${m.id}">${chMsgHTML(m,null,k,{noAct:1,where:where(k),solo:1})}</div>`;
+  const all=[];cs.forEach(c=>chList(c.k).forEach(m=>{if(!m.del)all.push([c.k,m])}));
+  const fullBtn=Object.keys(CH.full).length>=cs.length?"":`<div class="chtopload"><button class="btn sm ghost" data-a="chLoadAll">Look through all history</button></div>`;
+  if(CH.sec==="ment"){const L=all.filter(([k,m])=>chForMe(m)).sort((a,b)=>b[1].t-a[1].t);return (L.length?L.map(x=>item(...x)).join(""):'<p class="chempty mut">No one has mentioned or replied to you yet.</p>')+fullBtn}
+  if(CH.sec==="pins"){const L=all.filter(([k,m])=>m.pin).sort((a,b)=>b[1].t-a[1].t);return (L.length?L.map(x=>item(...x)).join(""):'<p class="chempty mut">Nothing pinned yet. Use ⋯ → Pin on a message to keep it handy.</p>')+fullBtn}
+  if(CH.sec==="files"){const F=[];all.forEach(([k,m])=>(m.a||[]).forEach((f,i)=>F.push({k,m,f,i})));F.sort((a,b)=>b.m.t-a.m.t);
+    return (F.length?`<div class="chfiles">${F.map(({k,m,f,i})=>`<div class="chfr">${/^image\//.test(f.ty)?`<button class="chft" data-a="chView" data-k="${k}" data-id="${m.id}" data-i="${i}"><img src="${esc(f.th||f.u)}" alt="" loading="lazy"></button>`:`<a class="chft ic" href="${esc(f.u)}" target="_blank" rel="noopener">${/^video\//.test(f.ty)?"🎬":"📄"}</a>`}<span><a href="${esc(f.u)}" target="_blank" rel="noopener" download="${esc(f.n)}"><b>${esc(f.n)}</b></a><small>${esc(chNm(m.u))} · ${esc(where(k))} · ${chShort(m.t)} · ${chSize(f.s)}</small></span><button class="btn sm ghost" data-a="chJump" data-k="${k}" data-id="${m.id}">Show</button></div>`).join("")}</div>`:'<p class="chempty mut">No files shared yet.</p>')+fullBtn}
+  if(CH.sec==="tasks"){const T=STK().filter(t=>t.src).sort((a,b)=>(b.at||"").localeCompare(a.at||""));
+    return T.length?`<div class="chfiles">${T.map(t=>{const done=t.to!=="all"&&t.done?.[t.to];return `<div class="chfr"><span class="chft ic${done?" ok":""}">${done?"✓":"○"}</span><span><b>${esc(t.t)}</b><small>→ ${t.to==="all"?"Everyone":esc(tcName(t.to))}${t.due?" · due "+esc(fmtD(t.due)):""} · from ${esc(where(t.src.k)||"chat")}</small></span><button class="btn sm ghost" data-a="chJump" data-k="${t.src.k}" data-id="${t.src.m}">Message</button></div>`}).join("")}</div>`:'<p class="chempty mut">No tasks made from chat yet. Hover a message (or press and hold on a phone) and tap → Task.</p>'}
+  if(CH.sec==="search")return `<div class="chsrch"><input type="search" id="chQ" data-in="chQ" value="${esc(CH.q)}" placeholder="Search messages, files, people…" aria-label="Search chat"></div><div id="chQR">${chSearchRes()}</div>`;
+  return ""}
+function chSearchRes(){const cs=chConvs(),where=k=>chLabel(chConv(k)),all=[];cs.forEach(c=>chList(c.k).forEach(m=>{if(!m.del)all.push([c.k,m])}));
+  const item=(k,m)=>`<div class="chhit" data-a="chJump" data-k="${k}" data-id="${m.id}">${chMsgHTML(m,null,k,{noAct:1,where:where(k),solo:1})}</div>`;
+  const fullBtn=Object.keys(CH.full).length>=cs.length?"":`<div class="chtopload"><button class="btn sm ghost" data-a="chLoadAll">Look through all history</button></div>`;
+  {const q=CH.q.trim().toLowerCase(),L=q?all.filter(([k,m])=>(m.x||"").toLowerCase().includes(q)||(m.a||[]).some(f=>f.n.toLowerCase().includes(q))||chNm(m.u).toLowerCase().includes(q)).sort((a,b)=>b[1].t-a[1].t).slice(0,200):[];
+    return q?(L.length?L.map(x=>item(...x)).join(""):'<p class="chempty mut">No matches in what’s loaded.</p>')+fullBtn:'<p class="chempty mut">Type to search every channel and DM you’re in.</p>'}}
+
+/* ---------- mounting & live refresh ---------- */
+function chMount(){const f=$("#chFeed");if(!f)return;f.addEventListener("scroll",chOnScroll,{passive:true});
+  if(f.dataset.k){const k=f.dataset.k;if(CH.jump){const id=CH.jump;CH.jump=null;setTimeout(()=>chFlash(k,id),30)}else f.scrollTop=f.scrollHeight;CH.stick=true;CH.newBelow=0;chMarkRead(k)}
+  const tx=$("#chTx");if(tx){chGrow(tx);if(innerWidth>900&&!CH.sec&&!document.activeElement?.closest?.("input,textarea"))tx.focus({preventScroll:true})}
+  const q=$("#chQ");if(q){q.focus();q.setSelectionRange(q.value.length,q.value.length)}
+  chDrop(f)}
+function chOnScroll(){const f=$("#chFeed");if(!f||!f.dataset.k)return;const k=f.dataset.k;CH.stick=f.scrollHeight-f.scrollTop-f.clientHeight<60;if(CH.stick){CH.newBelow=0;chMarkRead(k)}
+  const d=$("#chDown");if(d){d.hidden=CH.stick;$("#chDownN").textContent=CH.newBelow?CH.newBelow:""}
+  if(f.scrollTop<40&&CH.more[k]&&!CH.loading)chOlder(k)}
+function chUI(k){chFab();if(!CH.on)return;
+  if(view==="chat"&&$("#chW")){chSideRefresh();if(CH.sec){const f=$("#chFeed");if(f){if(CH.sec==="search"){const r=$("#chQR");if(r)r.innerHTML=chSearchRes()}else{const y=f.scrollTop;f.innerHTML=chSecHTML();f.scrollTop=y}}}
+    else if(!k||k===CH.cur||!CH.cur){const f=$("#chFeed");if(!f||f.dataset.k!==CH.cur){$("#chMain").innerHTML=chMainHTML();chMount()}else chFeedRefresh(f)}}
+  if(CH.mini.open)chMiniRefresh(k)}
+function chFeedRefresh(f){const k=f.dataset.k;if([...f.querySelectorAll("video")].some(v=>!v.paused&&!v.ended)){CH.defer=k;return}CH.defer=null;const stick=CH.stick,y=f.scrollTop,h=f.scrollHeight;f.innerHTML=chFeedHTML(k);if(stick)f.scrollTop=f.scrollHeight;else f.scrollTop=y+(CH.prepend?f.scrollHeight-h:0);CH.prepend=0;
+  const d=$("#chDown");if(d){d.hidden=CH.stick;$("#chDownN").textContent=CH.newBelow||""}chMarkRead(k);
+  const top=f.closest(".chmain")?.querySelector(".chtop");if(top){const t=document.createElement("div");t.innerHTML=chMainHTML();const n=t.querySelector(".chtop");if(n&&n.innerHTML!==top.innerHTML)top.innerHTML=n.innerHTML}}
+document.addEventListener("pause",e=>{if(CH.defer&&e.target.tagName==="VIDEO"){const f=$("#chFeed");if(f&&f.dataset.k===CH.defer)setTimeout(()=>chFeedRefresh(f),50)}},true);
+function chSideRefresh(){const s=$("#chSide");if(s){const y=s.scrollTop;s.innerHTML=chSideHTML();s.scrollTop=y}}
+function chFlash(k,id){const el=document.getElementById("m-"+id);if(!el)return;const f=el.closest(".chfeed");if(f)f.scrollTop=Math.max(0,el.offsetTop-f.clientHeight/2+el.offsetHeight/2);el.classList.add("flash");setTimeout(()=>el.classList.remove("flash"),1800);if(f)CH.stick=f.scrollHeight-f.scrollTop-f.clientHeight<60;const d=$("#chDown");if(d)d.hidden=CH.stick}
+async function chOlder(k){if(CH.loading||!CH.more[k])return;CH.loading=1;try{const L=chList(k),t=L.length?L[0].t:Date.now()+1;const r=await CHB().older(k,t,100);const M=CH.msgs[k];r.forEach(m=>M.set(m.id,m));CH.more[k]=r.length>=100;CH.prepend=1;CH.stick=false;chUI(k)}catch(e){console.warn(e);toast("Couldn’t load earlier messages.")}CH.loading=0}
+async function chFull(k){if(CH.full[k])return;const r=await CHB().all(k);const M=CH.msgs[k]||(CH.msgs[k]=new Map());r.forEach(m=>M.set(m.id,m));CH.full[k]=1;CH.more[k]=false}
+async function chFind(k,id){if(CH.msgs[k]?.has(id))return true;for(let i=0;i<20&&CH.more[k];i++){await chOlder(k);if(CH.msgs[k]?.has(id))return true}return !!CH.msgs[k]?.has(id)}
+
+/* ---------- floating button, preview, mini window ---------- */
+function chFabHidden(){const b=document.body.classList;return !CH.on||b.contains("kmode")||b.contains("pub")||b.contains("gate")||view==="chat"||view==="checkin"||!can("chat")}
+function chFab(){let f=$("#chFab");const hide=chFabHidden();const t=CH.on?chTotals():{n:0,at:0};document.title=(t.n?`(${t.n}) `:"")+"AMA Hub";
+  if(hide){if(f)f.hidden=true;chMiniClose(true);chPeekHide();return}
+  if(!f){f=document.createElement("button");f.id="chFab";f.className="chfab";f.setAttribute("data-a","chFab");document.body.appendChild(f)}
+  f.hidden=false;f.classList.toggle("open",CH.mini.open);f.setAttribute("aria-label",CH.mini.open?"Close Team Chat":`Team Chat${t.n?`, ${t.n} unread`:""}`);
+  f.innerHTML=CH.mini.open?'<span class="x">✕</span>':`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>${t.n?`<em class="bd">${t.n>99?"99+":t.n}</em>`:""}${t.at?'<em class="at">@</em>':""}`}
+function chPeekShow(k,m){if(chFabHidden())return;chPeekHide();CH.peek={k,id:m.id};const c=chConv(k);const d=document.createElement("div");d.id="chPeek";d.className="chpeek";d.setAttribute("role","status");
+  d.innerHTML=`<button class="x" data-a="chPeekX" aria-label="Dismiss">✕</button>${chAv(m.u)}<div><div class="chhd"><b>${esc(chNm(m.u))}</b><span>${esc(c?chLabel(c):"")} · now</span></div><p>${m.x?chText(m):"📎 "+esc((m.a||[]).map(f=>f.n).join(", "))}</p><div class="row"><button class="btn sm pri" data-a="chPeekGo">Open</button><button class="btn sm" data-a="chPeekLike">👍</button><button class="btn sm" data-a="chPeekTask">✓ Task</button></div></div>`;
+  document.body.appendChild(d);clearTimeout(CH.peekT);CH.peekT=setTimeout(chPeekHide,8000);d.addEventListener("mouseenter",()=>clearTimeout(CH.peekT));d.addEventListener("mouseleave",()=>{CH.peekT=setTimeout(chPeekHide,3000)})}
+function chPeekHide(){const p=$("#chPeek");if(p)p.remove();CH.peek=null}
+P.chPeekX=()=>chPeekHide();
+P.chPeekGo=()=>{const p=CH.peek;chPeekHide();if(p)chGo(p.k,p.id)};
+P.chPeekLike=()=>{const p=CH.peek;chPeekHide();if(p)P.chReact({k:p.k,id:p.id,e:"0"})};
+P.chPeekTask=()=>{const p=CH.peek;chPeekHide();if(p)P.chTask({k:p.k,id:p.id})};
+function chGo(k,id){if(innerWidth<=900||!CH.on){CH.cur=k;CH.sec=null;CH.mob="conv";if(id)CH.jump=id;location.hash="#chat";if(view==="chat")render();return}chMiniOpen(k,id)}
+P.chFab=()=>{if(innerWidth<=900){location.hash="#chat";return}if(CH.mini.open)chMiniClose();else chMiniOpen(null)};
+function chMiniOpen(k,id){chPeekHide();CH.mini.open=true;CH.mini.k=k||null;let w=$("#chMini");if(!w){w=document.createElement("div");w.id="chMini";w.className="chmini";w.setAttribute("role","dialog");w.setAttribute("aria-label","Team Chat");document.body.appendChild(w)}
+  CH.stick=true;CH.newBelow=0;if(k){CH.openedK=k;CH.openedR=chRd(k)}w.innerHTML=chMiniHTML();chMount();if(id)setTimeout(async()=>{if(await chFind(k,id)){chMiniRefresh(k);chFlash(k,id)}},20);chFab()}
+function chMiniClose(quiet){const w=$("#chMini");if(w)w.remove();CH.mini.open=false;CH.mini.k=null;if(!quiet)chFab()}
+function chMiniHTML(){const k=CH.mini.k,c=k&&chConv(k);
+  if(c)return `<div class="chmh"><button class="chback" data-a="chMiniBack" aria-label="Back">‹</button><b>${esc(chLabel(c))}</b><button class="chtl" data-a="chFull" data-k="${k}" title="Open full Team Chat">⤢ Full view</button><button class="chtl" data-a="chFab" aria-label="Close">✕</button></div>
+    <div class="chfeedw"><div class="chfeed" id="chFeed" data-k="${k}">${chFeedHTML(k)}</div><button class="chdown" id="chDown" data-a="chDown" hidden>↓<em id="chDownN"></em></button></div>${chCompHTML(k)}`;
+  const tab=CH.mini.tab,cs=chConvs().filter(c=>tab==="un"?chUnread(c.k):tab==="dm"?c.t==="d":tab==="ment"?chList(c.k).some(m=>m.t>chRd(c.k)&&!m.del&&chForMe(m)):true).map(c=>({c,l:chLast(c.k)})).sort((a,b)=>(b.l?.t||b.c.last||0)-(a.l?.t||a.c.last||0));
+  const tot=chTotals(),men=chConvs().reduce((a,c)=>a+chList(c.k).filter(m=>m.t>chRd(c.k)&&!m.del&&chForMe(m)).length,0);
+  return `<div class="chmh"><b>Team Chat</b><button class="chtl" data-a="chNewDM" title="New message">✎</button><button class="chtl" data-a="chFull" title="Open full Team Chat">⤢ Full view</button><button class="chtl" data-a="chFab" aria-label="Close">✕</button></div>
+   <div class="chmtabs">${[["all","All"],["un","Unread"+(tot.n?" "+tot.n:"")],["ment","@ Mentions"+(men?" "+men:"")],["dm","DMs"]].map(([v,l])=>`<button class="${tab===v?"on":""}" data-a="chMiniTab" data-t="${v}">${l}</button>`).join("")}</div>
+   <div class="chml">${cs.map(({c,l})=>{const n=chUnread(c.k),mt=chUnMent(c.k);return `<button class="chmr${n?" un":""}" data-a="chMiniGo" data-k="${c.k}">${c.t==="c"?'<span class="chav hash">#</span>':c.ids.length>1?`<span class="chav grp">${c.ids.length}</span>`:chAv(c.ids[0]||chMe())}<span class="chmb"><b>${esc(chLabel(c))}</b><small>${l?(l.u===chMe()?"You: ":c.t==="c"?esc(chNm(l.u).split(" ").pop())+": ":"")+esc((l.x||"📎 "+((l.a||[])[0]||{}).n||"").slice(0,80)):'<i>No messages yet</i>'}</small></span><span class="chmt2">${l?chShort(l.t):""}${n?`<em class="${mt?"m":""}">${n}</em>`:""}</span></button>`}).join("")||'<p class="chempty mut">Nothing here.</p>'}</div>
+   <div class="chmf"><span class="mut">Tap a chat to reply here</span><a href="#chat">Open Team Chat →</a></div>`}
+function chMiniRefresh(k){const w=$("#chMini");if(!w)return;const f=w.querySelector("#chFeed");if(CH.mini.k&&f){if(!k||k===CH.mini.k)chFeedRefresh(f)}else if(!CH.mini.k){const y=w.querySelector(".chml")?.scrollTop||0;w.innerHTML=chMiniHTML();const l=w.querySelector(".chml");if(l)l.scrollTop=y}}
+P.chMiniTab=d=>{CH.mini.tab=d.t;chMiniRefresh()};
+P.chMiniGo=d=>chMiniOpen(d.k);
+P.chMiniBack=()=>{CH.mini.k=null;$("#chMini").innerHTML=chMiniHTML()};
+P.chFull=d=>{if(d.k){CH.cur=d.k;CH.sec=null}chMiniClose(true);location.hash="#chat"};
+document.addEventListener("click",e=>{if(!CH.mini.open)return;const t=e.target;if(t.closest("#chMini,#chFab,#sheet,#ov,#chPeek,#toast"))return;if(!document.body.contains(t))return;chMiniClose()},true);
+
+/* ---------- actions ---------- */
+P.chOpen=d=>{CH.sec=null;CH.cur=d.k;CH.mob="conv";CH.openedK=d.k;CH.openedR=chRd(d.k);CH.stick=true;CH.newBelow=0;if(view==="chat"&&$("#chW")){$("#chW").className="chw"+(innerWidth<=900?" mconv":"");chSideRefresh();$("#chMain").innerHTML=chMainHTML();chMount()}else{location.hash="#chat"}};
+P.chBack=()=>{CH.mob="list";CH.sec=null;$("#chW").className="chw mlist"};
+P.chSec=d=>{CH.sec=d.s;CH.mob="conv";if(innerWidth<=900)$("#chW").className="chw mconv";chSideRefresh();$("#chMain").innerHTML=chMainHTML();chMount()};
+P.chPins=d=>{P.chSec({s:"pins"})};
+P.chDown=()=>{const f=$("#chFeed");if(f){f.scrollTop=f.scrollHeight;CH.stick=true;CH.newBelow=0;chOnScroll()}};
+P.chOlder=d=>chOlder(d.k);
+P.chLoadAll=async(d,b)=>{if(b){b.disabled=true;b.textContent="Loading all history…"}try{for(const c of chConvs())await chFull(c.k);chUI()}catch(e){toast("Couldn’t load everything. Try again.")}};
+IN.chQ=t=>{CH.q=t.value;const r=$("#chQR");if(r)r.innerHTML=chSearchRes()};
+P.chJump=async(d,el,e)=>{if(e&&e.target.closest("a,video"))return;const k=d.k,id=d.id;
+  if(CH.mini.open&&CH.mini.k===k){if(await chFind(k,id)){chMiniRefresh(k);chFlash(k,id)}else toast("That message isn’t available.");return}
+  if(view!=="chat")return chGo(k,id);
+  if(!(await chFind(k,id)))return toast("That message isn’t available.");
+  if(CH.cur!==k||CH.sec){CH.sec=null;CH.cur=k;CH.mob="conv";CH.jump=id;$("#chW").className="chw"+(innerWidth<=900?" mconv":"");chSideRefresh();$("#chMain").innerHTML=chMainHTML();chMount()}else{chUI(k);chFlash(k,id)}};
+function chMsg(k,id){return CH.msgs[k]?.get(id)}
+P.chReact=async d=>{const m=chMsg(d.k,d.id);if(!m)return;const i=+d.e,L=(m.r||{})["e"+i]||[],me=chMe(),has=L.includes(me);
+  m.r=m.r||{};m.r["e"+i]=has?L.filter(x=>x!==me):L.concat(me);chUI(d.k);closeSheet();
+  try{await CHB().upd(d.k,d.id,{["r.e"+i]:has?{$rm:me}:{$add:me}})}catch(e){toast("Couldn’t add the reaction.")}};
+P.chEmo=d=>sheet(`<h3 style="font-size:20px">React</h3><div class="chemorow">${CHE.map((e,i)=>`<button data-a="chReact" data-k="${d.k}" data-id="${d.id}" data-e="${i}">${e}</button>`).join("")}</div>`);
+P.chReply=d=>{const m=chMsg(d.k,d.id);if(!m)return;closeSheet();CH.reply[d.k]={id:m.id,u:m.u,x:(m.x||"").replace(/\s+/g," ").slice(0,140)};chCompRefresh(d.k);$("#chTx")?.focus()};
+P.chReplyX=d=>{delete CH.reply[d.k];chCompRefresh(d.k)};
+function chCompRefresh(k){const c=document.querySelector(`.chcomp[data-k="${k}"]`);if(!c)return;const tx=$("#chTx"),pos=tx?tx.selectionStart:0,foc=document.activeElement===tx;c.outerHTML=chCompHTML(k);const n=$("#chTx");if(n){chGrow(n);if(foc){n.focus();n.setSelectionRange(pos,pos)}}}
+P.chMore=d=>{const m=chMsg(d.k,d.id);if(!m)return;const mine=chMine(m),mod=chT(d.k)==="c"&&isBoss();
+  sheet(`<div class="chemorow">${CHE.map((e,i)=>`<button data-a="chReact" data-k="${d.k}" data-id="${d.id}" data-e="${i}">${e}</button>`).join("")}</div>
+  <div class="chmenu"><button data-a="chReply" data-k="${d.k}" data-id="${d.id}">↩ Reply</button><button data-a="chTask" data-k="${d.k}" data-id="${d.id}">✓ Make a task</button><button data-a="chPin" data-k="${d.k}" data-id="${d.id}">📌 ${m.pin?"Unpin":"Pin"}</button>${m.x?`<button data-a="chCopy" data-k="${d.k}" data-id="${d.id}">⧉ Copy text</button>`:""}${mine&&m.x?`<button data-a="chEdit" data-k="${d.k}" data-id="${d.id}">✎ Edit</button>`:""}${mine||mod?`<button class="dang" data-a="chDel" data-k="${d.k}" data-id="${d.id}">🗑 Delete</button>`:""}</div>`)};
+P.chPin=async d=>{const m=chMsg(d.k,d.id);closeSheet();if(!m)return;const v=m.pin?0:1;m.pin=v;chUI(d.k);try{await CHB().upd(d.k,d.id,{pin:v});toast(v?"Pinned.":"Unpinned.")}catch(e){toast("Couldn’t pin that.")}};
+P.chCopy=d=>{const m=chMsg(d.k,d.id);closeSheet();try{navigator.clipboard.writeText(m.x||"");toast("Copied.")}catch(e){}};
+P.chEdit=d=>{const m=chMsg(d.k,d.id);if(!m)return;sheet(`<h3 style="font-size:20px">Edit message</h3><form class="form" data-form="chEditGo" data-k="${d.k}" data-id="${d.id}"><textarea name="x" rows="4" required>${esc(m.x)}</textarea><button class="btn pri" style="width:100%">Save</button></form>`)};
+P.chEditGo=async f=>{const x=f.x.value.trim();if(!x)return;closeSheet();try{await CHB().upd(f.dataset.k,f.dataset.id,{x,e:Date.now(),mt:chMentions(x)})}catch(e){toast("Couldn’t save the change.")}};
+P.chDel=d=>sheet(`<h3 style="font-size:20px">Delete this message?</h3><p class="mut">Everyone will see “Message deleted”.</p><div class="row"><button class="btn" data-sx>Cancel</button><button class="btn dang sp" data-a="chDelGo" data-k="${d.k}" data-id="${d.id}">Delete</button></div>`);
+P.chDelGo=async d=>{closeSheet();try{await CHB().upd(d.k,d.id,{del:1,x:"",a:[],pin:0})}catch(e){toast("You can’t delete that one.")}};
+P.chView=d=>{const m=chMsg(d.k,d.id),f=m&&(m.a||[])[+d.i];if(!f)return;sheet(`<div class="chlb"><img src="${esc(f.u)}" alt="${esc(f.n)}"><div class="row"><span class="mut sm">${esc(f.n)} · ${chSize(f.s)} · ${esc(chNm(m.u))}</span><a class="btn sm sp" href="${esc(f.u)}" target="_blank" rel="noopener" download="${esc(f.n)}">Download</a><button class="btn sm" data-sx>Close</button></div></div>`)};
+
+/* → Task */
+P.chTask=d=>{const m=chMsg(d.k,d.id);if(!m)return;if(m.task&&STK().some(t=>t.id===m.task))return toast("This message is already a task.");closeSheet();
+  const ids=aoStaffIds(),pick=(m.mt||[]).find(u=>ids.includes(u))||(ids.includes(m.u)?m.u:"")||(ids.includes(chMe())?chMe():ids[0]||"all");
+  let tx=m.x||"";chTeam().forEach(x=>{if(x.name)tx=tx.split("@"+x.name).join("")});const t=tx.replace(/\s+/g," ").replace(/^[\s,:]+/,"").trim().slice(0,140)||((m.a||[])[0]?"Check "+m.a[0].n:"");
+  sheet(`<h3 style="font-size:22px">Make a task</h3><p class="mut sm" style="margin:2px 0 10px">From ${esc(chNm(m.u))} in ${esc(chLabel(chConv(d.k)))}. It goes to their Alpha One list.</p><form class="form" data-form="chTaskGo" data-k="${d.k}" data-id="${d.id}"><label>Task<input name="t" value="${esc(t)}" required></label><label>To<select name="to"><option value="all">Everyone</option>${ids.map(u=>`<option value="${u}" ${u===pick?"selected":""}>${esc(tcName(u))}</option>`).join("")}</select></label><label>Due<input name="d" type="date" value="${today()}"></label><button class="btn pri" style="width:100%">Make task</button></form>`)};
+P.chTaskGo=async f=>{const t=f.t.value.trim();if(!t)return;const k=f.dataset.k,id=f.dataset.id,to=f.to.value,tk={id:uid("tk"),t,to,due:f.d.value,note:"From Team Chat",by:who(),at:nowTs(),done:{},src:{k,m:id}};
+  STK().push(tk);save();closeSheet();const m=chMsg(k,id);if(m){m.task=tk.id;chUI(k)}
+  try{await CHB().upd(k,id,{task:tk.id})}catch(e){}
+  if(to!==chMe())staffMail(to==="all"?aoStaffIds().map(staffMailOf):staffMailOf(to),`New task · ${t}`,`<p>${esc(who())} made a task for you from Team Chat:</p><p><b>${esc(t)}</b>${tk.due?"<br>Due "+esc(fmtD(tk.due,{weekday:"short",month:"short",day:"numeric"})):""}</p>`,"#aone");
+  toast(`Task made for ${to==="all"?"everyone":tcName(to)}.`)};
+
+/* ---------- typing, @ and emoji ---------- */
+function chGrow(t){t.style.height="auto";t.style.height=Math.min(t.scrollHeight,180)+"px"}
+IN.chTx=(t)=>{CH.draft[t.dataset.k]=t.value;chGrow(t);chAtUpdate(t)};
+function chAtUpdate(t){const pop=$("#chAt");if(!pop)return;const v=t.value.slice(0,t.selectionStart),m=v.match(/(^|\s)@([^\s@]{0,20}(?: [^\s@]{0,20})?)$/);
+  if(!m){pop.hidden=true;CH.at=null;return}const q=m[2].toLowerCase();
+  const L=chTeam().filter(x=>x.id!==chMe()&&x.name&&(x.name.toLowerCase().startsWith(q)||(!q.includes(" ")&&x.name.toLowerCase().split(/\s+/).some(w=>w.startsWith(q))))).slice(0,6);
+  if(!L.length){pop.hidden=true;CH.at=null;return}CH.at={L,i:Math.min(CH.at?.i||0,L.length-1),s:v.length-m[2].length-1};
+  pop.innerHTML=L.map((x,i)=>`<button class="${i===CH.at.i?"on":""}" data-a="chAtPick" data-id="${x.id}">${chAv(x.id)}<b>${esc(x.name)}</b><small>${esc(ROLES[x.role]?.l||"")}</small></button>`).join("");pop.hidden=false}
+P.chAtPick=d=>{const t=$("#chTx");if(!t||!CH.at)return;const x=chTeam().find(y=>y.id===d.id);const end=t.selectionStart;t.value=t.value.slice(0,CH.at.s)+"@"+x.name+" "+t.value.slice(end);const p=CH.at.s+x.name.length+2;t.focus();t.setSelectionRange(p,p);CH.draft[t.dataset.k]=t.value;$("#chAt").hidden=true;CH.at=null;chGrow(t)};
+P.chAtBtn=()=>{const t=$("#chTx");if(!t)return;const p=t.selectionStart,pre=t.value.slice(0,p);const ins=(pre&&!/\s$/.test(pre)?" ":"")+"@";t.value=pre+ins+t.value.slice(p);t.focus();t.setSelectionRange(p+ins.length,p+ins.length);chAtUpdate(t)};
+P.chEmoBtn=()=>{const p=$("#chEmoPop");if(p)p.hidden=!p.hidden};
+P.chIns=d=>{const t=$("#chTx");if(!t)return;const p=t.selectionStart;t.value=t.value.slice(0,p)+d.e+t.value.slice(t.selectionEnd);t.focus();t.setSelectionRange(p+d.e.length,p+d.e.length);CH.draft[t.dataset.k]=t.value;$("#chEmoPop").hidden=true};
+document.addEventListener("keydown",e=>{const t=e.target;if(!t||t.id!=="chTx")return;
+  if(CH.at&&!$("#chAt").hidden){if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();CH.at.i=(CH.at.i+(e.key==="ArrowDown"?1:-1)+CH.at.L.length)%CH.at.L.length;chAtUpdate(t);return}if(e.key==="Enter"||e.key==="Tab"){e.preventDefault();P.chAtPick({id:CH.at.L[CH.at.i].id});return}if(e.key==="Escape"){e.stopPropagation();$("#chAt").hidden=true;CH.at=null;return}}
+  if(e.key==="Escape"&&CH.reply[t.dataset.k]){e.stopPropagation();P.chReplyX({k:t.dataset.k});return}
+  const touch=matchMedia("(pointer:coarse)").matches;if(e.key==="Enter"&&!e.shiftKey&&!touch&&!e.isComposing){e.preventDefault();P.chSend({k:t.dataset.k})}},true);
+document.addEventListener("paste",e=>{const t=e.target;if(!t||t.id!=="chTx")return;const fs=[...(e.clipboardData?.files||[])];if(fs.length){e.preventDefault();chPick(t.dataset.k,fs)}});
+function chDrop(f){const w=f&&f.closest(".chmain,.chmini");if(!w||w.__drop)return;w.__drop=1;w.addEventListener("dragover",e=>{if([...e.dataTransfer.types].includes("Files")){e.preventDefault();w.classList.add("drop")}});w.addEventListener("dragleave",e=>{if(!w.contains(e.relatedTarget))w.classList.remove("drop")});w.addEventListener("drop",e=>{e.preventDefault();w.classList.remove("drop");const k=w.querySelector(".chcomp")?.dataset.k;if(k&&e.dataTransfer.files.length)chPick(k,[...e.dataTransfer.files])})}
+
+/* ---------- files ---------- */
+IN.chPick=t=>{const fs=[...t.files];t.value="";chPick(t.dataset.k,fs)};
+function chThumb(file){return new Promise(ok=>{if(/^image\/(jpeg|png|webp|heic|heif|bmp)/.test(file.type)){const u=URL.createObjectURL(file),i=new Image();i.onload=()=>{const s=Math.min(1,720/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=Math.round(i.width*s);c.height=Math.round(i.height*s);c.getContext("2d").drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>ok({b,w:i.width,h:i.height,pv:c.toDataURL("image/jpeg",.6)}),"image/jpeg",.8)};i.onerror=()=>{URL.revokeObjectURL(u);ok(null)};i.src=u}
+  else if(/^video\//.test(file.type)){const u=URL.createObjectURL(file),v=document.createElement("video");v.muted=true;v.playsInline=true;v.preload="metadata";let done=0;const fin=r=>{if(done)return;done=1;URL.revokeObjectURL(u);ok(r)};
+    v.onloadeddata=()=>{try{v.currentTime=Math.min(1,(v.duration||2)/3)}catch(e){fin(null)}};v.onseeked=()=>{try{const s=Math.min(1,720/Math.max(v.videoWidth,v.videoHeight)),c=document.createElement("canvas");c.width=Math.round(v.videoWidth*s);c.height=Math.round(v.videoHeight*s);c.getContext("2d").drawImage(v,0,0,c.width,c.height);c.toBlob(b=>fin(b?{b,w:v.videoWidth,h:v.videoHeight}:null),"image/jpeg",.75)}catch(e){fin(null)}};v.onerror=()=>fin(null);setTimeout(()=>fin(null),6000);v.src=u}
+  else ok(null)})}
+async function chPick(k,files){const P_=CH.pend[k]||(CH.pend[k]=[]);
+  for(const file of files){if(file.size>CHMAX){toast(`${file.name} is bigger than 1 GB.`);continue}
+    const p={id:uid("f"),n:file.name||"file",s:file.size,ty:file.type||"application/octet-stream",prog:0,st:"up"};P_.push(p);chCompRefresh(k);
+    (async()=>{try{const th=await chThumb(file);if(th&&th.pv){p.pv=th.pv;chCompRefresh(k)}const safe=p.n.replace(/[^\w.\- ]+/g,"_").slice(-80),dir=`chat/${chT(k)}/${chI(k)}/`;
+      const u=await CHB().upload(dir+p.id+"_"+safe,file,p.ty,x=>{p.prog=x*(th?.9:1);const el=document.querySelector(`.chpf[data-id="${p.id}"]`);if(el){const em=el.querySelector("em");if(em)em.style.width=Math.round(p.prog*100)+"%";el.querySelector("small").textContent=Math.round(p.prog*100)+"%"}});
+      let tu="",tb=0;if(th&&th.b){try{tu=await CHB().upload(dir+p.id+"_t.jpg",th.b,"image/jpeg");tb=th.b.size}catch(e){}}
+      Object.assign(p,{u,th:tu,w:th?.w||0,h:th?.h||0,st:"ok",prog:1});chUse(file.size+tb,1)}catch(e){console.warn(e);p.st="err"}chCompRefresh(k)})()}}
+P.chPendX=d=>{CH.pend[d.k]=(CH.pend[d.k]||[]).filter(p=>p.id!==d.id);chCompRefresh(d.k)};
+async function chUse(b,n){try{await CHB().addUse(b,n)}catch(e){}const lim=(+D.cfg.chatGB||5)*1073741824,nb=(CH.usage.b||0)+b,lvl=nb>=lim?2:nb>=lim*.8?1:0;
+  if(lvl>(CH.usage.al||0)){try{await CHB().setAlert(lvl)}catch(e){}CH.usage.al=lvl;staffMail(ownerMails(),lvl===2?"Team Chat storage is full":"Team Chat storage is 80% used",`<p>Team Chat files now use <b>${chSize(nb)}</b> of your ${+D.cfg.chatGB||5} GB alert limit.</p><p>Nothing stops working — Google just bills the extra space. If that’s fine, raise the limit in Team Chat → Chat storage.</p>`,"#chat")}}
+P.chStore=()=>{const u=CH.usage,lim=+D.cfg.chatGB||5,pct=Math.min(100,u.b/(lim*1073741824)*100);
+  sheet(`<h3 style="font-size:22px">Chat storage</h3><div class="chuse big${pct>=80?" warn":""}"><span>${u.n||0} files</span><b>${chSize(u.b)} of ${lim} GB</b><i><em style="width:${pct.toFixed(1)}%"></em></i></div>
+  <p class="mut sm">Photos, videos and files from Team Chat are kept forever in your Firebase storage. You’ll get an email when it reaches 80% and 100% of the limit below. Nothing stops working when it’s full — Google bills the extra space — so raise the limit whenever you’re okay with it.</p>
+  <form class="form" data-form="chStoreGo"><label>Alert me at (GB)<input name="g" type="number" min="1" max="10000" step="1" value="${lim}"></label><button class="btn pri" style="width:100%">Save</button></form>`)};
+P.chStoreGo=async f=>{const g=Math.max(1,Math.round(+f.g.value||5));D.cfg.chatGB=g;save();closeSheet();const lim=g*1073741824,b=CH.usage.b||0,lvl=b>=lim?2:b>=lim*.8?1:0;if(lvl!==(CH.usage.al||0)){CH.usage.al=lvl;try{await CHB().setAlert(lvl)}catch(e){}}chUI();toast(`Alert limit set to ${g} GB.`)};
+
+/* ---------- send ---------- */
+P.chSend=async d=>{const k=d.k,t=$("#chTx"),x=(t?t.value:CH.draft[k]||"").trim(),pend=CH.pend[k]||[];if(pend.some(p=>p.st==="up"))return toast("Wait for the upload to finish.");
+  const a=pend.filter(p=>p.st==="ok").map(p=>({n:p.n,s:p.s,ty:p.ty,u:p.u,th:p.th||"",w:p.w||0,h:p.h||0}));if(!x&&!a.length)return;
+  const c=chConv(k);if(!c)return;const id=uid("m"),rp=CH.reply[k],mt=chMentions(x),m={u:chMe(),t:Date.now(),x,a,mt,r:{},pin:0,task:"",e:0,del:0,q:rp?{id:rp.id,u:rp.u,x:rp.x}:null};
+  CH.draft[k]="";CH.pend[k]=[];delete CH.reply[k];if(t){t.value="";chGrow(t)}CH.stick=true;
+  const M=CH.msgs[k]||(CH.msgs[k]=new Map());M.set(id,Object.assign({id},m));CH.rd[k]=m.t;chCompRefresh(k);chUI(k);
+  try{await CHB().add(k,id,m)}catch(e){console.warn(e);M.delete(id);CH.draft[k]=x;CH.pend[k]=pend;chCompRefresh(k);chUI(k);return toast("Couldn’t send. Check the internet and try again.")}
+  const prev=chList(k).filter(z=>z.id!==id&&!z.del).pop();
+  if(c.t==="d"){CHB().updDM(c.id,{last:m.t}).catch(()=>{});if(!prev||m.t-prev.t>15*6e4){const to=c.ids.filter(u=>!mt.includes(u));if(to.length)staffMail(to.map(staffMailOf),`New message from ${chNm(chMe())}`,`<p><b>${esc(chNm(chMe()))}</b> sent you a message in Team Chat:</p><blockquote style="border-left:3px solid #ddd;margin:0;padding:4px 12px;color:#333">${esc(x||"📎 "+a.map(f=>f.n).join(", ")).slice(0,600)}</blockquote>`,"#chat-"+k)}}
+  const notify=[...new Set(mt.concat(rp&&rp.u!==chMe()?[rp.u]:[]))];
+  if(notify.length)staffMail(notify.map(staffMailOf),`${chNm(chMe())} ${mt.length?"mentioned you":"replied to you"} in ${chLabel(c)}`,`<p><b>${esc(chNm(chMe()))}</b> ${mt.length?"mentioned you":"replied to you"} in <b>${esc(chLabel(c))}</b>:</p><blockquote style="border-left:3px solid #ddd;margin:0;padding:4px 12px;color:#333">${esc(x).slice(0,600)}</blockquote>`,"#chat-"+k)};
+
+/* ---------- channels & DMs ---------- */
+P.chNewDM=()=>{const L=chTeam().filter(m=>m.id!==chMe());if(!L.length)return toast("Invite staff in Team first.");chMiniClose(true);
+  sheet(`<h3 style="font-size:22px">New message</h3><p class="mut sm" style="margin:2px 0 10px">Pick one person, or a few for a small group. 🔒 Only the people you pick can see it.</p><form class="form" data-form="chNewDMGo"><div class="chpick">${L.map(m=>`<label class="chpk"><input type="checkbox" name="u" value="${m.id}">${chAv(m.id)}<b>${esc(m.name||m.email)}</b><small>${esc(ROLES[m.role]?.l||"")}</small></label>`).join("")}</div><button class="btn pri" style="width:100%">Start conversation</button></form>`)};
+P.chNewDMGo=async f=>{const ids=[...f.querySelectorAll("[name=u]:checked")].map(x=>x.value);if(!ids.length)return toast("Pick someone.");const me=chMe(),all=[me,...ids].sort();
+  const ex=Object.entries(CH.dms).find(([id,x])=>{const L=(x.ids||Object.keys(x.mm||{})).slice().sort();return L.length===all.length&&L.every((u,i)=>u===all[i])});
+  closeSheet();if(ex){chGo2(chKey("d",ex[0]));return}
+  const mm={};all.forEach(u=>mm[u]=true);const d={mm,ids:all,by:me,at:Date.now(),last:0,name:""};let id=all.length===2?"dm_"+all.join("_"):uid("g");
+  try{await CHB().newDM(id,d)}catch(e){id=uid("g");try{await CHB().newDM(id,d)}catch(z){return toast("Couldn’t start the conversation.")}}
+  CH.dms[id]=d;chSync();chGo2(chKey("d",id))};
+function chGo2(k){if(view==="chat")P.chOpen({k});else if(innerWidth>900)chMiniOpen(k);else{CH.cur=k;CH.sec=null;CH.mob="conv";location.hash="#chat"}}
+P.chNewCh=()=>sheet(`<h3 style="font-size:22px">New channel</h3><form class="form" data-form="chNewChGo"><label>Name<input name="n" placeholder="e.g. summer-camp" required maxlength="30"></label><label>What it’s for (optional)<input name="d" maxlength="80"></label><p class="mut sm" style="margin:0">Everyone on staff can see and post in channels.</p><button class="btn pri" style="width:100%">Create</button></form>`);
+P.chNewChGo=f=>{const n=f.n.value.trim().toLowerCase().replace(/^#/,"").replace(/[^a-z0-9가-힣]+/g,"-").replace(/^-|-$/g,"");if(!n)return;if(CHC().some(c=>c.name===n&&!c.arch))return toast("That channel already exists.");
+  const id=uid("c");CHC().push({id,name:n,desc:f.d.value.trim(),o:CHC().length,by:chMe(),at:nowTs()});save();closeSheet();chSync();P.chOpen({k:chKey("c",id)})};
+P.chChEdit=d=>{const c=CHC().find(x=>x.id===chI(d.k));if(!c)return;sheet(`<h3 style="font-size:22px">#${esc(c.name)}</h3><form class="form" data-form="chChEditGo" data-id="${c.id}"><label>Name<input name="n" value="${esc(c.name)}" required maxlength="30"></label><label>What it’s for<input name="d" value="${esc(c.desc||"")}" maxlength="80"></label><button class="btn pri" style="width:100%">Save</button></form><button class="btn ghost" style="width:100%;margin-top:8px" data-a="chChArch" data-id="${c.id}">Archive channel</button><p class="mut sm">Archiving hides it from the list. Messages are kept.</p>`)};
+P.chChEditGo=f=>{const c=CHC().find(x=>x.id===f.dataset.id);c.name=f.n.value.trim().toLowerCase().replace(/^#/,"").replace(/[^a-z0-9가-힣]+/g,"-").replace(/^-|-$/g,"")||c.name;c.desc=f.d.value.trim();save();closeSheet();chUI();if(view==="chat")render()};
+P.chChArch=d=>{const c=CHC().find(x=>x.id===d.id);c.arch=1;save();closeSheet();chSync();CH.cur=null;render();toast(`#${c.name} archived.`,()=>{c.arch=0;chSync()})};
+
+/* long-press on phones opens the message menu */
+(()=>{let tm=0,sx=0,sy=0;document.addEventListener("touchstart",e=>{const m=e.target.closest(".chm[data-id]");if(!m||e.target.closest("a,button,video,textarea,input"))return;sx=e.touches[0].clientX;sy=e.touches[0].clientY;tm=setTimeout(()=>{tm=0;try{navigator.vibrate&&navigator.vibrate(15)}catch(x){}P.chMore({k:m.dataset.k,id:m.dataset.id})},450)},{passive:true});
+  document.addEventListener("touchmove",e=>{if(tm&&(Math.abs(e.touches[0].clientX-sx)>8||Math.abs(e.touches[0].clientY-sy)>8)){clearTimeout(tm);tm=0}},{passive:true});
+  document.addEventListener("touchend",()=>{if(tm){clearTimeout(tm);tm=0}})})();
+addEventListener("resize",()=>{if(view==="chat"&&$("#chW")){const w=$("#chW");w.classList.toggle("mlist",innerWidth<=900&&CH.mob==="list");w.classList.toggle("mconv",innerWidth<=900&&CH.mob!=="list")}chFab()});
+
 V.memberships=()=>["Memberships",`<p class="mut sm" style="margin:0 0 12px">What families can sign up for. Changes here also show in Settings, student profiles and the Billing page.</p><div style="max-width:760px">${listCard("mems")}<div class="card"><div class="ch"><h2>Membership terms</h2></div><textarea data-ch="cfgText" data-k="memNote" placeholder="e.g. All memberships are non-refundable…" aria-label="Membership terms">${esc(D.cfg.memNote||"")}</textarea><small class="mut">Shown under your plans. Saves when you tap outside the box.</small></div></div>`,`<button class="btn pri" data-a="memNew">+ Membership</button>`];
 V.programs=()=>["Programs",`<p class="mut sm" style="margin:0 0 12px">Your class programs. Renaming one updates the schedule, students and attendance everywhere.</p><div style="max-width:760px">${listCard("programs")}<div class="card"><div class="ch"><h2>Staff programs</h2></div><p class="mut sm" style="margin:-4px 0 6px">Turn on for staff-only programs. Their check-ins are recorded but never counted in a class.</p><div class="list">${D.cfg.programs.map((p,i)=>`<label class="li" style="cursor:pointer"><span class="dot" style="background:${p.color}"></span><div class="t"><b>${esc(p.name)}</b></div><input type="checkbox" class="pstf" data-ch="progStaff" data-i="${i}" ${p.staff?"checked":""} aria-label="${esc(p.name)} is a staff program"></label>`).join("")}</div></div></div>`];
 IN.progStaff=t=>{const p=D.cfg.programs[+t.dataset.i];p.staff=t.checked;save();render();toast(p.name+(p.staff?" is now a staff program.":" counts in classes again."))};
@@ -2354,7 +2734,7 @@ P.pubSubmit=fm=>{const f=formOf(fm.dataset.f),p=fm.dataset.p&&pageOf(fm.dataset.
 /* ================= start ================= */
 /* ================= CLOUD (Firebase) ================= */
 const FBV="10.12.2";
-const CC={S:"students",A:"attendance",L:"leads",E:"events",pays:"payments",promo:"promotions",mail:"mail",media:"media",forms:"forms",pages:"pages",subs:"submissions",appts:"appointments",shifts:"shifts",ao:"aone",aock:"aoneck",stk:"stasks",aop:"aopriv",sch:"sched",tor:"timeoff",evsub:"evsub",mtg:"meetings",pres:"presence"};
+const CC={S:"students",A:"attendance",L:"leads",E:"events",pays:"payments",promo:"promotions",mail:"mail",media:"media",forms:"forms",pages:"pages",subs:"submissions",appts:"appointments",shifts:"shifts",ao:"aone",aock:"aoneck",stk:"stasks",aop:"aopriv",sch:"sched",tor:"timeoff",evsub:"evsub",mtg:"meetings",pres:"presence",chch:"chatch"};
 const CS={user:null,staff:null,ready:false,base:{},unsub:[],timer:0,rt:0,ownerExists:null,creating:false,pw:null,loaded:new Set(),staffDocs:{},invites:{}};
 let FB=null;
 const isBossRole=()=>["owner","manager"].includes(CS.staff?.role);
@@ -2392,8 +2772,8 @@ function listenCol(k,c){return FB.fs.onSnapshot(FB.fs.collection(FB.db,c),snap=>
 function teamMirror(){D.team=[...Object.entries(CS.staffDocs).map(([id,x])=>Object.assign({id},x)),...Object.entries(CS.invites).map(([id,x])=>({id:"inv-"+id,token:id,name:x.name||"",email:x.email,role:x.role,status:"invited",invited:x.invited,by:x.by}))]}
 function autoLeads(){if(!CS.staff)return;let n=0;(D.subs||[]).forEach(s=>{const f=formOf(s.formId);if(f&&f.toLead&&!s.leadId&&!s.leadDone){toLead(s);s.leadDone=1;n++}});if(n)save()}
 function cloudStep(){if(CS.ready||!CS.staff)return;if(!CS.loaded.has("config")||!CS.loaded.has("students")||!CS.loaded.has("staff"))return;
-  CS.ready=true;migrate();setTimeout(()=>{try{mailDue()}catch(e){}},3000);if(isBossRole())save();if(CS.pw){const m=me(),p=CS.pw;CS.pw=null;if(m)unlockKey(m,p).catch(()=>{})}route()}
-function stopListen(){CS.unsub.forEach(u=>{try{u()}catch(e){}});CS.unsub=[];CS.base={};CS.loaded=new Set();CS.staffDocs={};CS.invites={}}
+  CS.ready=true;migrate();setTimeout(()=>{try{chStart()}catch(e){console.warn(e)}},0);setTimeout(()=>{try{mailDue()}catch(e){}},3000);if(isBossRole())save();if(CS.pw){const m=me(),p=CS.pw;CS.pw=null;if(m)unlockKey(m,p).catch(()=>{})}route()}
+function stopListen(){try{chStop()}catch(e){}CS.unsub.forEach(u=>{try{u()}catch(e){}});CS.unsub=[];CS.base={};CS.loaded=new Set();CS.staffDocs={};CS.invites={}}
 async function loadUser(user){stopListen();D=emptyD();CS.ready=false;
   let snap;try{snap=await FB.fs.getDoc(fdoc("staff",user.uid))}catch(e){snap=null}
   if(!snap||!snap.exists()){if(CS.creating)return;CS.staff=null;CS.ready=true;return gateScreen(`<h1>No staff profile</h1><p>This sign-in isn’t linked to AMA Hub staff yet. Ask the owner for an invite link.</p><button class="btn" data-a="logout">Sign out</button>`)}

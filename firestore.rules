@@ -145,12 +145,67 @@ service cloud.firestore {
       allow read, delete: if isOwner();
     }
 
+    // ===== Team Chat =====
+    function chatMsgOk() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(["u", "t", "x", "a", "mt", "r", "pin", "task", "e", "del", "q"])
+        && d.u == request.auth.uid && d.t is number
+        && d.x is string && d.x.size() < 20000
+        && d.a is list && d.a.size() <= 20 && d.mt is list;
+    }
+    function chatEditOk() {
+      let ch = request.resource.data.diff(resource.data).affectedKeys();
+      return request.resource.data.u == resource.data.u
+        && request.resource.data.t == resource.data.t
+        && request.resource.data.x is string && request.resource.data.x.size() < 20000
+        && ((resource.data.u == request.auth.uid && ch.hasOnly(["x", "e", "mt", "del", "a", "pin", "r", "task"]))
+          || ch.hasOnly(["r", "pin", "task"]));
+    }
+    function dmMember(c) {
+      return get(/databases/$(database)/documents/dmconv/$(c)).data.mm[request.auth.uid] == true;
+    }
+    // Channel messages: everyone on staff
+    match /chatch/{c}/msgs/{m} {
+      allow read: if isStaff();
+      allow create: if isStaff() && chatMsgOk();
+      allow update: if isStaff() && (chatEditOk()
+        || (isBoss() && request.resource.data.del == 1
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["del", "x", "a", "pin"])));
+      allow delete: if false;
+    }
+    // Direct messages: ONLY the people in the conversation (the owner too can't read DMs he isn't in)
+    match /dmconv/{c} {
+      allow read: if isStaff() && resource.data.mm[request.auth.uid] == true;
+      allow create: if isStaff() && request.resource.data.mm[request.auth.uid] == true
+        && request.resource.data.keys().hasOnly(["mm", "ids", "by", "at", "last", "name"])
+        && request.resource.data.mm.size() >= 2 && request.resource.data.mm.size() <= 20;
+      allow update: if isStaff() && resource.data.mm[request.auth.uid] == true
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["last", "name"]);
+      allow delete: if false;
+    }
+    match /dmconv/{c}/msgs/{m} {
+      allow read: if isStaff() && dmMember(c);
+      allow create: if isStaff() && dmMember(c) && chatMsgOk();
+      allow update: if isStaff() && dmMember(c) && chatEditOk();
+      allow delete: if false;
+    }
+    // What each person has read: only themselves
+    match /chread/{uid} {
+      allow read, write: if isStaff() && request.auth.uid == uid;
+    }
+    // Chat storage counter
+    match /chmeta/{d} {
+      allow read: if isStaff();
+      allow create, update: if isStaff() && request.resource.data.keys().hasOnly(["b", "n", "al"]);
+      allow delete: if false;
+    }
+
     // Everything else staff work with
     match /{col}/{id} {
       allow read, delete: if isStaff()
-        && col in ["students", "attendance", "leads", "events", "promotions", "mail", "media", "appointments", "shifts", "aone", "aoneck", "stasks", "meetings", "presence"];
+        && col in ["students", "attendance", "leads", "events", "promotions", "mail", "media", "appointments", "shifts", "aone", "aoneck", "stasks", "meetings", "presence", "chatch"];
       allow create, update: if isStaff() && okRecord()
-        && col in ["students", "attendance", "leads", "events", "promotions", "mail", "media", "appointments", "shifts", "aone", "aoneck", "stasks", "meetings", "presence"];
+        && col in ["students", "attendance", "leads", "events", "promotions", "mail", "media", "appointments", "shifts", "aone", "aoneck", "stasks", "meetings", "presence", "chatch"];
     }
   }
 }
