@@ -196,8 +196,9 @@ addEventListener("hashchange",route);
 const V={};
 function render(){if(/^s-/.test(location.hash.slice(1)))return;kCamStop();if(view!=="chat")window.__lastV=view;const [title,html,act]=V[view]();$("#title").textContent=title;$("#topAct").innerHTML=act||"";$("#page").innerHTML=html;if(view==="checkin")kRender();if(view==="messages"&&M.tab!=="auto")mInit();if(view==="account")vRender();if(view==="agreements")agPrev();document.body.classList.toggle("chatv",view==="chat");if(CH.on&&CH.me!==chMe())chStop();if(!CH.on&&(!CLOUD||(CS.ready&&CS.staff)))chStart();if(view==="chat")chMount();chFab()}
 const P={};/* page click handlers: data-a="name" */
-document.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(!b)return;const f=P[b.dataset.a];if(f){e.preventDefault();f(b.dataset,b,e)}});
-document.addEventListener("submit",e=>{const f=e.target.closest("[data-form]");if(!f)return;e.preventDefault();const h=P[f.dataset.form];if(h)h(f)});
+const busyOn=el=>{if(!el||el.classList.contains("busy"))return null;el.classList.add("busy");el.setAttribute("aria-busy","true");return()=>{el.classList.remove("busy");el.removeAttribute("aria-busy")}};
+document.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(!b)return;const f=P[b.dataset.a];if(f){e.preventDefault();if(b.classList.contains("busy"))return;const r=f(b.dataset,b,e);if(r&&typeof r.then==="function"){const off=busyOn(b);r.finally(()=>off&&off())}}});
+document.addEventListener("submit",e=>{const f=e.target.closest("[data-form]");if(!f)return;e.preventDefault();const h=P[f.dataset.form];if(!h)return;const sb=f.querySelector('button[type=submit],button:not([type]),.pbtn');if(sb&&sb.classList.contains("busy"))return;const r=h(f);if(r&&typeof r.then==="function"){const off=busyOn(sb);r.finally(()=>off&&off())}});
 const IN={};/* input/change handlers: data-in="name" */
 document.addEventListener("input",e=>{const t=e.target.closest("[data-in]");if(t&&IN[t.dataset.in])IN[t.dataset.in](t,e)});
 document.addEventListener("change",e=>{const t=e.target.closest("[data-ch]");if(t&&IN[t.dataset.ch])IN[t.dataset.ch](t,e)});

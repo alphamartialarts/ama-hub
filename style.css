@@ -1137,3 +1137,7 @@ body.chatv .page{padding-bottom:16px}
 .more .mav{width:36px;height:36px;border-radius:50%;background:var(--ink);color:var(--card);display:grid;place-items:center;font-weight:800}
 .more .mlo{border:1px solid var(--line);background:none;color:var(--ink);border-radius:10px;padding:8px 12px;font:600 13px inherit;font-family:inherit;cursor:pointer}
 .more .mgrid{border:0!important;padding:0!important;background:none!important;box-shadow:none!important;margin:0!important}.more .mgrid a{font-size:12px;white-space:nowrap;min-width:0}
+/* loading state for buttons that wait on the internet */
+@keyframes amaspin{to{transform:rotate(360deg)}}
+.busy{pointer-events:none;opacity:.8}
+.busy::after{content:"";display:inline-block;width:14px;height:14px;margin-left:8px;vertical-align:-2px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:amaspin .7s linear infinite}
