@@ -548,3 +548,5 @@ details.fx[open]{padding-bottom:12px}
 .sgwrap .agpaper{box-shadow:0 2px 16px #0002}
 .pact{flex-wrap:wrap}
 .sbox input:not([type=checkbox]):not([type=radio]):not(.inp),.sbox select{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 12px;font-size:16px;width:100%}
+.mhs{padding:0;min-height:0;text-align:left;text-decoration:none;color:var(--ink);font-weight:700}.mhs:hover{text-decoration:underline;color:var(--blue)}
+.mview{border:1px solid var(--line);border-radius:12px;padding:16px;max-height:50vh;overflow:auto;background:var(--card);line-height:1.55}.mview img{max-width:100%}
