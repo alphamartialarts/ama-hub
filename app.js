@@ -1,6 +1,6 @@
 {
 /* ================= basics ================= */
-const KEY="alphaDesk.v3";
+const KEY="alphaDesk.v3";let AIX=null;
 const CLOUD=!!window.AMA_FB;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -108,7 +108,7 @@ function sched27(){const P2=D.cfg.programs,find=k=>{const L=P2.filter(p=>!p.staf
   SCHED27.forEach(([ds,st,en,mat,keys,nm])=>{const progs=[...new Set(keys.map(find).filter(Boolean).map(p=>p.name))];ds.split("").forEach(d=>D.cfg.classes.push({id:"y27"+d+st.replace(":","")+"m"+mat,day:+d,start:st,end:en,mat,progs,prog:progs[0]||"",name:nm||"",from:"2027-01-01"}))})}
 function migrate(){let ch=false;setTimeout(()=>{try{if(autoThaw()){save();render()}}catch(e){}},0);if(beltSysV2())ch=true;if(!D.cfg.mem26){mem26();D.cfg.mem26=1;ch=true}if(agMigrate())ch=true;if(!D.cfg.sched26){D.cfg.programs.forEach(p=>{if(/alpha one/i.test(p.name))p.staff=true});sched26();D.cfg.sched26=1;ch=true}if(!D.cfg.sched27){sched27();D.cfg.sched27=1;ch=true}
 if(!D.cfg.agreements){D.cfg.agreements=["Membership agreement","Liability waiver","Photo & media release"];ch=true}D.cfg.mems.forEach(m=>{if(m.len==null){m.len=/1 year/i.test(m.name)?12:/6 month/i.test(m.name)?6:0;ch=true}});if(!D.cfg.sources){D.cfg.sources=SOURCES.slice();ch=true}if(!D.team){D.team=[];ch=true}D.S.forEach(s=>{if(!s.pin){s.pin=newPin();ch=true}});D.L.forEach(l=>{if(!l.pin&&["Trial Booked","Trial Done","Follow Up"].includes(l.status)){l.pin=newPin();ch=true}});if(ch)save();if(D.cfg.belts)return;D.cfg.belts=DEF_BELTS.map((b,i)=>Object.assign({id:"b"+i,name:b[0],color:b[1],req:0},b[2]?{color2:b[2]}:{}));const f=x=>typeof x==="number"?"b"+x:x;D.S.forEach(s=>{s.belt=f(s.belt);(s.hist||[]).forEach(h=>h.belt=f(h.belt))});(D.promo||[]).forEach(p=>p.belt=f(p.belt));save()}
-function save(){if(CLOUD){try{ptSoon()}catch(e){}return cloudSave()}try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){toast("This device is out of storage space. Remove some files in Settings → Library.")}}
+function save(){AIX=null;if(CLOUD){try{ptSoon()}catch(e){}return cloudSave()}try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){toast("This device is out of storage space. Remove some files in Settings → Library.")}}
 load();
 
 /* ================= helpers on data ================= */
@@ -119,11 +119,12 @@ const stat=s=>s.status||"active";
 const ACT=()=>D.S.filter(s=>stat(s)==="active");
 const prog=n=>D.cfg.programs.find(p=>p.name===n)||{name:n,color:"#888"};
 const memOf=s=>D.cfg.mems.find(m=>m.name===s.mem);
-const sinceCount=s=>D.A.filter(a=>a.sid===s.id&&a.ts.slice(0,10)>=s.since).length;
-const lastVisit=s=>{let m=s.lastSeen||"";for(const a of D.A)if(a.sid===s.id&&a.ts>m)m=a.ts;return m};
+const attIx=()=>{if(AIX&&AIX.ref===D.A&&AIX.n===D.A.length)return AIX.m;const m=new Map();for(const a of D.A){let l=m.get(a.sid);if(!l)m.set(a.sid,l=[]);l.push(a)}AIX={ref:D.A,n:D.A.length,m};return m};const attOf=id=>attIx().get(id)||[];
+const sinceCount=s=>attOf(s.id).filter(a=>a.ts.slice(0,10)>=s.since).length;
+const lastVisit=s=>{let m=s.lastSeen||"";for(const a of attOf(s.id))if(a.ts>m)m=a.ts;return m};
 const isMIA=s=>stat(s)==="active"&&daysAgo(lastVisit(s)||s.joined||s.since)>=D.cfg.mia;
 const isReady=s=>stat(s)==="active"&&canTest(s)&&sinceCount(s)>=reqOf(s);
-const checkedOn=(id,day)=>D.A.some(a=>a.sid===id&&a.ts.slice(0,10)===day);
+const checkedOn=(id,day)=>attOf(id).some(a=>a.ts.slice(0,10)===day);
 const cRuns=(c,day)=>(!c.from||day>=c.from)&&(!c.to||day<=c.to);
 const classesOn=day=>D.cfg.classes.filter(c=>c.day===parseD(day).getDay()&&cRuns(c,day)).sort((a,b)=>a.start.localeCompare(b.start));
 const cProgs=c=>c.progs||(c.prog?[c.prog]:[]);const cName=c=>c.name||cProgs(c).join(" + ")||"Class";const cCol=c=>cProgs(c).length?prog(cProgs(c)[0]).color:"#8a8f99";
@@ -142,9 +143,9 @@ function alertsFor(s,ts,u){const out=[],day=ts.slice(0,10),m=memOf(s);u=u||usage
   if(u.lim&&u.used>=u.lim)out.push({k:"limit",t:`Over ${u.lim}-a-${u.per} limit`});return out}
 function usage(s,ts){const m=memOf(s),slim=s.cper==="none"?0:+s.cpw||0,mlim=m?+m.cpw||0:0,lim=s.cper==="none"?0:slim||mlim||+D.cfg.perWeek||0,per=slim?(s.cper==="month"?"month":"week"):mlim&&m.per==="month"?"month":"week";if(!lim)return {lim:0,used:0,per};
   const d=parseD(ts.slice(0,10));let st,en;if(per==="month"){d.setDate(1);st=ymd(d);d.setMonth(d.getMonth()+1);en=ymd(d)}else{d.setDate(d.getDate()-((d.getDay()+6)%7));st=ymd(d);en=addDays(st,7)}
-  return {lim,per,used:D.A.filter(a=>a.sid===s.id&&a.ts.slice(0,10)>=st&&a.ts.slice(0,10)<en).length}}
+  return {lim,per,used:attOf(s.id).filter(a=>a.ts.slice(0,10)>=st&&a.ts.slice(0,10)<en).length}}
 function checkIn(id,ts,force){ts=ts||nowTs();const s=byId(id);CK.why=null;CK.over=false;CK.used=0;CK.lim=0;if(!s)return false;const day=ts.slice(0,10);
-  if(D.A.filter(a=>a.sid===id&&a.ts.slice(0,10)===day).length>=(+D.cfg.perDay||1)){CK.why="day";return false}
+  if(attOf(id).filter(a=>a.ts.slice(0,10)===day).length>=(+D.cfg.perDay||1)){CK.why="day";return false}
   const u=usage(s,ts);Object.assign(CK,u);const al=alertsFor(s,ts,u);CK.alerts=al.filter(a=>ruleOf(a.k)!=="allow");CK.over=al.some(a=>a.k==="limit");
   if(!force&&al.some(a=>ruleOf(a.k)==="block")){CK.why="block";return false}
   const c=classFor(s,ts);const a={sid:id,ts,cid:c?c.id:"",prog:s.prog};if(CK.over)a.over=1;D.A.push(a);save();return true}
@@ -475,7 +476,7 @@ P.stInact=d=>{const s=byId(d.id);sheet(`<h3 style="font-size:22px">Inactivate ${
 P.stInactGo=f=>{const s=byId(f.dataset.id),old=JSON.parse(JSON.stringify({status:s.status,offAt:s.offAt,dropReason:s.dropReason,dropNote:s.dropNote}));
   s.status="inactive";s.offPlan=null;s.offAt=f.d.value||today();s.dropReason=f.why.value;s.dropNote=f.note.value.trim();logH(s,`Inactivated · ${s.dropReason}${s.dropNote?" — "+s.dropNote:""}`);save();closeSheet();render();toast(`${name(s)} is now inactive.`,()=>{Object.assign(s,old);save();render()})};
 P.stReact=d=>{const s=byId(d.id),old={status:s.status,offAt:s.offAt};s.status="active";s.offPlan=null;s.offAt="";logH(s,"Reactivated");save();render();toast(`Welcome back, ${s.first}!`,()=>{Object.assign(s,old);save();render()})};
-function profileView(s){const t=PE.ptab||"overview",m=memOf(s),a=D.A.filter(x=>x.sid===s.id).sort((x,y)=>y.ts.localeCompare(x.ts)),mon=today().slice(0,7),lv=lastVisit(s),b=bday(s);
+function profileView(s){const t=PE.ptab||"overview",m=memOf(s),a=attOf(s.id).slice().sort((x,y)=>y.ts.localeCompare(x.ts)),mon=today().slice(0,7),lv=lastVisit(s),b=bday(s);
   const dueNow=sDue(s),paidNow=paidFor(s.id,mon);
   const head=`<div class="card phead"><label class="pav" style="--bc:${bBg(s.belt)}" title="${s.photo?"Change photo":"Add a profile photo"}">${s.photo?`<img src="${esc(s.photo)}" alt="${esc(name(s))}">`:`<span>${esc(s.first[0]||"?")}${esc(s.last[0]||"")}</span>`}<em class="pcam" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></em><input type="file" accept="image/*" data-ch="pPhoto" data-id="${s.id}" hidden aria-label="Profile photo"></label>
     <div class="pinfo"><h2>${esc(name(s))}</h2><div class="row" style="gap:6px">${stTag(s)}${isMIA(s)?'<span class="tag r">Absent alert</span>':""}${rfOn(s)?'<span class="tag r">🚩 Red flag</span>':""}${isReady(s)?'<span class="tag b">Ready to test</span>':""}${s.notes?`<span class="tag r">⚠ ${esc(s.notes)}</span>`:""}</div>
@@ -492,7 +493,7 @@ function profileView(s){const t=PE.ptab||"overview",m=memOf(s),a=D.A.filter(x=>x
     <div class="card"><div class="ch"><h2>📌 Pinned notes</h2><button class="btn sm" data-a="pTab" data-t="notes">Add</button></div>${pinned(s).length?`<div class="list">${pinned(s).map(c=>`<div class="li"><div class="t"><b style="font-weight:500">${esc(c.text)}</b><small>${esc(c.by)} · ${fmtD(c.at)}</small></div></div>`).join("")}</div>`:'<p class="mut sm" style="margin:0">Nothing pinned. Pin notes staff should always see (allergies, goals, pickup rules).</p>'}</div>
     <div class="card"><div class="ch"><h2>Recent classes</h2><button class="btn sm" data-a="pTab" data-t="attendance">All</button></div>${a.length?`<div class="list">${a.slice(0,5).map(x=>`<div class="li"><div class="t"><b>${esc(x.prog)}</b></div><span class="mut sm">${fmtD(x.ts,{weekday:"short",month:"short",day:"numeric"})} · ${tsTime(x.ts)}</span></div>`).join("")}</div>`:'<p class="mut sm" style="margin:0">No classes yet.</p>'}</div></div></div>`;
   if(t==="attendance"){const by={};a.forEach(x=>{const k=x.ts.slice(0,7);(by[k]||(by[k]=[])).push(x)});
-    body=`<div class="card"><div class="ch"><h2>Attendance · ${a.length} classes</h2><button class="btn sm blu" data-a="pCheckIn" data-id="${s.id}" ${checkedOn(s.id,today())?"disabled":""}>Check in today</button></div>${Object.keys(by).length?Object.entries(by).map(([k,L])=>`<h3 class="pmon">${fmtD(k+"-01",{month:"long",year:"numeric"})} <span class="mut">· ${L.length}</span></h3><div class="list">${L.map(x=>`<div class="li"><div class="t"><b>${esc(x.prog)}</b></div><span class="mut sm">${fmtD(x.ts,{weekday:"short",month:"short",day:"numeric"})} · ${tsTime(x.ts)}</span><button class="btn sm ghost" data-a="pRmAtt" data-id="${s.id}" data-ts="${x.ts}" aria-label="Remove">✕</button></div>`).join("")}</div>`).join(""):'<p class="empty">No classes yet.</p>'}</div>`}
+    body=`<div class="card"><div class="ch"><h2>Attendance · ${a.length} classes</h2><button class="btn sm blu" data-a="pCheckIn" data-id="${s.id}" ${checkedOn(s.id,today())?"disabled":""}>Check in today</button></div>${Object.keys(by).length?Object.entries(by).map(([k,L])=>`<h3 class="pmon">${fmtD(k+"-01",{month:"long",year:"numeric"})} <span class="mut">· ${L.length}</span></h3><div class="list">${L.map(x=>`<div class="li">${x.belt&&bOf(x.belt)?sw(x.belt):""}<div class="t"><b>${esc(x.prog)}</b>${x.src?`<small>${x.belt&&bOf(x.belt)?bName(x.belt)+" · ":""}${x.src==="mk"?"Master K":"Kicksite"}</small>`:x.belt&&bOf(x.belt)?`<small>${bName(x.belt)}</small>`:""}</div><span class="mut sm">${fmtD(x.ts,{weekday:"short",month:"short",day:"numeric"})} · ${tsTime(x.ts)}</span><button class="btn sm ghost" data-a="pRmAtt" data-id="${s.id}" data-ts="${x.ts}" aria-label="Remove">✕</button></div>`).join("")}</div>`).join(""):'<p class="empty">No classes yet.</p>'}</div>`}
   if(t==="belts")body=`<div class="card"><div class="ch"><h2>Belt progress</h2>${canTest(s)?`<button class="btn sm ${isReady(s)?"pri":""}" data-a="pPass" data-id="${s.id}">Pass to ${esc(bNext(s.belt).name)}</button>`:""}</div>
     ${canTest(s)?`<div class="tprog" style="margin-bottom:14px"><div class="bar"><i class="${sinceCount(s)>=reqOf(s)?"full":""}" style="width:${Math.min(100,sinceCount(s)/reqOf(s)*100)}%"></i></div><span>${sinceCount(s)} / ${reqOf(s)} classes since ${dLong(s.since)}</span></div>`:'<p class="mut">Top belt reached.</p>'}
     <div class="bpath">${BL().filter(x=>(x.track||"main")===(bOf(s.belt).track||"main")).map(x=>{const done=s.hist.some(h=>h.belt===x.id),cur=x.id===s.belt;return `<span class="${cur?"cur":done?"done":""}" title="${esc(x.name)}"><i style="background:${bBg(x.id)}"></i>${esc(x.name)}</span>`}).join("")}</div>
@@ -565,7 +566,7 @@ function studentsHTML(){const q=PE.q.toLowerCase(),mon=today().slice(0,7);
   const cnt=k=>D.S.filter(F[k]).length;
   return `<div class="row" style="margin-bottom:12px"><div class="seg">${[["active","Active"],["mia","Absent alert"],["red","🚩 Red flag"],["ready","Ready to test"],["frozen","Frozen"],["inactive","Inactive"],["all","All"]].map(([k,l])=>`<button data-a="peF" data-f="${k}" aria-pressed="${PE.f===k}">${l} <span class="mut">${cnt(k)}</span></button>`).join("")}</div></div>
   <div class="card" style="padding:4px 14px"><table class="stack"><thead><tr><th>Name</th><th>Belt</th><th>Program</th><th class="n">This month</th><th>Last class</th></tr></thead><tbody>
-  ${L.length?L.map(s=>{const lv=lastVisit(s),m=D.A.filter(a=>a.sid===s.id&&a.ts.startsWith(mon)).length;return `<tr class="rowb" data-a="openStudent" data-id="${s.id}" tabindex="0"><td data-l="Name">${s.photo?`<img class="lav" src="${esc(s.photo)}" alt="">`:""}<b>${esc(name(s))}</b> ${isMIA(s)?'<span class="tag r">Absent alert</span>':""}${rfOn(s)?'<span class="tag r">🚩 Red flag</span>':""}${isReady(s)?' <span class="tag b">Ready</span>':""}${stat(s)!=="active"?` <span class="tag n">${stat(s)}</span>`:""}</td><td data-l="Belt">${sw(s.belt)} ${bName(s.belt)}</td><td data-l="Program">${esc(s.prog)}</td><td class="n" data-l="This month">${m}</td><td data-l="Last class">${lv?(daysAgo(lv)===0?"Today":daysAgo(lv)+" days ago"):"—"}</td></tr>`}).join(""):`<tr><td colspan="5" class="empty">No students here.</td></tr>`}
+  ${L.length?L.map(s=>{const lv=lastVisit(s),m=attOf(s.id).filter(a=>a.ts.startsWith(mon)).length;return `<tr class="rowb" data-a="openStudent" data-id="${s.id}" tabindex="0"><td data-l="Name">${s.photo?`<img class="lav" src="${esc(s.photo)}" alt="">`:""}<b>${esc(name(s))}</b> ${isMIA(s)?'<span class="tag r">Absent alert</span>':""}${rfOn(s)?'<span class="tag r">🚩 Red flag</span>':""}${isReady(s)?' <span class="tag b">Ready</span>':""}${stat(s)!=="active"?` <span class="tag n">${stat(s)}</span>`:""}</td><td data-l="Belt">${sw(s.belt)} ${bName(s.belt)}</td><td data-l="Program">${esc(s.prog)}</td><td class="n" data-l="This month">${m}</td><td data-l="Last class">${lv?(daysAgo(lv)===0?"Today":daysAgo(lv)+" days ago"):"—"}</td></tr>`}).join(""):`<tr><td colspan="5" class="empty">No students here.</td></tr>`}
   </tbody></table></div>`}
 function leadsHTML(){const q=PE.q.toLowerCase();const L=D.L.filter(l=>match(l,q));
   const src=SRC().map(s=>[s,D.L.filter(l=>l.source===s).length]),mx=Math.max(1,...src.map(x=>x[1]));
@@ -809,8 +810,8 @@ function promote(s){const prev={belt:s.belt,since:s.since,hist:s.hist.slice(),pr
   return ()=>{Object.assign(s,prev);const i=D.promo.map(p=>p.sid).lastIndexOf(s.id);if(i>=0)D.promo.splice(i,1)}}
 V.belts=()=>{let L=ACT().filter(canTest);if(BF==="ready")L=L.filter(isReady);L.sort((a,b)=>sinceCount(b)-sinceCount(a));const pr=D.promo.filter(p=>p.date===today());
   return ["Belts",`<p class="mut" style="margin:0 0 14px">Each belt needs a set number of classes since the last promotion. Tap <b>Pass</b> to move a student up one belt.</p>
-  <div class="row" style="margin-bottom:12px"><div class="seg"><button data-a="bF" data-f="ready" aria-pressed="${BF==="ready"}">Ready <span class="mut">${ACT().filter(isReady).length}</span></button><button data-a="bF" data-f="all" aria-pressed="${BF==="all"}">Everyone</button></div><button class="btn pri sp" data-a="passAll" ${ACT().some(isReady)?"":"disabled"}>Pass all ready</button></div>
-  <div class="card">${L.length?L.map(s=>{const n=sinceCount(s),R=reqOf(s);return `<div class="tcard"><div class="tname">${sw(s.belt)}<span data-a="openStudent" data-id="${s.id}" style="cursor:pointer">${esc(name(s))}<br><small class="mut" style="font-weight:500">${bName(s.belt)} → ${esc(bNext(s.belt).name)}</small></span></div><div class="tprog"><div class="bar"><i class="${n>=R?"full":""}" style="width:${Math.min(100,n/R*100)}%"></i></div><span>${n} / ${R} classes</span></div><button class="btn ${n>=R?"pri":""}" data-a="pass" data-id="${s.id}">Pass ✓</button></div>`}).join(""):'<p class="empty">No one is ready yet. Switch to “Everyone” to see progress.</p>'}</div>
+  <div class="row" style="margin-bottom:12px"><div class="seg"><button data-a="bF" data-f="ready" aria-pressed="${BF==="ready"}">Ready <span class="mut">${ACT().filter(isReady).length}</span></button><button data-a="bF" data-f="all" aria-pressed="${BF==="all"}">Everyone</button></div><button class="btn" data-a="attSum">By level</button><button class="btn pri sp" data-a="passAll" ${ACT().some(isReady)?"":"disabled"}>Pass all ready</button></div>
+  <div class="card">${L.length?L.map(s=>{const n=sinceCount(s),R=reqOf(s);return `<div class="tcard"><div class="tname">${sw(s.belt)}<span data-a="openStudent" data-id="${s.id}" style="cursor:pointer">${esc(name(s))}<br><small class="mut" style="font-weight:500">${bName(s.belt)} → ${esc(bNext(s.belt).name)} · since ${dLong(s.since)}</small></span></div><div class="tprog"><div class="bar"><i class="${n>=R?"full":""}" style="width:${Math.min(100,n/R*100)}%"></i></div><span>${n} / ${R} classes</span></div><button class="btn ${n>=R?"pri":""}" data-a="pass" data-id="${s.id}">Pass ✓</button></div>`}).join(""):'<p class="empty">No one is ready yet. Switch to “Everyone” to see progress.</p>'}</div>
   <div class="card"><div class="ch"><h2>Promoted today</h2></div>${pr.length?`<div class="chips">${pr.map(p=>{const s=byId(p.sid);return s?`<span class="chip" style="padding-right:12px">${sw(p.belt)}${esc(name(s))} · <b style="color:var(--ok)">${bName(p.belt)}</b></span>`:""}).join("")}</div>`:'<p class="mut" style="margin:0">No promotions yet today.</p>'}</div>`,`<button class="btn" data-a="beltEd">Edit belts</button>`]};
 P.bF=d=>{BF=d.f;render()};
 P.pass=d=>{const s=byId(d.id),u=promote(s);save();render();toast(`🎉 ${name(s)} is now ${bOf(s.belt).name} Belt!`,u)};
@@ -1120,7 +1121,7 @@ R.retention=()=>{const t=today(),A30=addDays(t,-29),P30=addDays(t,-59);
   const [r3,b3]=ret(90),[r6,b6]=ret(182),[r12,b12]=ret(365);
   const mo=s=>{const e=stat(s)==="active"?t:offDate(s);return Math.max(0,(parseD(e)-parseD(s.joined||e))/2629800000)};
   const act=ACT(),ten=act.length?act.reduce((a,s)=>a+mo(s),0)/act.length:0,gone=D.S.filter(s=>stat(s)==="inactive"&&s.joined),tenG=gone.length?gone.reduce((a,s)=>a+mo(s),0)/gone.length:0;
-  const risk=act.map(s=>{const a=D.A.filter(x=>x.sid===s.id),now=a.filter(x=>x.ts.slice(0,10)>=A30).length,bef=a.filter(x=>{const d=x.ts.slice(0,10);return d>=P30&&d<A30}).length,lv=lastVisit(s);
+  const risk=act.map(s=>{const a=attOf(s.id),now=a.filter(x=>x.ts.slice(0,10)>=A30).length,bef=a.filter(x=>{const d=x.ts.slice(0,10);return d>=P30&&d<A30}).length,lv=lastVisit(s);
     const mia=isMIA(s),drop=bef>=4&&now<=bef/2;return {s,now,bef,lv,mia,drop}}).filter(x=>x.mia||x.drop).sort((a,b)=>(b.mia-a.mia)||((a.lv||"").localeCompare(b.lv||"")));
   const ends=act.map(s=>({s,e:memEnd(s)})).filter(x=>x.e&&x.e>=t&&x.e<=addDays(t,45)).sort((a,b)=>a.e.localeCompare(b.e));
   return `<div class="rks rks4">
@@ -1362,6 +1363,80 @@ P.ksGo=()=>{if(!KSI)return;const snap=JSON.stringify({S:D.S,programs:D.cfg.progr
       if(d.ks.note)s.cmt=[{id:uid("c"),text:d.ks.note,pin:true,at:nowTs(),by:"Kicksite"}];
       logH(s,`Imported from Kicksite${o.mid?" · "+o.rank:""}`);D.S.push(s);n++}}
   save();closeSheet();KSI=null;render();toast(`Imported ${n} new · updated ${u}.`,()=>{const x=JSON.parse(snap);D.S=x.S;D.cfg.programs=x.programs;D.cfg.classes=x.classes;D.cfg.sources=x.sources;save();render()})};
+/* ================= ATTENDANCE HISTORY IMPORT (Kicksite + Master K) ================= */
+let AHI=null;
+const ahKey=(f,l)=>(String(f||"")+" "+String(l||"")).toLowerCase().replace(/[^a-z0-9\- ]/g," ").replace(/\s+/g," ").trim();
+const ahProg=(raw,s)=>{const r=String(raw||"").trim(),l=r.toLowerCase();if(!r)return s.prog;const m=KS_PROG[l];if(m)return progFind(m)||m;
+  if(/beast/.test(l))return progFind("Beast Leadership")||progFind("Alpha Beast")||progFind("Beast")||r;
+  if(/degree|black belt/.test(l))return progFind("Black Belt Club")||"Black Belt Club";
+  if(/teen|adult/.test(l))return progFind("Teen & Adult")||"Teen & Adult";
+  if(/^instructor/.test(l))return progFind("Alpha One")||"Alpha One";
+  if(/fitness/.test(l))return progFind("Fitness")||"Fitness";
+  return progFind(r)||r};
+const ahBeltProg=raw=>/little alpha|alpha warrior|alpha black belt|teen|adult|degree|black belt/i.test(raw||"");
+const ahStart=(prog,day)=>{const dw=parseD(day).getDay();const c=D.cfg.classes.filter(c=>+c.day===dw&&cProgs(c).includes(prog)).sort((a,b)=>a.start.localeCompare(b.start))[0];return c?c.start:"16:00"};
+function ahPlan(F){const idx=new Map(),dup=new Set();
+  for(const s of D.S){const k=ahKey(s.first,s.last);if(idx.has(k))dup.add(k);else idx.set(k,s)}
+  const per=new Map(),miss=new Map(),amb=new Set(),tests=F.tests||[];
+  const get=k=>{if(dup.has(k)){amb.add(k);return null}return idx.get(k)||null};
+  for(const [f,l,rows] of F.ks||[]){const k=ahKey(f,l),s=get(k);if(!s){if(!dup.has(k)){const last=rows[rows.length-1][0];const o=miss.get(k)||{n:(f+" "+l).trim(),last:""};if(last>o.last)o.last=last;miss.set(k,o)}continue}
+    const p=per.get(s.id)||{s,ks:[],mk:[]};p.ks.push(...rows);per.set(s.id,p)}
+  for(const [nm,rows] of F.mk||[]){const k=ahKey(nm,""),s=get(k);if(!s){if(!dup.has(k)){const last=rows.length?rows[rows.length-1][0]:"";const o=miss.get(k)||{n:nm,last:""};if(last>o.last)o.last=last;miss.set(k,o)}continue}
+    const p=per.get(s.id)||{s,ks:[],mk:[]};p.mk.push(...rows);per.set(s.id,p)}
+  const plans=[];let nKs=0,nMk=0,nDup=0;
+  for(const p of per.values()){const s=p.s;p.ks.sort((a,b)=>(a[0]+a[1]).localeCompare(b[0]+b[1]));p.mk.sort((a,b)=>a[0].localeCompare(b[0]));
+    /* belt timeline from Kicksite ranks */
+    const hist=[],mids=[];let cur=null,prevD="",prevRank="",prevRaw="";
+    for(const [d,,raw,rank] of p.ks){if(!rank||/^n\/a$/i.test(rank)||!ahBeltProg(raw))continue;const b=ksBelt(rank,ahProg(raw,s));if(!b)continue;
+      if(cur===null){hist.push({belt:b,date:d});cur=b}
+      else if(b!==cur){const T=tests.filter(t=>t.date>prevD&&t.date<=d&&(!t.progs||t.progs.includes(prevRaw)||t.progs.includes(raw))).map(t=>t.date).sort().pop();
+        hist.push({belt:b,date:T||d,rec:d,test:!!T});cur=b}
+      else if(/midterm passed/i.test(rank)&&!/midterm passed/i.test(prevRank)){const T=tests.filter(t=>t.date>prevD&&t.date<=d).map(t=>t.date).sort().pop();mids.push({belt:b,date:T||d})}
+      prevD=d;prevRank=rank;prevRaw=raw}
+    const ksLast=p.ks.length?p.ks[p.ks.length-1][0]:"";
+    const later=(s.hist||[]).filter(h=>h.date>ksLast&&ksLast&&D.promo.some(x=>x.sid===s.id&&x.date===h.date&&x.belt===h.belt));
+    let H=hist.length?hist.concat(later):(s.hist||[]).slice();
+    if(H.length&&H[H.length-1].belt!==s.belt){H.push({belt:s.belt,date:(s.since&&s.since>(H[H.length-1].date||""))?s.since:H[H.length-1].date})}
+    const beltAt=d=>{let b=H.length?H[0].belt:s.belt;for(const h of H)if(h.date<=d)b=h.belt;return b};
+    /* attendance records */
+    const have=new Set(attOf(s.id).map(a=>a.ts.slice(0,10)+"|"+a.prog)),add=[];
+    const push=(day,time,prog,src,rankBelt)=>{const key=day+"|"+prog;if(have.has(key)){nDup++;return}have.add(key);
+      const ts=day+"T"+time;add.push({id:("h"+src+"_"+s.id+"_"+ts+"_"+prog).replace(/[^\w-]/g,"-"),sid:s.id,ts,cid:"",prog,belt:rankBelt||beltAt(day),src})};
+    for(const [d,t,raw,rank] of p.ks){if(/^clock (in|out)$/i.test(raw))continue;const pr=ahProg(raw,s);const b=rank&&!/^n\/a$/i.test(rank)&&ahBeltProg(raw)?ksBelt(rank,pr):null;push(d,t||"00:00",pr,"ks",b);}
+    const kc=add.length;nKs+=kc;
+    for(const [d,raw] of p.mk){const pr=ahProg(raw,s);push(d,ahStart(pr,d),pr,"mk",null)}
+    nMk+=add.length-kc;
+    plans.push({s,H,mids,add,ksN:kc,mkN:add.length-kc,kh:hist.length>0})}
+  const recent=[...miss.values()].filter(o=>o.last>=addDays(today(),-75)).sort((a,b)=>b.last.localeCompare(a.last));
+  return {plans,nKs,nMk,nDup,miss:miss.size,recent,amb:[...amb]}}
+IN.attFile=async t=>{const f=t.files[0];t.value="";if(!f)return;let F;try{F=JSON.parse(await f.text())}catch(e){return toast("Couldn’t read that file.")}
+  if(!F||F.kind!=="kickly-att-import")return toast("This isn’t an attendance history file.");
+  AHI=ahPlan(F);const o=AHI,hb=o.plans.filter(p=>p.H.length>1).length;
+  sheet(`<h3 style="font-size:22px">Import attendance history</h3>
+  <div class="kps" style="grid-template-columns:repeat(3,minmax(0,1fr))"><div class="kp"><span>Students</span><b>${o.plans.length}</b></div><div class="kp"><span>Kicksite classes</span><b>${o.nKs.toLocaleString()}</b></div><div class="kp"><span>Master K classes</span><b>${o.nMk.toLocaleString()}</b></div></div>
+  <p class="mut sm" style="margin:0">Each class keeps its date, program and the belt the student had that day. Belt history and the date of each student’s last test are rebuilt from Kicksite ranks, so “classes since last test” counts from the real test. ${o.nDup?`${o.nDup.toLocaleString()} classes already in AMA Hub are skipped.`:""} ${o.miss} people in the file aren’t students here, so they’re skipped.</p>
+  ${o.recent.length?`<details><summary class="mut sm" style="cursor:pointer">${o.recent.length} skipped people came to class in the last 75 days — check the names</summary><ul class="sm" style="max-height:200px;overflow:auto;margin:6px 0;padding-left:18px">${o.recent.map(x=>`<li>${esc(x.n)} · last class ${fmtD(x.last)}</li>`).join("")}</ul><p class="mut sm" style="margin:0">If one of these is a current student with a different spelling here, fix the name in their profile, then import again. Nothing gets doubled.</p></details>`:""}
+  ${o.amb.length?`<p class="sm" style="margin:0;color:var(--red)">Two students share these names, so they’re skipped: ${o.amb.map(esc).join(", ")}</p>`:""}
+  <p class="mut sm" style="margin:0">${hb} students get their belt history. You can undo right after.</p>
+  <div class="row"><button class="btn sp" data-sx>Cancel</button><button class="btn pri" data-a="attGo" data-go>Import</button></div>`)};
+P.attGo=()=>{if(!AHI)return;const o=AHI;AHI=null;const prev=o.plans.map(p=>({s:p.s,hist:JSON.parse(JSON.stringify(p.s.hist||[])),since:p.s.since,lastSeen:p.s.lastSeen}));const pLen=D.promo.length,ids=new Set();
+  for(const p of o.plans){const s=p.s;D.A.push(...p.add);p.add.forEach(a=>ids.add(a.id));
+    if(!p.kh&&p.add.length&&(s.hist||[]).length<=1){const f0=p.add.reduce((m,a)=>a.ts<m?a.ts:m,"9").slice(0,10);if(!s.since||f0<s.since){s.since=f0;if(s.hist&&s.hist[0])s.hist[0].date=f0}}
+    else if(p.H.length){s.hist=p.H.map(h=>({belt:h.belt,date:h.date}));const L=s.hist[s.hist.length-1];if(L.belt===s.belt)s.since=L.date;
+      p.H.slice(1).forEach(h=>{if(!D.promo.some(x=>x.sid===s.id&&x.belt===h.belt))D.promo.push({sid:s.id,date:h.date,belt:h.belt})});
+      if(p.mids.length)s.mids=p.mids}
+    const lv=p.add.reduce((m,a)=>a.ts>m?a.ts:m,"");if(lv&&lv.slice(0,10)>(s.lastSeen||""))s.lastSeen=lv.slice(0,10);
+    logH(s,`Attendance history imported (${p.ksN} Kicksite · ${p.mkN} Master K)`)}
+  save();closeSheet();render();
+  toast(`Imported ${(o.nKs+o.nMk).toLocaleString()} classes for ${o.plans.length} students.`,()=>{D.A=D.A.filter(a=>!ids.has(a.id));D.promo.splice(pLen);prev.forEach(x=>{x.s.hist=x.hist;x.s.since=x.since;x.s.lastSeen=x.lastSeen});save();render()});
+  setTimeout(()=>attSummary(o.plans.map(p=>p.s.id)),400)};
+function attSummary(sids){const S=sids?D.S.filter(s=>sids.includes(s.id)):ACT();const act=S.filter(s=>stat(s)==="active"&&canTest(s));const by={};act.forEach(s=>(by[s.prog]=by[s.prog]||[]).push(s));
+  const order=D.cfg.programs.map(p=>p.name);const ks=Object.keys(by).sort((a,b)=>order.indexOf(a)-order.indexOf(b));
+  sheet(`<div class="ch"><h2>Classes since last belt test</h2><button class="btn sm" data-sx>Close</button></div>
+  ${ks.map(k=>{const L=by[k].sort((a,b)=>sinceCount(b)-sinceCount(a));const ds={};L.forEach(s=>ds[s.since]=(ds[s.since]||0)+1);const top=Object.entries(ds).sort((a,b)=>b[1]-a[1])[0];const avg=Math.round(L.reduce((m,s)=>m+sinceCount(s),0)/L.length);
+    return `<details class="card" style="margin:0 0 8px"><summary style="cursor:pointer;display:flex;gap:8px;align-items:center"><span class="dot" style="background:${prog(k).color}"></span><b>${esc(k)}</b><span class="mut sm">· ${L.length} students · avg ${avg} classes${top?` · most since ${dLong(top[0])}`:""}</span></summary>
+    <div class="list">${L.map(s=>`<div class="li rowb" data-a="openStudent" data-id="${s.id}">${sw(s.belt)}<div class="t"><b>${esc(name(s))}</b><small>${bName(s.belt)} · since ${dLong(s.since)}${(s.hist||[]).length<=1?" · no test yet":""}</small></div><b>${sinceCount(s)} / ${reqOf(s)}</b></div>`).join("")}</div></details>`}).join("")||'<p class="empty">No students.</p>'}`)}
+P.attSum=()=>attSummary();
 /* ================= TIME CLOCK (staff) ================= */
 const SH=()=>D.shifts||(D.shifts=[]);
 const tcMe=()=>me()?.id||"local",tcName=id=>{const m=TEAM().find(x=>x.id===id);return m?(m.name||m.email):id==="local"?"You":"Former staff"};
@@ -2804,6 +2879,7 @@ V.settings=()=>{const cnt=(k,v)=>k==="programs"?D.S.filter(s=>s.prog===v).length
     <p class="mut sm" style="margin:0">“Sends from” is just a reminder here — the real sender is set in the Firebase extension.</p>
     ${mailLive()?'<button class="btn" data-a="mailTest">Send me a test email</button>':""}</div></div>
   <div class="card"><div class="ch"><h2>Import from Kicksite</h2></div><p class="mut sm" style="margin:-4px 0 10px">In Kicksite, export People as CSV, then choose the file here. You’ll see a preview before anything changes.</p><label class="btn" style="cursor:pointer">Choose Kicksite CSV…<input type="file" accept=".csv,text/csv" data-ch="ksFile" hidden></label></div>
+  <div class="card"><div class="ch"><h2>Import attendance history</h2></div><p class="mut sm" style="margin:-4px 0 10px">Brings past classes from Kicksite and Master K into each student, with the belt they had that day, and rebuilds belt test dates. Students who aren’t here are skipped. You’ll see a preview first.</p><label class="btn" style="cursor:pointer">Choose history file…<input type="file" accept=".json,application/json" data-ch="attFile" hidden></label></div>
   ${listCard("programs")}${listCard("mems")}${listCard("groups")}${listCard("sources")}<div class="card"><div class="ch"><h2>Agreements</h2></div><p class="mut sm" style="margin:0">Agreement templates now live on the <a href="#agreements">Agreements</a> page.</p></div>
   </div><div class="col">
   <div class="card"><div class="ch"><h2>Belts</h2><button class="btn sm" data-a="beltEd">Edit</button></div><div class="bstrip">${BL().map(b=>`<span title="${esc(b.name)}" style="background:${bBg(b.id)}"></span>`).join("")}</div><p class="mut sm" style="margin:8px 0 0">${BL().length} belts · ${esc(BL()[0]?.name||"")} → ${esc(BL()[BL().length-1]?.name||"")}. Change the order, colors and classes needed for each belt.</p></div>
@@ -3439,7 +3515,7 @@ function ptAssign(s){const em=ptEmails(s);if(!s.pfam){const sib=D.S.find(x=>x.pf
 const ptQ=s=>new URLSearchParams({s:s.id,n:name(s),pn:s.parent||"",e:s.email||"",ph:s.phone||""}).toString();
 function ptData(fid){const K=ptKids(fid),t=today(),emails=[...new Set(K.flatMap(ptEmails))];
   const kid=s=>{const b=bOf(s.belt),nb=bNext(s.belt),days=[];for(let i=0;i<7;i++){const d=addDays(t,i);classesOn(d).filter(c=>cProgs(c).includes(s.prog)).forEach(c=>days.push({d,t:c.start,e:c.end,n:cName(c)}))}
-    const att=[...new Set(D.A.filter(a=>a.sid===s.id&&a.ts.slice(0,10)>=addDays(t,-120)).map(a=>a.ts.slice(0,10)))].sort().reverse();
+    const att=[...new Set(attOf(s.id).filter(a=>a.ts.slice(0,10)>=addDays(t,-120)).map(a=>a.ts.slice(0,10)))].sort().reverse();
     const fz=s.freeze&&!s.freeze.ended&&(s.freeze.started||s.freeze.from>t)?{from:s.freeze.from,to:s.freeze.to||""}:null;
     const pg=k=>{const p=tplPage(k);return p?BK_SITE+"#p-"+p.id+"?"+ptQ(s):""};
     const mm=memOf(s),mb=mDue(mm);
@@ -3704,7 +3780,7 @@ function listenCol(k,c){return FB.fs.onSnapshot(FB.fs.collection(FB.db,c),snap=>
     snap.docChanges().forEach(x=>{const id=x.doc.id;const arr=D[k]||(D[k]=[]);
       if(x.type==="removed"){delete base[id];const i=arr.findIndex(r=>r.id===id);if(i>=0){arr.splice(i,1);ch=true}return}
       const j=x.doc.data().j;if(base[id]===j)return;base[id]=j;let r;try{r=JSON.parse(j)}catch(e){return}const i=arr.findIndex(y=>y.id===id);if(c==="meetings"&&i>=0&&typeof mtMerge==="function"){r=mtMerge(arr[i],r);if(JSON.stringify(r)!==j)CS.rePush=1}if(i>=0)arr[i]=r;else arr.push(r);ch=true});
-    CS.loaded.add(c);if(ch){if(c==="submissions")autoLeads();if(c==="submissions"||c==="students")autoReq();if((c==="meetings"||c==="presence")&&typeof mtLive==="function")mtLive();if(CS.rePush){CS.rePush=0;cloudSave()}remoteChanged()}cloudStep()},err=>{CS.loaded.add(c);cloudStep()})}
+    CS.loaded.add(c);if(ch){AIX=null;if(c==="submissions")autoLeads();if(c==="submissions"||c==="students")autoReq();if((c==="meetings"||c==="presence")&&typeof mtLive==="function")mtLive();if(CS.rePush){CS.rePush=0;cloudSave()}remoteChanged()}cloudStep()},err=>{CS.loaded.add(c);cloudStep()})}
 function teamMirror(){D.team=[...Object.entries(CS.staffDocs).map(([id,x])=>Object.assign({id},x)),...Object.entries(CS.invites).map(([id,x])=>({id:"inv-"+id,token:id,name:x.name||"",email:x.email,role:x.role,pos:x.pos||"",acc:x.acc||null,status:"invited",invited:x.invited,by:x.by}))]}
 function autoLeads(){if(!CS.staff)return;let n=0;(D.subs||[]).forEach(s=>{const f=formOf(s.formId);if(f&&f.toLead&&!s.leadId&&!s.leadDone){toLead(s);s.leadDone=1;n++}
     if(f&&f.alert&&!s.notified&&isBossRole()&&s.at>=addDays(today(),-3)){s.notified=1;n++;const nm=(s.vals.n||"").trim()||"A family";staffMail(ownerMails(),`${f.title} · ${nm}`,`<p><b>${esc(nm)}</b> sent a <b>${esc(f.title)}</b>.</p><p>${f.fields.filter(q=>q.id!=="n"&&s.vals[q.id]&&q.type!=="sig"&&q.type!=="file").map(q=>`${esc(q.label)}: <b>${esc(s.vals[q.id])}</b>`).join("<br>")}</p><p>Open Lead Capture → Forms → ${esc(f.title)} to see the signature and files.</p>`,"#forms")}});if(n)save()}
