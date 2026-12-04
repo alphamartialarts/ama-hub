@@ -148,10 +148,28 @@ async function mailOut(id, to, subject, inner) { if (!to) return; await db.doc(`
 async function deskStaff() { const q = await db.collection("staff").where("status", "==", "active").get(); return q.docs.filter((d) => ["owner", "manager", "desk"].includes(d.data().role)).map((d) => d.id); }
 const first = (n) => esc(String(n || "").trim().split(/\s+/)[0] || "there");
 
+
+/* ---- Automations (settings in "autos", written by AMA Hub) ---- */
+const fillT = (s, v) => String(s || "").replace(/\{(\w+)\}/g, (m, k) => (v[k] != null ? esc(v[k]) : m));
+const bodyHTML = (b, v) => fillT(b, v).split(/\n{2,}/).map((p) => `<p>${p.replace(/\n/g, "<br>")}</p>`).join("");
+const subT = (s, v) => String(s || "").replace(/\{(\w+)\}/g, (m, k) => (v[k] != null ? v[k] : m));
+async function getAuto(k) { try { const d = await db.doc(`autos/${k}`).get(); return d.exists ? JSON.parse(d.data().j) : null; } catch (e) { return null; } }
+async function readCol(c) { const q = await db.collection(c).get(); const out = []; q.forEach((d) => { try { out.push(JSON.parse(d.data().j)); } catch (e) {} }); return out; }
+async function once(key) { try { await db.doc(`autolog/${key}`).create({ at: new Date().toISOString() }); return true; } catch (e) { return false; } }
+const laNow = () => new Date(new Date().toLocaleString("en-US", { timeZone: "America/Los_Angeles" }));
+const ymdOf = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+const addD = (s, n) => { const d = new Date(s + "T12:00:00"); d.setDate(d.getDate() + n); return ymdOf(d); };
+const firstName = (n) => String(n || "").trim().split(/\s+/)[0] || "";
+
 exports.bookingNew = onDocumentCreated({ document: "bookings/{id}", region: REGION }, async (ev) => {
   const b = ev.data && ev.data.data(); if (!b || b.status !== "booked") return; const id = ev.params.id;
-  await mailOut(`bk_${id}`, b.email, `Booked: ${b.tname} · ${dLong(b.date)} at ${t12(b.start)}`,
-    `<p>Hi ${first(b.parent)},</p><p>You’re booked! Here are the details for <b>${esc(b.kid)}</b>’s ${esc(b.tname.toLowerCase())}:</p>${when(b)}${btn(SITE + "#bm-" + id, "Change or cancel")}<p>See you soon!<br>Alpha Martial Arts</p>`);
+  let lead = b.type === "trial"; try { const c = await db.doc("bookcfg/main").get(); if (c.exists) { const t = (JSON.parse(c.data().j).types || []).find((x) => x.id === b.type); if (t) lead = !!t.lead; } } catch (e) {}
+  const a = await getAuto(lead ? "trial_booked" : "appt_booked"), v = { first_name: firstName(b.kid), parent_name: firstName(b.parent) || "there", booking: b.tname, date: dLong(b.date), time: t12(b.start) };
+  if (!(a && a.on === false)) {
+    const sub = a ? subT(a.sub, v) : `Booked: ${b.tname} · ${dLong(b.date)} at ${t12(b.start)}`;
+    const intro = a ? bodyHTML(a.body, v) : `<p>Hi ${first(b.parent)},</p><p>You’re booked! Here are the details for <b>${esc(b.kid)}</b>’s ${esc(b.tname.toLowerCase())}:</p>`;
+    await mailOut(`bk_${id}`, b.email, sub, `${intro}${when(b)}${btn(SITE + "#bm-" + id, "Change or cancel")}${a ? "" : "<p>See you soon!<br>Alpha Martial Arts</p>"}`);
+  }
   await pushTo(await deskStaff(), { title: `📅 New booking · ${b.tname}`, body: `${b.kid} · ${new Date(b.date + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })} ${t12(b.start)}`, k: "h:booking" });
 });
 
@@ -166,10 +184,47 @@ exports.bookingChange = onDocumentWritten({ document: "bookings/{id}", region: R
 
 const { onSchedule } = require("firebase-functions/v2/scheduler");
 exports.bookingRemind = onSchedule({ schedule: "every day 10:00", timeZone: "America/Los_Angeles", region: REGION }, async () => {
-  const now = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Los_Angeles" })); now.setDate(now.getDate() + 1);
-  const tmr = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0") + "-" + String(now.getDate()).padStart(2, "0");
+  const a = await getAuto("remind"); if (a && a.on === false) return;
+  const tmr = addD(ymdOf(laNow()), 1);
   const q = await db.collection("bookings").where("date", "==", tmr).get();
   for (const d of q.docs) { const b = d.data(); if (b.status !== "booked" || b.rem) continue;
-    await mailOut(`bkr_${d.id}`, b.email, `Reminder: ${b.tname} tomorrow at ${t12(b.start)}`, `<p>Hi ${first(b.parent)},</p><p>Just a reminder — <b>${esc(b.kid)}</b> has a ${esc(b.tname.toLowerCase())} tomorrow:</p>${when(b)}${btn(SITE + "#bm-" + d.id, "Change or cancel")}<p>See you tomorrow!<br>Alpha Martial Arts</p>`);
+    const v = { first_name: firstName(b.kid), parent_name: firstName(b.parent) || "there", booking: b.tname, date: dLong(b.date), time: t12(b.start) };
+    const sub = a ? subT(a.sub, v) : `Reminder: ${b.tname} tomorrow at ${t12(b.start)}`;
+    const intro = a ? bodyHTML(a.body, v) : `<p>Hi ${first(b.parent)},</p><p>Just a reminder — <b>${esc(b.kid)}</b> has a ${esc(b.tname.toLowerCase())} tomorrow:</p>`;
+    await mailOut(`bkr_${d.id}`, b.email, sub, `${intro}${when(b)}${btn(SITE + "#bm-" + d.id, "Change or cancel")}`);
     await d.ref.update({ rem: 1 }); }
+});
+
+exports.autoInquiry = onDocumentCreated({ document: "submissions/{id}", region: REGION }, async (ev) => {
+  let sub; try { sub = JSON.parse(ev.data.data().j); } catch (e) { return; }
+  const a = await getAuto("inquiry"); if (!a || !a.on) return;
+  let f; try { f = JSON.parse((await db.doc(`forms/${sub.formId}`).get()).data().j); } catch (e) { return; }
+  if (!f || !f.toLead || f.kind === "fam") return;
+  const val = (pred) => { const q = (f.fields || []).find(pred); return q ? (sub.vals || {})[q.id] || "" : ""; };
+  const email = val((q) => q.type === "email"); if (!email) return;
+  const v = { first_name: firstName(val((q) => q.type === "name")), parent_name: firstName(val((q) => /parent|guardian/i.test(q.label))) || "there", trial_link: SITE + "#bk-trial" };
+  if (await once(`inq_${ev.params.id}`)) await mailOut(`inq_${ev.params.id}`, email, subT(a.sub, v), bodyHTML(a.body, v));
+});
+
+exports.autoRun = onSchedule({ schedule: "every 1 hours", timeZone: "America/Los_Angeles", region: REGION, timeoutSeconds: 300 }, async () => {
+  const now = laNow(), hour = now.getHours(), today = ymdOf(now), yest = addD(today, -1);
+  const autos = {}; (await readCol("autos")).forEach((a) => { if (a && a.id) autos[a.id] = a; });
+  const due = (k) => autos[k] && autos[k].on && +autos[k].hour === hour;
+  if (!["birthday", "welcome", "promoted", "absent", "trial_after"].some(due)) return;
+  const send = async (k, key, to, v) => { if (!to) return; if (await once(key)) await mailOut(key, to, subT(autos[k].sub, v), bodyHTML(autos[k].body, v)); };
+  let S = null, belts = {};
+  if (["birthday", "welcome", "promoted", "absent"].some(due)) {
+    S = (await readCol("students")).filter((s) => s && s.status !== "inactive" && s.email && !/staff|alpha one/i.test(s.prog || ""));
+    try { const c = JSON.parse((await db.doc("config/main").get()).data().j); (c.belts || (c.cfg && c.cfg.belts) || []).forEach((b) => (belts[b.id] = b.name)); } catch (e) {}
+  }
+  const V = (s) => ({ first_name: s.first || "", parent_name: firstName(s.parent) || "there" });
+  if (due("birthday")) for (const s of S) if (s.status === "active" && s.dob && s.dob.slice(5, 10) === today.slice(5)) await send("birthday", `bday_${s.id}_${today.slice(0, 4)}`, s.email, V(s));
+  if (due("welcome")) for (const s of S) if (s.status === "active" && s.joined && s.joined >= yest && s.joined <= today) await send("welcome", `welcome_${s.id}`, s.email, V(s));
+  if (due("promoted")) for (const s of S) { const h = (s.hist || []).slice(-1)[0]; if (s.status === "active" && h && (s.hist || []).length > 1 && h.date >= addD(today, -3) && h.date < today) await send("promoted", `promo_${s.id}_${h.date}`, s.email, Object.assign(V(s), { belt: belts[h.belt] || "new" })); }
+  if (due("absent")) {
+    const last = {}; (await readCol("attendance")).forEach((x) => { if (x && x.sid && x.ts && (!last[x.sid] || x.ts > last[x.sid])) last[x.sid] = x.ts; });
+    const n = +autos.absent.days || 14, lim = addD(today, -n), old = addD(today, -n - 30);
+    for (const s of S) { const lv = [last[s.id] || "", s.lastSeen || ""].sort().pop().slice(0, 10); if (s.status === "active" && lv && lv <= lim && lv > old && (s.joined || "") <= lim) await send("absent", `absent_${s.id}_${lv}`, s.email, Object.assign(V(s), { days: String(n) })); }
+  }
+  if (due("trial_after")) for (const l of await readCol("leads")) if (l && l.email && (l.trial || "").slice(0, 10) === yest && !["Enrolled", "Lost"].includes(l.status) && (l.visits || []).some((v) => (v.ts || "").slice(0, 10) === yest)) await send("trial_after", `tafter_${l.id}_${yest}`, l.email, { first_name: l.first || "", parent_name: firstName(l.parent) || "there" });
 });

@@ -1084,3 +1084,7 @@ body.chatv .page{padding-bottom:16px}
 .bkeh{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line,#eceef2)}.bkeh>b{width:40px;padding-top:8px}
 .bkarr{margin-left:auto;display:flex;gap:6px}.bkarr button{width:34px;height:34px;border-radius:50%;border:1px solid #dfe2e8;background:#fff;font-size:20px;line-height:1;cursor:pointer;color:#121318}
 @media(min-width:700px){.bkdays{flex-wrap:wrap;overflow:visible}.bkarr{display:none}}
+.sw{position:relative;display:inline-block;width:46px;height:28px;flex:0 0 auto}.sw input{opacity:0;width:0;height:0;position:absolute}.sw span{position:absolute;inset:0;background:#cfd3da;border-radius:999px;transition:.2s;cursor:pointer}.sw span:before{content:"";position:absolute;width:22px;height:22px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s;box-shadow:0 1px 3px #0003}.sw input:checked+span{background:#137a3e}.sw input:checked+span:before{transform:translateX(18px)}
+.auli{padding:12px 4px;align-items:center;gap:12px}
+.aupv{border:1px solid var(--line,#e4e6eb);border-radius:12px;overflow:hidden}.aupvs{padding:10px 14px;font-weight:700;border-bottom:1px solid var(--line,#e4e6eb);background:var(--bg2,#f7f8fa)}.aupv>div:last-child{padding:0!important}
+.auhit{display:flex;align-items:center;gap:12px;flex:1;min-width:0;cursor:pointer}

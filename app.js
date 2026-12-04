@@ -194,7 +194,7 @@ addEventListener("hashchange",route);
 
 /* ================= render dispatcher ================= */
 const V={};
-function render(){if(/^s-/.test(location.hash.slice(1)))return;kCamStop();const [title,html,act]=V[view]();$("#title").textContent=title;$("#topAct").innerHTML=act||"";$("#page").innerHTML=html;if(view==="checkin")kRender();if(view==="messages")mInit();if(view==="account")vRender();if(view==="agreements")agPrev();document.body.classList.toggle("chatv",view==="chat");if(CH.on&&CH.me!==chMe())chStop();if(!CH.on&&(!CLOUD||(CS.ready&&CS.staff)))chStart();if(view==="chat")chMount();chFab()}
+function render(){if(/^s-/.test(location.hash.slice(1)))return;kCamStop();const [title,html,act]=V[view]();$("#title").textContent=title;$("#topAct").innerHTML=act||"";$("#page").innerHTML=html;if(view==="checkin")kRender();if(view==="messages"&&M.tab!=="auto")mInit();if(view==="account")vRender();if(view==="agreements")agPrev();document.body.classList.toggle("chatv",view==="chat");if(CH.on&&CH.me!==chMe())chStop();if(!CH.on&&(!CLOUD||(CS.ready&&CS.staff)))chStart();if(view==="chat")chMount();chFab()}
 const P={};/* page click handlers: data-a="name" */
 document.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(!b)return;const f=P[b.dataset.a];if(f){e.preventDefault();f(b.dataset,b,e)}});
 document.addEventListener("submit",e=>{const f=e.target.closest("[data-form]");if(!f)return;e.preventDefault();const h=P[f.dataset.form];if(h)h(f)});
@@ -2780,7 +2780,7 @@ function mFindR(){const box=$("#mFindR");if(!box)return;const q=(M.fq||"").trim(
   const S=D.S.filter(s=>name(s).toLowerCase().includes(q)||(s.parent||"").toLowerCase().includes(q)).slice(0,8).map(s=>["sd:"+s.id,name(s)+(stat(s)!=="active"?" · "+stat(s):"")]),L=D.L.filter(l=>l.status!=="Enrolled"&&(name(l).toLowerCase().includes(q)||(l.parent||"").toLowerCase().includes(q))).slice(0,4).map(l=>["lx:"+l.id,name(l)+" · lead"]);
   box.innerHTML=[...S,...L].map(([k,l])=>`<button data-a="mSel" data-k="${esc(k)}" aria-pressed="${M.sel.includes(k)}">${esc(l)}</button>`).join("")||'<span class="mut sm">No one by that name.</span>'}
 IN.mFind=t=>{M.fq=t.value;mFindR()};
-P.msgOne=d=>{M.sel=["sd:"+d.id];M.pick=false;closePanel();if(view==="messages")render();else location.hash="messages"};
+P.msgOne=d=>{M.tab="send";M.sel=["sd:"+d.id];M.pick=false;closePanel();if(view==="messages")render();else location.hash="messages"};
 function mInit(){$("#mSub").value=M.sub;$("#mEd").innerHTML=M.body;$("#mSmsTx").value=M.smsTx;$("#mSmsN").textContent=M.smsTx.length;$("#mSms").classList.toggle("on",M.sms);$("#mSmsT").setAttribute("aria-pressed",M.sms);$("#mLaterT").setAttribute("aria-pressed",M.later);$("#mWhen").hidden=!M.later;$("#mWhen").value=M.when;$("#mSend").textContent=M.later?"Schedule":"Send";$("#mFileN").textContent=M.file||"Attach a file";mTo();mHist()}
 IN.mSub=t=>M.sub=t.value;IN.mBody=t=>M.body=t.innerHTML;IN.mSmsTx=t=>{M.smsTx=t.value;$("#mSmsN").textContent=t.value.length};IN.mWhen=t=>M.when=t.value;
 IN.mFile=t=>{const f=t.files[0];if(f&&f.size>10*1024*1024){t.value="";return toast("Files must be under 10 MB.")}M.fileObj=f||null;M.file=f?f.name:"";$("#mFileN").textContent=M.file||"Attach a file"};
@@ -3281,6 +3281,53 @@ P.bkLGo=async d=>{const l=lead(d.id),t=bkType(d.t),u=bkLeadLink(d.t,l),pf=(l.par
   try{if(CLOUD)await FB.fs.setDoc(fdoc("outbox","bk_"+l.id+"_"+Date.now()),{to:l.email,replyTo:D.cfg.replyTo||"info@amatkdo.com",message:{subject:`Alpha Martial Arts · Book ${l.first}’s ${t.name}`,html:mailHTML({body},null)},by:CS.user?.uid||"",at:nowTs()})}catch(e){return toast("Couldn’t send the email.")}
   (l.sent||(l.sent=[])).push({k:"bk:"+t.id,at:nowTs()});save();closeSheet();toast(`Sent to ${l.email}.`)};
 
+/* ==== Automations (automatic emails) — the server sends them; settings live in "autos" ==== */
+const AUTOT=[
+ {k:"inquiry",ic:"📝",l:"Inquiry form sent",to:"lead",when:"now",d:"Right after a family fills out a Lead Capture form.",sub:"Thanks for reaching out, {parent_name}!",body:"Hi {parent_name},\n\nThank you for your interest in Alpha Martial Arts! We got your message about {first_name} and will call you within one day to find a good time for a free trial class.\n\nWant to pick a time now? Book here: {trial_link}\n\nSee you soon!\nAlpha Martial Arts"},
+ {k:"trial_booked",ic:"🥋",l:"Trial class booked",to:"lead",when:"now",d:"Right after someone books a free trial. The date, time and a change/cancel button are added below your message.",sub:"You’re booked! {first_name}’s free trial class",body:"Hi {parent_name},\n\nWe can’t wait to meet {first_name}! Please arrive 10 minutes early and wear comfortable clothes — no uniform needed. Bring a water bottle.\n\nSee you soon!\nAlpha Martial Arts"},
+ {k:"appt_booked",ic:"⭐",l:"Private / Boost booked",to:"student",when:"now",d:"Right after a student books a private or boost class. Date, time and buttons are added below.",sub:"Booked: {booking} for {first_name}",body:"Hi {parent_name},\n\nYou’re all set! Here are the details for {first_name}’s {booking}.\n\nSee you soon!\nAlpha Martial Arts"},
+ {k:"remind",ic:"⏰",l:"Day-before reminder",to:"both",when:"fixed",fixed:"10:00 AM the day before",d:"For every booking (trial, private, boost). Date, time and buttons are added below.",sub:"Reminder: {booking} tomorrow at {time}",body:"Hi {parent_name},\n\nJust a reminder — {first_name} has a {booking} tomorrow.\n\nSee you tomorrow!\nAlpha Martial Arts"},
+ {k:"trial_after",ic:"💬",l:"After the trial",to:"lead",when:"hour",days:1,d:"The day after a trial class, for leads who haven’t enrolled yet.",sub:"How did {first_name} like class?",body:"Hi {parent_name},\n\nThank you for bringing {first_name} to Alpha yesterday! We hope {first_name} had fun.\n\nIf you have any questions about our programs or would like to sign up, just reply to this email or call us at (925) 895-9337.\n\nAlpha Martial Arts"},
+ {k:"welcome",ic:"🎉",l:"Welcome new student",to:"student",when:"hour",d:"The day a new student is added.",sub:"Welcome to the Alpha family, {first_name}!",body:"Hi {parent_name},\n\nWelcome to Alpha Martial Arts! We’re so excited to have {first_name} with us.\n\nA few tips for the first weeks:\n• Arrive 5–10 minutes early\n• Bring a water bottle\n• Ask us anything — we’re here to help\n\nSee you on the mat!\nAlpha Martial Arts"},
+ {k:"birthday",ic:"🎂",l:"Birthday",to:"student",when:"hour",d:"On the student’s birthday.",sub:"Happy birthday, {first_name}! 🎉",body:"Hi {first_name},\n\nHappy birthday from all of us at Alpha Martial Arts! We hope you have an amazing day. 🎂🥋\n\nAlpha Martial Arts"},
+ {k:"promoted",ic:"🥋",l:"Belt promotion",to:"student",when:"hour",d:"The day after a student gets a new belt.",sub:"Congratulations on your new belt, {first_name}!",body:"Hi {parent_name},\n\nCongratulations! {first_name} earned the {belt} belt. We’re so proud of all the hard work.\n\nKeep it up!\nAlpha Martial Arts"},
+ {k:"absent",ic:"👋",l:"We miss you",to:"student",when:"hour",days:14,dlab:"days without a class",d:"When an active student hasn’t come to class for a while. Sent once each time.",sub:"We miss you, {first_name}!",body:"Hi {parent_name},\n\nWe haven’t seen {first_name} in class for a little while and wanted to check in. Is everything okay?\n\nIf schedules are tricky, we’re happy to help find a class time that works. Just reply to this email.\n\nHope to see you soon!\nAlpha Martial Arts"}];
+const autoOf=k=>(D.autos||[]).find(a=>a.id===k);
+const autoGet=k=>{const t=AUTOT.find(x=>x.k===k),a=autoOf(k);return Object.assign({id:k,on:["trial_booked","appt_booked","remind"].includes(k),sub:t.sub,body:t.body,hour:9,days:t.days||0},a||{})};
+const AU={ed:null};
+const autoWhen=(t,a)=>t.when==="now"?"Right away":t.when==="fixed"?t.fixed:`${t.days&&t.k!=="absent"?"Next day":t.k==="absent"?`After ${a.days} days away`:"That day"} · ${t12(String(a.hour).padStart(2,"0")+":00")}`;
+const autoSample={first_name:"Mia",parent_name:"Jenny",date:"Tuesday, December 8",time:"3:30 PM",booking:"Private Class",belt:"Blue",days:"14",trial_link:BK_SITE+"#bk-trial"};
+const autoFill=(s,v)=>String(s||"").replace(/\{(\w+)\}/g,(m,k)=>v[k]!=null?v[k]:m);
+const autoHTML=b=>String(b||"").split(/\n{2,}/).map(p=>`<p>${esc(p).replace(/\n/g,"<br>")}</p>`).join("");
+function autoView(seg){const L=AUTOT.map(t=>{const a=autoGet(t.k);return `<div class="li auli"><div class="auhit lib" data-a="auEd" data-k="${t.k}"><span class="bki">${t.ic}</span><div class="t"><b>${esc(t.l)}</b><small>${esc(autoWhen(t,a))} · to ${t.to==="lead"?"new families":t.to==="both"?"everyone who booked":"student families"}</small></div></div>${isBoss()?`<label class="sw"><input type="checkbox" data-ch="auOn" data-k="${t.k}" ${a.on?"checked":""}><span></span></label>`:`<span class="tag ${a.on?"g":"n"}">${a.on?"On":"Off"}</span>`}</div>`}).join("");
+  return ["Communication",`${seg}<p class="mut" style="margin:0 0 12px">These emails go out by themselves. Tap one to change the words or the time.${mailLive()?"":" <b>Email sending isn’t connected yet</b> — they’ll start once it is."}</p><div class="card" style="padding:4px 14px"><div class="list">${L}</div></div>
+  <p class="mut sm" style="margin-top:10px">Use {first_name} (student), {parent_name}, and on bookings {booking}, {date}, {time}. Families get each email once.</p>`]}
+function autoEd(seg){const t=AUTOT.find(x=>x.k===AU.ed),a=AU.a;
+  return ["Communication",`${seg}<div class="row" style="margin-bottom:12px"><button class="btn sm" data-a="auBack">‹ Automations</button></div><div class="grid2"><div class="col">
+  <div class="card form"><div class="ch" style="margin:0"><h2>${t.ic} ${esc(t.l)}</h2></div><p class="mut sm" style="margin:0">${esc(t.d)}</p>
+   <label class="chk"><input type="checkbox" data-ch="aueOn" ${a.on?"checked":""}> On</label>
+   ${t.when==="hour"?`<div class="two">${t.k==="absent"?`<label>Days without a class<input type="number" min="5" max="90" data-in="aueDays" value="${a.days}"></label>`:""}<label>Send at<select data-ch="aueHour">${[7,8,9,10,11,12,13,14,15,16,17,18,19].map(h=>`<option value="${h}" ${+a.hour===h?"selected":""}>${t12(String(h).padStart(2,"0")+":00")}</option>`).join("")}</select></label></div>`:`<p class="sm" style="margin:0"><b>When:</b> ${esc(autoWhen(t,a))}</p>`}
+   <label>Subject<input data-in="aueSub" value="${esc(a.sub)}" maxlength="150"></label>
+   <label>Message<textarea data-in="aueBody" style="min-height:220px">${esc(a.body)}</textarea></label>
+   <div class="row" style="gap:6px;flex-wrap:wrap">${["{first_name}","{parent_name}",...(t.k.includes("book")||t.k==="remind"?["{booking}","{date}","{time}"]:[]),...(t.k==="promoted"?["{belt}"]:[]),...(t.k==="inquiry"?["{trial_link}"]:[])].map(x=>`<button class="tag2" data-a="aueTag" data-t="${x}">+ ${x}</button>`).join("")}</div></div>
+  <div class="row"><button class="btn" data-a="auBack">Cancel</button><button class="btn" data-a="auReset">Reset words</button><button class="btn" data-a="auTest">Send me a test</button><button class="btn pri sp" data-a="auSave">Save</button></div></div>
+  <div class="col"><div class="card"><div class="ch"><h2>Preview</h2></div><div id="auPrev">${autoPrev()}</div></div></div></div>`]}
+function autoPrev(){const t=AUTOT.find(x=>x.k===AU.ed),a=AU.a,bk=t.k.includes("book")||t.k==="remind";return `<div class="aupv"><div class="aupvs">${esc(autoFill(a.sub,autoSample))}</div>${mailHTML({body:autoHTML(autoFill(a.body,autoSample))+(bk?`<p style="font-size:17px"><b>${autoSample.date}</b><br>3:30 – 4:10 PM<br><span style="color:#646a78">Alpha Martial Arts · 1919 2nd St, Livermore</span></p><p style="text-align:center"><span style="background:#121318;color:#fff;padding:10px 18px;border-radius:10px;font-weight:bold;display:inline-block">Change or cancel</span></p>`:"")},null)}</div>`}
+const auRe=()=>{const e=$("#auPrev");if(e)e.innerHTML=autoPrev()};
+P.auEd=d=>{AU.ed=d.k;AU.a=JSON.parse(JSON.stringify(autoGet(d.k)));render();scrollTo(0,0)};
+P.auBack=()=>{AU.ed=null;render()};
+IN.aueOn=x=>AU.a.on=x.checked;IN.aueHour=x=>AU.a.hour=+x.value;IN.aueDays=x=>AU.a.days=Math.max(5,+x.value||14);
+IN.aueSub=x=>{AU.a.sub=x.value;auRe()};IN.aueBody=x=>{AU.a.body=x.value;auRe()};
+P.aueTag=d=>{const ta=document.querySelector("[data-in=aueBody]"),p=ta.selectionStart??ta.value.length;ta.value=ta.value.slice(0,p)+d.t+ta.value.slice(ta.selectionEnd??p);AU.a.body=ta.value;ta.focus();ta.selectionStart=ta.selectionEnd=p+d.t.length;auRe()};
+const autoPut=a=>{if(!D.autos)D.autos=[];const i=D.autos.findIndex(x=>x.id===a.id);if(i>=0)D.autos[i]=a;else D.autos.push(a);save()};
+P.auSave=()=>{const a=AU.a;if(!a.sub.trim()||!a.body.trim())return toast("Please add a subject and a message.");autoPut(a);AU.ed=null;render();toast("Saved.")};
+P.auReset=()=>{const t=AUTOT.find(x=>x.k===AU.ed);AU.a.sub=t.sub;AU.a.body=t.body;render()};
+IN.auOn=x=>{const a=autoGet(x.dataset.k);a.on=x.checked;autoPut(a);toast(`${AUTOT.find(t=>t.k===a.id).l}: ${a.on?"on":"off"}`)};
+P.auTest=async()=>{const a=AU.a,to=(me()&&me().email)||CS.user?.email;if(!CLOUD||!to)return toast("Test emails work in the live app.");
+  try{await FB.fs.setDoc(fdoc("outbox","autotest_"+Date.now()),{to,replyTo:D.cfg.replyTo||"info@amatkdo.com",message:{subject:"[Test] "+autoFill(a.sub,autoSample),html:mailHTML({body:autoHTML(autoFill(a.body,autoSample))},null)},by:CS.user?.uid||"",at:nowTs()});toast("Test sent to "+to+".")}catch(e){toast("Couldn’t send the test.")}};
+const vMsg0=V.messages;V.messages=()=>{const seg=`<div class="seg" style="margin-bottom:14px"><button data-a="mTab" data-t="send" aria-pressed="${M.tab!=="auto"}">✉️ Send</button><button data-a="mTab" data-t="auto" aria-pressed="${M.tab==="auto"}">⚡ Automations</button></div>`;if(M.tab==="auto")return AU.ed?autoEd(seg):autoView(seg);const r=vMsg0();r[1]=seg+r[1];return r};
+P.mTab=d=>{M.tab=d.t;AU.ed=null;render();scrollTo(0,0)};
+
 /* ---- landing page editor ---- */
 P.newPage=()=>{FO.edit={kind:"page",x:{id:"",title:"",status:"active",formId:D.forms[0]?.id||"",headline:"",desc:"",img:"",fee:0,agree:{on:false,text:"I give permission for my child to take part in martial arts activities."},thanks:"Thank you! We’ll be in touch soon.",redirect:"",notify:true}};render();scrollTo(0,0)};
 P.editPage=d=>{FO.edit={kind:"page",x:JSON.parse(JSON.stringify(pageOf(d.id)))};render();scrollTo(0,0)};
@@ -3374,7 +3421,7 @@ P.pubSubmit=async fm=>{const f=formOf(fm.dataset.f),p=fm.dataset.p&&pageOf(fm.da
 /* ================= start ================= */
 /* ================= CLOUD (Firebase) ================= */
 const FBV="10.12.2";
-const CC={S:"students",A:"attendance",L:"leads",E:"events",pays:"payments",promo:"promotions",mail:"mail",media:"media",forms:"forms",pages:"pages",subs:"submissions",appts:"appointments",shifts:"shifts",ao:"aone",aock:"aoneck",stk:"stasks",aop:"aopriv",sch:"sched",tor:"timeoff",evsub:"evsub",mtg:"meetings",pres:"presence",chch:"chatch",inv:"invoices",bcfg:"bookcfg"};
+const CC={S:"students",A:"attendance",L:"leads",E:"events",pays:"payments",promo:"promotions",mail:"mail",media:"media",forms:"forms",pages:"pages",subs:"submissions",appts:"appointments",shifts:"shifts",ao:"aone",aock:"aoneck",stk:"stasks",aop:"aopriv",sch:"sched",tor:"timeoff",evsub:"evsub",mtg:"meetings",pres:"presence",chch:"chatch",inv:"invoices",bcfg:"bookcfg",autos:"autos"};
 const CS={user:null,staff:null,ready:false,base:{},unsub:[],timer:0,rt:0,ownerExists:null,creating:false,pw:null,loaded:new Set(),staffDocs:{},invites:{}};
 let FB=null;
 const isBossRole=()=>["owner","manager"].includes(CS.staff?.role);
