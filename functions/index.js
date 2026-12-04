@@ -238,3 +238,17 @@ exports.autoRun = onSchedule({ schedule: "every 1 hours", timeZone: "America/Los
   }
   if (due("trial_after")) for (const l of await readCol("leads")) if (l && l.email && (l.trial || "").slice(0, 10) === yest && !["Enrolled", "Lost"].includes(l.status) && (l.visits || []).some((v) => (v.ts || "").slice(0, 10) === yest)) await send("trial_after", `tafter_${l.id}_${yest}`, l.email, { first_name: l.first || "", parent_name: firstName(l.parent) || "there" });
 });
+
+/* Family Portal: link a signed-in parent to their family using the invite code (server checks everything) */
+exports.portalClaim = onCall({ region: REGION }, async (req) => {
+  if (!req.auth) throw new HttpsError("unauthenticated", "Please sign in first.");
+  const tk = String((req.data || {}).tk || ""); if (!/^[\w-]{10,80}$/.test(tk)) throw new HttpsError("invalid-argument", "Bad invite.");
+  const ref = db.doc(`pinv/${tk}`), s = await ref.get(); if (!s.exists) throw new HttpsError("not-found", "This invite link is not valid.");
+  const v = s.data(), email = String(req.auth.token.email || "").toLowerCase();
+  if (v.used && v.usedBy !== req.auth.uid) throw new HttpsError("failed-precondition", "This invite was already used. Please sign in, or ask Alpha for a new invite.");
+  if (v.exp < Date.now()) throw new HttpsError("deadline-exceeded", "This invite expired. Please ask Alpha for a new one.");
+  if (email !== v.email) throw new HttpsError("permission-denied", `Please use ${v.email} — that’s the email Alpha invited.`);
+  await db.doc(`plink/${req.auth.uid}`).set({ fam: v.fam, email, tok: tk, at: Date.now(), last: Date.now() });
+  await ref.update({ used: true, usedBy: req.auth.uid });
+  return { ok: true, fam: v.fam };
+});
