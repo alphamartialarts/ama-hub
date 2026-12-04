@@ -72,6 +72,18 @@ service cloud.firestore {
     }
 
     // Money: owner, manager, or staff given the billing permission
+    // Online payments: written only by the payment functions (Stripe). Staff with billing access can read.
+    match /paycust/{id} {
+      allow read: if canBill();
+      allow write: if false;
+    }
+    match /payrun/{id} {
+      allow read: if canBill();
+      allow write: if false;
+    }
+    match /paylink/{id} {
+      allow read, write: if false;
+    }
     match /payments/{id} {
       allow read, delete: if canBill();
       allow create, update: if canBill() && okRecord();
