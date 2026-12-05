@@ -453,8 +453,11 @@ const kv=(rows)=>`<dl class="dl">${rows.filter(r=>r).map(([k,v])=>`<dt>${k}</dt>
 const sibsOf=s=>D.S.filter(x=>x.id!==s.id&&((x.phone&&x.phone===s.phone)||(x.fam&&x.fam===s.fam)));
 const pinned=s=>(s.cmt||[]).filter(c=>c.pin);
 const openTasks=s=>(s.tasks||[]).filter(t=>!t.done).sort((a,b)=>(a.date||"9").localeCompare(b.date||"9"));
-function studentPanel(id){if(!byId(id))return;closePanel();if(PE.open!==id)PE.ptab="overview";PE.open=id;if(view!=="people"){PE.keep=true;location.hash="people"}else{render();scrollTo(0,0)}}
-P.openStu=d=>{closeSheet();studentPanel(d.id)};P.pBack=()=>{PE.open=null;render()};P.pTab=d=>{PE.ptab=d.t;render()};
+function studentPanel(id){if(!byId(id))return;closePanel();if(PE.open!==id)PE.ptab="overview";PE.open=id;const st={stu:id};
+  if(view!=="people"){PE.keep=true;location.hash="people";setTimeout(()=>{if(PE.open===id)history.pushState(st,"","#people")},0)}
+  else{if(history.state&&history.state.stu)history.replaceState(st,"","#people");else history.pushState(st,"","#people");render();scrollTo(0,0)}}
+addEventListener("popstate",e=>{if(view==="people"&&PE.open&&!(e.state&&e.state.stu)&&location.hash==="#people"){PE.open=null;closePanel();closeSheet();render();scrollTo(0,0)}});
+P.openStu=d=>{closeSheet();studentPanel(d.id)};P.pBack=()=>{if(history.state&&history.state.stu)return history.back();PE.open=null;render()};P.pTab=d=>{PE.ptab=d.t;render()};
 /* ---- freeze / inactivate ---- */
 const DROP_R=["Moved away","Schedule conflict","Cost","Lost interest","Injury / health","Switched activity","Other"];
 const stTag=s=>stat(s)==="active"?'<span class="tag g">Active</span>':stat(s)==="frozen"?`<span class="tag b">❄ Frozen${s.freeze&&s.freeze.to?" until "+fmtD(s.freeze.to):""}</span>`:`<span class="tag n">Inactive${s.dropReason?" · "+esc(s.dropReason):""}</span>`;
