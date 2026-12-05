@@ -199,7 +199,7 @@ tr.rowb{cursor:pointer}tr.rowb:hover td{background:var(--soft)}
 .hist2 .row small{color:var(--mut);grid-column:1}
 .st{font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px;background:var(--bg)}
 .st.sent{background:#e7f6ec;color:#17693a}.st.sched{background:#e6eefb;color:#123f85}
-.sheet{position:fixed;inset:0;background:#0009;z-index:25;display:none;align-items:center;justify-content:center;padding:16px}.sheet.on{display:flex}
+.sheet{position:fixed;inset:0;background:#0009;z-index:35;display:none;align-items:center;justify-content:center;padding:16px}.sheet.on{display:flex}
 .sbox{background:var(--card);border-radius:18px;width:min(560px,100%);max-height:90vh;overflow:auto;padding:20px;display:grid;gap:12px}
 .mailprev{border:1px solid var(--line);border-radius:12px;padding:16px;background:#fff;color:#111}
 .mailprev .h{display:flex;gap:10px;align-items:center;border-bottom:3px solid var(--red);padding-bottom:10px;margin-bottom:12px}
@@ -1232,3 +1232,4 @@ body.chatv .page{padding-bottom:16px}
 .mbrep textarea{min-height:170px;resize:vertical;line-height:1.5}
 .mbrep .row{display:flex;gap:8px;align-items:center}.mbrep .sp{flex:1}
 @media(max-width:640px){.mbx>.ch>.mut{display:none}.mbx>.ch{flex-wrap:nowrap}.mbx>.ch h2{font-size:22px}}
+.lbtag{display:inline-flex;align-items:center;gap:4px;background:var(--soft);border-radius:999px;padding:3px 4px 3px 10px;font-size:12px;font-weight:600}.lbtag button{border:0;background:none;cursor:pointer;color:var(--mut);font-size:12px;padding:0 4px}

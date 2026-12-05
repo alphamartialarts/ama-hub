@@ -536,7 +536,7 @@ exports.mailList = onCall({ region: REGION, timeoutSeconds: 60, serviceAccount: 
   let q = String(d.q || "").slice(0, 400); const em = (d.emails || []).flatMap(addrs).slice(0, 20);
   if (em.length) q = `{${em.map((e) => `from:${e} to:${e} cc:${e}`).join(" ")}} ` + q;
   if (box === "unread") q += " is:unread"; if (box === "starred") q += " is:starred"; if (box === "sent") q += " in:sent";
-  const lbl = box === "inbox" || box === "families" || box === "unread" ? "&labelIds=INBOX" : "";
+  const lbl = box === "inbox" || box === "families" || box === "unread" ? "&labelIds=INBOX" : /^lb:[\w-]+$/.test(box) ? "&labelIds=" + encodeURIComponent(box.slice(3)) : "";
   const r = await gm(`threads?maxResults=${box === "families" ? 40 : 25}${lbl}${box === "all" || em.length ? "&includeSpamTrash=false" : ""}${q.trim() ? "&q=" + encodeURIComponent(q.trim()) : ""}${d.page ? "&pageToken=" + encodeURIComponent(d.page) : ""}`);
   const ids = (r.threads || []).map((t) => t.id);
   const [T, fams] = await Promise.all([Promise.all(ids.map((id) => gm(`threads/${id}?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Cc&metadataHeaders=Subject&metadataHeaders=Date`).catch(() => null))), famP]);
@@ -559,7 +559,8 @@ exports.mailThread = onCall({ region: REGION, timeoutSeconds: 60, serviceAccount
   const msgs = M.map((m) => msgOut(m, MAILBOX)); const who = new Set(); M.forEach((m) => [hdr(m, "From"), hdr(m, "To"), hdr(m, "Cc")].flatMap(addrs).forEach((a) => a !== MAILBOX && who.add(a)));
   const fam = []; who.forEach((a) => (fams[a] || []).forEach((x) => fam.some((y) => y.id === x.id) || fam.push(x)));
   const lastIn = [...msgs].reverse().find((m) => !m.mine) || msgs[msgs.length - 1] || {};
-  return { id, sub: hdr(M[0] || {}, "Subject") || "(no subject)", msgs, fam, replyTo: lastIn.mine ? (lastIn.to || "") : (hdr(M.find((m) => m.id === lastIn.id) || {}, "Reply-To") || lastIn.from || ""), star: M.some((m) => (m.labelIds || []).includes("STARRED")), inbox: M.some((m) => (m.labelIds || []).includes("INBOX")), gmail: `https://mail.google.com/mail/u/?authuser=${encodeURIComponent(MAILBOX)}#all/${id}` };
+  const lbs = [...new Set(M.flatMap((m) => m.labelIds || []))].filter((x) => /^Label_/.test(x));
+  return { id, lbs, sub: hdr(M[0] || {}, "Subject") || "(no subject)", msgs, fam, replyTo: lastIn.mine ? (lastIn.to || "") : (hdr(M.find((m) => m.id === lastIn.id) || {}, "Reply-To") || lastIn.from || ""), star: M.some((m) => (m.labelIds || []).includes("STARRED")), inbox: M.some((m) => (m.labelIds || []).includes("INBOX")), gmail: `https://mail.google.com/mail/u/?authuser=${encodeURIComponent(MAILBOX)}#all/${id}` };
 });
 
 const encH = (s) => /^[\x20-\x7e]*$/.test(s) ? s : "=?UTF-8?B?" + Buffer.from(s, "utf8").toString("base64") + "?=";
@@ -581,10 +582,28 @@ exports.mailModify = onCall({ region: REGION, serviceAccount: MAIL_SA }, async (
   if (!(await canInbox(req.auth && req.auth.uid))) throw new HttpsError("permission-denied", "No inbox access.");
   const d = req.data || {}, id = String(d.id || ""); if (!/^[\w-]+$/.test(id)) throw new HttpsError("invalid-argument", "Bad id.");
   const A = { archive: { removeLabelIds: ["INBOX"] }, inbox: { addLabelIds: ["INBOX"] }, read: { removeLabelIds: ["UNREAD"] }, unread: { addLabelIds: ["UNREAD"] }, star: { addLabelIds: ["STARRED"] }, unstar: { removeLabelIds: ["STARRED"] } };
-  if (d.act === "trash") await gm(`threads/${id}/trash`, { method: "POST" });
+  const lid = String(d.label || ""); if (/^(move|label|unlabel)$/.test(d.act) && !/^Label_[\w-]+$/.test(lid)) throw new HttpsError("invalid-argument", "Bad folder.");
+  if (d.act === "move") await gm(`threads/${id}/modify`, { method: "POST", body: JSON.stringify({ addLabelIds: [lid], removeLabelIds: ["INBOX"] }) });
+  else if (d.act === "label") await gm(`threads/${id}/modify`, { method: "POST", body: JSON.stringify({ addLabelIds: [lid] }) });
+  else if (d.act === "unlabel") await gm(`threads/${id}/modify`, { method: "POST", body: JSON.stringify({ removeLabelIds: [lid] }) });
+  else if (d.act === "trash") await gm(`threads/${id}/trash`, { method: "POST" });
   else if (A[d.act]) await gm(`threads/${id}/modify`, { method: "POST", body: JSON.stringify(A[d.act]) });
   else throw new HttpsError("invalid-argument", "Unknown action.");
   return { ok: true };
+});
+
+/* folders = Gmail labels */
+exports.mailLabels = onCall({ region: REGION, serviceAccount: MAIL_SA }, async (req) => {
+  if (!(await canInbox(req.auth && req.auth.uid))) throw new HttpsError("permission-denied", "No inbox access.");
+  const d = req.data || {};
+  if (d.create) { const name = String(d.create).trim().slice(0, 80); if (!name) throw new HttpsError("invalid-argument", "Name the folder.");
+    const r = await gm("labels", { method: "POST", body: JSON.stringify({ name, labelListVisibility: "labelShow", messageListVisibility: "show" }) }); return { label: { id: r.id, name: r.name } }; }
+  if (d.rename) { const id = String(d.rename); if (!/^Label_[\w-]+$/.test(id)) throw new HttpsError("invalid-argument", "Bad folder.");
+    const r = await gm(`labels/${id}`, { method: "PATCH", body: JSON.stringify({ name: String(d.name || "").trim().slice(0, 80) }) }); return { label: { id: r.id, name: r.name } }; }
+  if (d.remove) { const id = String(d.remove); if (!/^Label_[\w-]+$/.test(id)) throw new HttpsError("invalid-argument", "Bad folder."); await gm(`labels/${id}`, { method: "DELETE" }); return { ok: true }; }
+  const L = ((await gm("labels")).labels || []).filter((l) => l.type === "user");
+  const C = await Promise.all(L.map((l) => gm(`labels/${l.id}`).catch(() => ({}))));
+  return { labels: L.map((l, i) => ({ id: l.id, name: l.name, total: C[i].threadsTotal || 0, unread: C[i].threadsUnread || 0 })).sort((a, b) => a.name.localeCompare(b.name)) };
 });
 
 exports.mailDraft = onCall({ region: REGION, secrets: [KEY], timeoutSeconds: 120, serviceAccount: MAIL_SA }, async (req) => {
