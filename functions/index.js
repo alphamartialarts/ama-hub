@@ -473,3 +473,136 @@ exports.portalPayLink = onCall({ region: REGION }, async (req) => {
   await db.doc(`paylink/${tk}`).set({ fk: fkOf(use), email: use, exp: Date.now() + 864e5, by: "portal:" + req.auth.uid, at: Date.now() });
   return { url: FN + "payLink?t=" + tk };
 });
+
+/* ================= Inbox: info@ Gmail inside Kickly =================
+   Keyless: the functions' own service account signs a JWT (IAM signJwt) and Google Workspace
+   domain-wide delegation lets it act as the mailbox. Nothing from Gmail is stored in Firestore. */
+const MAIL_SA = "kickly-mail@ama-hub-6f6fc.iam.gserviceaccount.com", MAILBOX = "info@amatkdo.com", GSCOPE = "https://www.googleapis.com/auth/gmail.modify";
+let GTOK = { t: "", exp: 0 };
+async function canInbox(uid) {
+  if (!uid) return null; const s = await db.doc(`staff/${uid}`).get(); if (!s.exists) return null; const v = s.data(); if (v.status !== "active") return null;
+  if (v.role === "owner" || (v.acc && v.acc.role === v.role && v.acc.p && v.acc.p.inbox)) return v; return null;
+}
+async function gmailToken() {
+  if (GTOK.t && Date.now() < GTOK.exp - 120000) return GTOK.t;
+  const MD = "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/", H = { "Metadata-Flavor": "Google" };
+  const sa = await (await fetch(MD + "email", { headers: H })).text();
+  const at = await (await fetch(MD + "token", { headers: H })).json();
+  const now = Math.floor(Date.now() / 1000);
+  const sj = await fetch(`https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/${encodeURIComponent(sa)}:signJwt`, { method: "POST", headers: { Authorization: "Bearer " + at.access_token, "content-type": "application/json" },
+    body: JSON.stringify({ payload: JSON.stringify({ iss: sa, sub: MAILBOX, scope: GSCOPE, aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 3600 }) }) });
+  const sjo = await sj.json(); if (!sj.ok) { console.error("signJwt", sj.status, JSON.stringify(sjo).slice(0, 400)); throw new HttpsError("failed-precondition", "not-connected:sign"); }
+  const tk = await fetch("https://oauth2.googleapis.com/token", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: sjo.signedJwt }) });
+  const tko = await tk.json(); if (!tk.ok) { console.error("gmail token", tk.status, JSON.stringify(tko).slice(0, 400)); throw new HttpsError("failed-precondition", "not-connected:delegation"); }
+  GTOK = { t: tko.access_token, exp: Date.now() + (tko.expires_in || 3600) * 1000 }; return GTOK.t;
+}
+async function gm(path, opt = {}) {
+  const r = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/" + path, Object.assign({}, opt, { headers: Object.assign({ Authorization: "Bearer " + (await gmailToken()), "content-type": "application/json" }, opt.headers || {}) }));
+  if (r.status === 204) return {}; const j = await r.json().catch(() => ({}));
+  if (!r.ok) { console.error("gmail", path, r.status, JSON.stringify(j).slice(0, 300)); if (r.status === 403 && /disabled|not been used/i.test(JSON.stringify(j))) throw new HttpsError("failed-precondition", "not-connected:api"); throw new HttpsError("internal", "Gmail error."); }
+  return j;
+}
+const hdr = (m, n) => { const h = ((m.payload || {}).headers || []).find((x) => x.name.toLowerCase() === n.toLowerCase()); return h ? h.value : ""; };
+const addrs = (s) => (String(s || "").match(/[\w.+'-]+@[\w-]+(\.[\w-]+)+/g) || []).map((x) => x.toLowerCase());
+const nameOfAddr = (s) => { const m = String(s || "").match(/^\s*"?([^"<]+?)"?\s*</); return m ? m[1].trim() : (addrs(s)[0] || ""); };
+async function famMap() {
+  const m = {}; (await readCol("students")).forEach((s) => { if (!s || !s.email) return; for (const e of addrs(s.email)) (m[e] = m[e] || []).push({ id: s.id, n: `${s.first} ${s.last || ""}`.trim(), p: s.parent || "", st: s.status || "" }); }); return m;
+}
+const b64d = (s) => Buffer.from(String(s || "").replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8");
+const b64u = (s) => Buffer.from(s, "utf8").toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+function partsOf(p, out = { text: "", html: "", att: [] }) {
+  if (!p) return out;
+  if (p.filename && p.body && (p.body.attachmentId || p.body.size)) out.att.push({ n: p.filename, size: p.body.size || 0, type: p.mimeType || "" });
+  else if (p.mimeType === "text/plain" && p.body && p.body.data && !out.text) out.text = b64d(p.body.data);
+  else if (p.mimeType === "text/html" && p.body && p.body.data && !out.html) out.html = b64d(p.body.data);
+  (p.parts || []).forEach((x) => partsOf(x, out)); return out;
+}
+const htmlText = (h) => String(h || "").replace(/<(style|script)[\s\S]*?<\/\1>/gi, "").replace(/<br\s*\/?>/gi, "\n").replace(/<\/(p|div|li|tr|h\d)>/gi, "\n").replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\n{3,}/g, "\n\n").trim();
+function cutQuote(t) {
+  const L = String(t || "").replace(/\r/g, "").split("\n"); const out = [];
+  for (let i = 0; i < L.length; i++) { const l = L[i];
+    if (/^On .{6,200}wrote:\s*$/.test(l) || (/^On .{6,200}$/.test(l) && /wrote:\s*$/.test(L[i + 1] || "")) || /^-{2,}\s*Original Message\s*-{2,}/i.test(l) || /^From: .+/.test(l) && /^(Sent|Date): /.test(L[i + 1] || "") || /님이 작성:\s*$/.test(l)) break;
+    if (/^>/.test(l)) continue; out.push(l); }
+  return out.join("\n").trim();
+}
+const msgOut = (m, mine) => { const p = partsOf(m.payload); const full = p.text || htmlText(p.html); const body = cutQuote(full) || full.slice(0, 4000);
+  return { id: m.id, from: hdr(m, "From"), fromN: nameOfAddr(hdr(m, "From")), to: hdr(m, "To"), cc: hdr(m, "Cc"), date: +m.internalDate || 0, body: body.slice(0, 20000), quoted: full.length > body.length + 20, att: p.att, mine: addrs(hdr(m, "From")).includes(mine), mid: hdr(m, "Message-ID") || hdr(m, "Message-Id"), unread: (m.labelIds || []).includes("UNREAD") }; };
+
+exports.mailList = onCall({ region: REGION, timeoutSeconds: 60, serviceAccount: MAIL_SA }, async (req) => {
+  if (!(await canInbox(req.auth && req.auth.uid))) throw new HttpsError("permission-denied", "No inbox access.");
+  const d = req.data || {}, box = d.box || "inbox", fams = await famMap();
+  let q = String(d.q || "").slice(0, 400); const em = (d.emails || []).flatMap(addrs).slice(0, 20);
+  if (em.length) q = `{${em.map((e) => `from:${e} to:${e} cc:${e}`).join(" ")}} ` + q;
+  if (box === "unread") q += " is:unread"; if (box === "starred") q += " is:starred"; if (box === "sent") q += " in:sent";
+  const lbl = box === "inbox" || box === "families" || box === "unread" ? "&labelIds=INBOX" : "";
+  const r = await gm(`threads?maxResults=${box === "families" ? 40 : 25}${lbl}${box === "all" || em.length ? "&includeSpamTrash=false" : ""}${q.trim() ? "&q=" + encodeURIComponent(q.trim()) : ""}${d.page ? "&pageToken=" + encodeURIComponent(d.page) : ""}`);
+  const ids = (r.threads || []).map((t) => t.id);
+  const T = await Promise.all(ids.map((id) => gm(`threads/${id}?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Cc&metadataHeaders=Subject&metadataHeaders=Date`).catch(() => null)));
+  let out = T.filter(Boolean).map((t) => { const M = t.messages || [], last = M[M.length - 1] || {}, firstM = M[0] || {};
+    const who = new Set(); M.forEach((m) => [hdr(m, "From"), hdr(m, "To"), hdr(m, "Cc")].flatMap(addrs).forEach((a) => a !== MAILBOX && who.add(a)));
+    const fam = []; who.forEach((a) => (fams[a] || []).forEach((x) => fam.some((y) => y.id === x.id) || fam.push(x)));
+    const lastIn = [...M].reverse().find((m) => !addrs(hdr(m, "From")).includes(MAILBOX)) || last;
+    return { id: t.id, sub: hdr(firstM, "Subject") || "(no subject)", from: nameOfAddr(hdr(lastIn, "From")), fromE: addrs(hdr(lastIn, "From"))[0] || "", snip: (last.snippet || "").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&"), date: +last.internalDate || 0, n: M.length,
+      unread: M.some((m) => (m.labelIds || []).includes("UNREAD")), star: M.some((m) => (m.labelIds || []).includes("STARRED")), inbox: M.some((m) => (m.labelIds || []).includes("INBOX")), fam: fam.slice(0, 4), mine: addrs(hdr(last, "From")).includes(MAILBOX) }; });
+  if (box === "families") out = out.filter((t) => t.fam.length);
+  let unread = 0; try { unread = (await gm("labels/INBOX")).threadsUnread || 0; } catch (e) {}
+  return { threads: out, next: r.nextPageToken || "", unread, box: MAILBOX };
+});
+
+exports.mailThread = onCall({ region: REGION, timeoutSeconds: 60, serviceAccount: MAIL_SA }, async (req) => {
+  if (!(await canInbox(req.auth && req.auth.uid))) throw new HttpsError("permission-denied", "No inbox access.");
+  const id = String((req.data || {}).id || ""); if (!/^[\w-]+$/.test(id)) throw new HttpsError("invalid-argument", "Bad id.");
+  const t = await gm(`threads/${id}?format=full`), M = t.messages || [], fams = await famMap();
+  if (M.some((m) => (m.labelIds || []).includes("UNREAD"))) await gm(`threads/${id}/modify`, { method: "POST", body: JSON.stringify({ removeLabelIds: ["UNREAD"] }) }).catch(() => {});
+  const msgs = M.map((m) => msgOut(m, MAILBOX)); const who = new Set(); M.forEach((m) => [hdr(m, "From"), hdr(m, "To"), hdr(m, "Cc")].flatMap(addrs).forEach((a) => a !== MAILBOX && who.add(a)));
+  const fam = []; who.forEach((a) => (fams[a] || []).forEach((x) => fam.some((y) => y.id === x.id) || fam.push(x)));
+  const lastIn = [...msgs].reverse().find((m) => !m.mine) || msgs[msgs.length - 1] || {};
+  return { id, sub: hdr(M[0] || {}, "Subject") || "(no subject)", msgs, fam, replyTo: lastIn.mine ? (lastIn.to || "") : (hdr(M.find((m) => m.id === lastIn.id) || {}, "Reply-To") || lastIn.from || ""), star: M.some((m) => (m.labelIds || []).includes("STARRED")), inbox: M.some((m) => (m.labelIds || []).includes("INBOX")), gmail: `https://mail.google.com/mail/u/?authuser=${encodeURIComponent(MAILBOX)}#all/${id}` };
+});
+
+const encH = (s) => /^[\x20-\x7e]*$/.test(s) ? s : "=?UTF-8?B?" + Buffer.from(s, "utf8").toString("base64") + "?=";
+exports.mailSend = onCall({ region: REGION, timeoutSeconds: 60, serviceAccount: MAIL_SA }, async (req) => {
+  const st = await canInbox(req.auth && req.auth.uid); if (!st) throw new HttpsError("permission-denied", "No inbox access.");
+  const d = req.data || {}, to = addrs(d.to).slice(0, 10), cc = addrs(d.cc).slice(0, 10), body = String(d.body || "").slice(0, 50000).trim();
+  if (!to.length) throw new HttpsError("invalid-argument", "Add who it goes to."); if (!body) throw new HttpsError("invalid-argument", "Write a message.");
+  let sub = String(d.subject || "").replace(/[\r\n]+/g, " ").slice(0, 300), inRe = "", refs = "", threadId = "";
+  if (d.threadId) { const t = await gm(`threads/${encodeURIComponent(d.threadId)}?format=metadata&metadataHeaders=Message-ID&metadataHeaders=Message-Id&metadataHeaders=References&metadataHeaders=Subject`); const M = t.messages || [], last = M[M.length - 1];
+    if (last) { inRe = hdr(last, "Message-ID") || hdr(last, "Message-Id"); refs = ((hdr(last, "References") || "") + " " + inRe).trim(); threadId = t.id; if (!sub) { const s0 = hdr(M[0], "Subject"); sub = /^re:/i.test(s0) ? s0 : "Re: " + s0; } } }
+  const html = `<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.55;color:#222">${esc(body).replace(/\n/g, "<br>")}</div>`, bnd = "kb" + Date.now().toString(36);
+  const H = [`From: "Alpha Martial Arts" <${MAILBOX}>`, `To: ${to.join(", ")}`, cc.length ? `Cc: ${cc.join(", ")}` : "", `Subject: ${encH(sub || "(no subject)")}`, inRe ? `In-Reply-To: ${inRe}` : "", refs ? `References: ${refs}` : "", "MIME-Version: 1.0", `Content-Type: multipart/alternative; boundary="${bnd}"`].filter(Boolean);
+  const raw = H.concat(["", `--${bnd}`, "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: base64", "", Buffer.from(body, "utf8").toString("base64"), `--${bnd}`, "Content-Type: text/html; charset=UTF-8", "Content-Transfer-Encoding: base64", "", Buffer.from(html, "utf8").toString("base64"), `--${bnd}--`, ""]).join("\r\n");
+  const r = await gm("messages/send", { method: "POST", body: JSON.stringify(Object.assign({ raw: b64u(raw) }, threadId ? { threadId } : {})) });
+  return { ok: true, id: r.id, threadId: r.threadId, by: st.name || "" };
+});
+
+exports.mailModify = onCall({ region: REGION, serviceAccount: MAIL_SA }, async (req) => {
+  if (!(await canInbox(req.auth && req.auth.uid))) throw new HttpsError("permission-denied", "No inbox access.");
+  const d = req.data || {}, id = String(d.id || ""); if (!/^[\w-]+$/.test(id)) throw new HttpsError("invalid-argument", "Bad id.");
+  const A = { archive: { removeLabelIds: ["INBOX"] }, inbox: { addLabelIds: ["INBOX"] }, read: { removeLabelIds: ["UNREAD"] }, unread: { addLabelIds: ["UNREAD"] }, star: { addLabelIds: ["STARRED"] }, unstar: { removeLabelIds: ["STARRED"] } };
+  if (d.act === "trash") await gm(`threads/${id}/trash`, { method: "POST" });
+  else if (A[d.act]) await gm(`threads/${id}/modify`, { method: "POST", body: JSON.stringify(A[d.act]) });
+  else throw new HttpsError("invalid-argument", "Unknown action.");
+  return { ok: true };
+});
+
+exports.mailDraft = onCall({ region: REGION, secrets: [KEY], timeoutSeconds: 120, serviceAccount: MAIL_SA }, async (req) => {
+  const st = await canInbox(req.auth && req.auth.uid); if (!st) throw new HttpsError("permission-denied", "No inbox access.");
+  if (st.role !== "owner" && st.ai !== true) throw new HttpsError("permission-denied", "AI is not turned on for this account.");
+  const d = req.data || {}, id = String(d.id || ""); if (!/^[\w-]+$/.test(id)) throw new HttpsError("invalid-argument", "Bad id.");
+  let perMonth = 20; try { const c = await db.doc("config/main").get(); if (c.exists) { const j = JSON.parse(c.data().j || "{}"); if (+j.aiMonth > 0) perMonth = +j.aiMonth; } } catch (e) {}
+  const mref = db.doc(`aiuse/${monthKey()}`), dref = db.doc(`aiuse/${dayKey()}`), ms = await mref.get(); if (((ms.data() || {}).c || 0) >= perMonth) throw new HttpsError("resource-exhausted", "Monthly AI limit reached.");
+  const t = await gm(`threads/${id}?format=full`), M = (t.messages || []).slice(-8).map((m) => msgOut(m, MAILBOX)), fams = await famMap();
+  const fam = []; M.forEach((m) => [m.from, m.to, m.cc].flatMap(addrs).forEach((a) => (fams[a] || []).forEach((x) => fam.some((y) => y.id === x.id) || fam.push(x))));
+  const convo = M.map((m) => `--- ${m.mine ? "Alpha Martial Arts (us)" : m.from} · ${new Date(m.date).toLocaleString("en-US", { timeZone: "America/Los_Angeles" })}\n${m.body.slice(0, 4000)}`).join("\n\n");
+  const sys = `You draft email replies for Alpha Martial Arts, a Taekwondo school at 1919 2nd St, Livermore, CA (phone (925) 895-9337, info@amatkdo.com). The reply is written by ${String(d.author || "the front desk").slice(0, 60)}.
+Write ONLY the reply body: start with a short greeting using the parent's first name if known (e.g. "Hi Jiyoung,"), then the answer. Do NOT add a sign-off or signature — it is added automatically.
+Warm, clear, short (usually 2–5 sentences), like a friendly instructor. Answer in the same language the parent wrote in.
+Never invent facts you don't know (dates, prices, times, policies). Where a fact is needed and isn't in the emails, put a clear blank like [date] or [price] for staff to fill in.
+${fam.length ? "Students in this family: " + fam.map((x) => x.n + (x.p ? ` (parent: ${x.p})` : "")).join("; ") + "." : ""}${d.hint ? "\nStaff note on what to say: " + String(d.hint).slice(0, 500) : ""}`;
+  const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": KEY.value(), "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    body: JSON.stringify({ model: MODEL, max_tokens: 700, system: sys, messages: [{ role: "user", content: "Email thread (oldest first):\n\n" + convo + "\n\nDraft our reply to the latest message." }] }) });
+  const out = await r.json(); if (!r.ok) { console.error("anthropic", r.status, JSON.stringify(out).slice(0, 400)); throw new HttpsError("internal", "AI service error."); }
+  const u = out.usage || {}, cost = ((u.input_tokens || 0) * PRICE.in + (u.output_tokens || 0) * PRICE.out) / 1e6, inc = admin.firestore.FieldValue.increment;
+  await Promise.all([dref.set({ c: inc(cost), n: inc(1) }, { merge: true }), mref.set({ c: inc(cost), n: inc(1) }, { merge: true }), db.doc("aiuse/total").set({ c: inc(cost), n: inc(1) }, { merge: true })]);
+  return { text: (out.content || []).filter((x) => x.type === "text").map((x) => x.text).join("\n").trim() };
+});
