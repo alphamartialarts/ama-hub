@@ -2734,7 +2734,10 @@ P.chIns=d=>{const t=$("#chTx");if(!t)return;const p=t.selectionStart;t.value=t.v
 document.addEventListener("keydown",e=>{const t=e.target;if(!t||t.id!=="chTx")return;
   if(CH.at&&!$("#chAt").hidden){if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();CH.at.i=(CH.at.i+(e.key==="ArrowDown"?1:-1)+CH.at.L.length)%CH.at.L.length;chAtUpdate(t);return}if(e.key==="Enter"||e.key==="Tab"){e.preventDefault();P.chAtPick({id:CH.at.L[CH.at.i].id});return}if(e.key==="Escape"){e.stopPropagation();$("#chAt").hidden=true;CH.at=null;return}}
   if(e.key==="Escape"&&CH.reply[t.dataset.k]){e.stopPropagation();P.chReplyX({k:t.dataset.k});return}
-  const touch=matchMedia("(pointer:coarse)").matches;if(e.key==="Enter"&&!e.shiftKey&&!touch&&!e.isComposing){e.preventDefault();P.chSend({k:t.dataset.k})}},true);
+  const touch=matchMedia("(pointer:coarse)").matches;if(e.key==="Enter"&&!e.shiftKey&&!touch){if(e.isComposing){IMEQ.id="chTx";IMEQ.k=t.dataset.k;return}e.preventDefault();P.chSend({k:t.dataset.k})}},true);
+/* Korean/Japanese/Chinese typing: Enter first finishes the word, so send right after it does — one Enter is enough */
+const IMEQ={id:"",k:""};
+document.addEventListener("compositionend",e=>{const t=e.target;if(!t||!IMEQ.id||t.id!==IMEQ.id)return;const id=IMEQ.id,k=IMEQ.k;IMEQ.id="";setTimeout(()=>{const x=$("#"+id);if(!x)return;x.value=x.value.replace(/\n$/,"");if(id==="chTx")P.chSend({k});else if(id==="aiTx")P.aiSend()},0)},true);
 document.addEventListener("paste",e=>{const t=e.target;if(!t||t.id!=="chTx")return;const fs=[...(e.clipboardData?.files||[])];if(fs.length){e.preventDefault();chPick(t.dataset.k,fs)}});
 function chDrop(f){const w=f&&f.closest(".chmain,.chmini");if(!w||w.__drop)return;w.__drop=1;w.addEventListener("dragover",e=>{if([...e.dataTransfer.types].includes("Files")){e.preventDefault();w.classList.add("drop")}});w.addEventListener("dragleave",e=>{if(!w.contains(e.relatedTarget))w.classList.remove("drop")});w.addEventListener("drop",e=>{e.preventDefault();w.classList.remove("drop");const k=w.querySelector(".chcomp")?.dataset.k;if(k&&e.dataTransfer.files.length)chPick(k,[...e.dataTransfer.files])})}
 
@@ -2901,7 +2904,7 @@ function aiMainHTML(){aiStart();const back=`<button class="chback" data-a="chBac
   <div class="qbr ai"><small>✦ Ask AI</small><button data-a="aiFill" data-q="Write an email to ">✉️ Write an email</button><button data-a="aiFill" data-q="Summarize what was said in #general in the last 2 days">🧾 Summarize a channel</button><button data-a="aiFill" data-q="Find the meeting note where we talked about ">📝 Find a meeting note</button></div></div>
   <div class="chcomp"><div class="chbox"><textarea id="aiTx" rows="1" data-in="aiTx" placeholder="Ask AMA AI…" aria-label="Ask AMA AI"></textarea><div class="chbar"><span class="chhint">✦ Uses AI · about 0.1–0.3% of the month per question</span><button class="btn pri chsend" data-a="aiSend" ${AI.busy?"disabled":""}>Ask</button></div></div></div>`}
 IN.aiTx=t=>chGrow(t);
-document.addEventListener("keydown",e=>{if(e.target&&e.target.id==="aiTx"&&e.key==="Enter"&&!e.shiftKey&&!e.isComposing&&!matchMedia("(pointer:coarse)").matches){e.preventDefault();P.aiSend()}},true);
+document.addEventListener("keydown",e=>{if(e.target&&e.target.id==="aiTx"&&e.key==="Enter"&&!e.shiftKey&&!matchMedia("(pointer:coarse)").matches){if(e.isComposing){IMEQ.id="aiTx";return}e.preventDefault();P.aiSend()}},true);
 function aiRefresh(ringOnly){const inMini=CH.mini.open&&CH.mini.k==="ai";if(!(view==="chat"&&CH.sec==="ai")&&!inMini)return;const r=$(".airing");if(r)r.outerHTML=aiRing();if(ringOnly)return;const f=$("#aiFeed");if(f){f.innerHTML=aiFeedHTML();f.scrollTop=f.scrollHeight}const b=$('[data-a="aiSend"]');if(b)b.disabled=AI.busy}
 
 /* ---------- owner settings ---------- */
