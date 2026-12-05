@@ -1705,9 +1705,121 @@ P.aoItRm=d=>{const i=AOD().findIndex(y=>y.id===d.id);if(i<0)return;const [x]=AOD
 P.aoImp=()=>{const f=document.createElement("input");f.type="file";f.accept=".json,application/json";f.onchange=()=>{const x=f.files[0];if(!x)return;const r=new FileReader();r.onload=()=>{let j;try{j=JSON.parse(r.result)}catch(e){return toast("That file couldn’t be read.")}if(j.kind!=="ama-alpha-one")return toast("That isn’t an Alpha One import file.");
   const keep=AOD().filter(y=>y.k==="staff"||(y.k==="doc"&&String(y.id).startsWith("doc")&&!String(y.id).startsWith("doc-"))),add=[{id:"teams",k:"teams",list:j.teams},{id:"training",k:"training",...j.training},...(j.src?[{id:"src",k:"src",...j.src}]:[]),...j.positions,...j.items,...j.docs,...j.staff.map(s=>({id:"hint-"+aoNorm(s.name),k:"hint",...s}))];
   D.ao=[...keep,...add];save();render();toast(`Imported ${j.positions.length} positions, ${j.items.length} checklist items and ${j.docs.length} manual pages.`)};r.readAsText(x)};f.click()};
+/* ==== KPI (Alpha One → KPI). Most numbers come from Kickly itself; staff type 3 things a day, the owner types expenses once a month. ==== */
+const KQ={per:"month",at:null,day:null,open:{}};
+const KQDEF={cls:15};
+const kqT=()=>Object.assign({},KQDEF,D.cfg.kpiT||{});
+const kqStaff=s=>isStaffProg(s.prog);
+function kqRange(per,at){const d=parseD(at);let a,b;
+  if(per==="week"){a=addDays(at,-((d.getDay()+6)%7));b=addDays(a,6)}
+  else if(per==="year"){a=d.getFullYear()+"-01-01";b=d.getFullYear()+"-12-31"}
+  else{a=ymd(new Date(d.getFullYear(),d.getMonth(),1));b=ymd(new Date(d.getFullYear(),d.getMonth()+1,0))}
+  return {a,b}}
+const kqShift=(per,at,n)=>per==="week"?addDays(at,7*n):per==="year"?shiftM(at,12*n):shiftM(at,n);
+const kqLabel=(per,a,b)=>per==="week"?`${fmtD(a)} – ${fmtD(b,{month:"short",day:"numeric",year:"numeric"})}`:per==="year"?a.slice(0,4):fmtD(a,{month:"long",year:"numeric"});
+const kqMonths=(a,b)=>{const L=[];let m=a.slice(0,7);while(m<=b.slice(0,7)){L.push(m);m=shiftM(m+"-01",1).slice(0,7)}return L};
+const kqDayRec=d=>AOD().find(x=>x.k==="kpid"&&x.d===d);
+const kqMon=mo=>owGet("kpm",mo)||{};
+const kqPct=(x,y)=>y?Math.round(x/y*1000)/10:null;
+function kqCalc(a,b){const t=today(),e=b<t?b:t,inR=x=>x&&x>=a&&x<=e,K=kpCalc(a,e);
+  const S=D.S.filter(s=>!kqStaff(s)),start=S.filter(s=>activeAt(s,addDays(a,-1))).length;
+  const frz=S.reduce((n,s)=>n+(s.freezes||[]).filter(f=>inR(f.from)).length,0);
+  const staffIds=new Set(D.S.filter(kqStaff).map(s=>s.id)),A=D.A.filter(x=>!staffIds.has(x.sid)&&inR(x.ts.slice(0,10)));
+  const days=Math.max(1,Math.round((parseD(e)-parseD(a))/864e5)+1);
+  const R=AOD().filter(x=>x.k==="kpid"&&inR(x.d)),fu=R.reduce((n,x)=>n+(+x.fu||0),0),ar=R.reduce((n,x)=>n+(+x.ar||0),0);
+  const o={leads:K.leads,booked:K.trials,showed:K.showed,show:K.rate,nw:K.nw,drop:K.drop,act:K.act,start,frz,net:K.nw-K.drop,
+    close:kqPct(K.nw,K.showed),l2s:kpPct2(K.nw,K.leads),ret:start?Math.round((1-K.drop/start)*1000)/10:null,att:a>t?null:Math.round(A.length/(days/7)),chk:A.length,fu,ar,days:R.length,A};
+  o.attr=o.ret==null?null:Math.round((100-o.ret)*10)/10;
+  if(revOk()){const M=kqMonths(a,b).map(kqMon),sum=k=>M.reduce((n,m)=>n+(+m[k]||0),0),ads=M.reduce((n,m)=>n+Object.values(m.ads||{}).reduce((x,y)=>x+(+y||0),0),0);
+    o.rev=K.rev;o.payroll=sum("pay");o.rent=sum("rent");o.other=sum("oth");o.ads=ads;o.exp=o.payroll+o.rent+o.other+ads;o.hasExp=M.some(m=>m.at);
+    o.pay=o.hasExp?kqPct(o.payroll,o.rev):null;o.mkt=o.hasExp?kqPct(ads,o.rev):null;o.profit=o.hasExp?kqPct(o.rev-o.exp,o.rev):null;
+    o.cpl=ads&&K.leads?ads/K.leads:null;o.cpn=ads&&K.nw?ads/K.nw:null;
+    o.pd=INV().filter(i=>!i.void&&(i.due||i.date)<t&&invLeft(i)>0).reduce((n,i)=>n+invLeft(i),0)}
+  return o}
+const kpPct2=(x,y)=>y?Math.round(x/y*1000)/10:null;
+/* G / Y / R: counts are scaled from the monthly target to the period; "low" = lower is better */
+const KQV=[["leads","New leads"],["booked","Intros booked"],["nw","New enrollments"],["drop","Cancellations","low"],["act","Active students","",1],["pd","Past-due balance","low",1,"$"],
+  ["show","Show rate","","","%"],["close","Close rate","","","%"],["ret","Retention","","","%"],["att","Check-ins / week","",1],["rev","Total revenue","","","$"],["pay","Payroll % of revenue","low","","%"]];
+const KQMONEY=["pd","rev","pay"];
+function kqTarget(k,per,snap,unit,part=1){const T=kqT()[k];if(T==null||T==="")return null;if(snap||unit==="%")return +T;const f=(per==="week"?12/52:per==="year"?12:1)*part;return Math.round(+T*f*10)/10}
+function kqGYR(v,tg,low){if(v==null||tg==null)return "";const band=.1;if(low)return v<=tg?"g":v<=tg*(1+band)+(tg?0:1)?"y":"r";return v>=tg?"g":v>=tg*(1-band)?"y":"r"}
+const kqFmt=(v,u)=>v==null?"—":u==="$"?money(v):u==="%"?(Math.round(v*10)/10)+"%":(+v).toLocaleString("en-US");
+function kqTile([k,l,low,snap,u],C,P,per,part){const v=C[k],pv=P[k],tg=kqTarget(k,per,snap,u,part),g=kqGYR(v,tg,low);
+  let ch="";if(v!=null&&pv!=null){const d=Math.round((v-pv)*10)/10;ch=d?`<em class="${(d>0)!==!!low?"up":"dn"}">${d>0?"▲":"▼"} ${u==="%"?Math.abs(d)+" pts":u==="$"?money(Math.abs(d)):Math.abs(d)}</em>`:`<em class="mut">No change</em>`}
+  return `<div class="kp kqt"><span>${g?`<i class="kqd ${g}"></i>`:""}${l}</span><b>${kqFmt(v,u)}</b><div>${ch}${tg!=null?`<small>goal ${low?"≤ ":""}${kqFmt(tg,u)}</small>`:""}</div></div>`}
+const kqTbl=(title,head,rows,foot,extra="")=>`<div class="card rtbl"><div class="ch"><h2>${title}</h2>${extra}</div>${rows.length?`<div class="tscroll"><table><thead><tr>${head.map((h,i)=>`<th${i?' class="n"':""}>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map((c,i)=>`<td${i?' class="n"':""}>${c}</td>`).join("")}</tr>`).join("")}</tbody>${foot?`<tfoot><tr>${foot.map((c,i)=>`<td${i?' class="n"':""}><b>${c}</b></td>`).join("")}</tr></tfoot>`:""}</table></div>`:'<p class="mut sm" style="margin:0">Nothing yet for this period.</p>'}</div>`;
+function kqTodayCard(){const d=KQ.day||today(),r=kqDayRec(d)||{},C=kqCalc(d,d);
+  return `<div class="card kqday"><div class="ch"><h2>📝 Daily KPI</h2><input type="date" class="inp" style="width:auto" value="${d}" max="${today()}" data-ch="kqDay" aria-label="Day"></div>
+  <div class="kqauto">${[["Leads",C.leads],["Intros booked",C.booked],["Showed",C.showed],["Enrolled",C.nw],["Cancels",C.drop],["Check-ins",C.chk]].map(([l,v])=>`<div><b>${v}</b><span>${l}</span></div>`).join("")}</div>
+  <p class="mut sm" style="margin:6px 0 10px">These fill in by themselves from Kickly. Just add the three below before closing.</p>
+  <form class="form kqform" data-form="kqDayGo" data-d="${d}"><div class="two"><label>Follow-up calls made<input class="inp" name="fu" type="number" min="0" inputmode="numeric" value="${r.fu??""}"></label><label>At-risk students called<input class="inp" name="ar" type="number" min="0" inputmode="numeric" value="${r.ar??""}"></label></div>
+  <label>Note <span class="mut sm">(optional)</span><input class="inp" name="note" value="${esc(r.note||"")}" placeholder="Anything worth remembering today"></label>
+  <div class="row" style="justify-content:space-between;align-items:center"><span class="mut sm">${r.by?`Saved by ${esc(r.by)}`:"Not saved yet"}</span><button class="btn pri">Save</button></div></form></div>`}
+P.kqDayGo=f=>{const d=f.dataset.d;let r=kqDayRec(d);if(!r){r={id:"kpid-"+d,k:"kpid",d};AOD().push(r)}r.fu=f.fu.value===""?"":+f.fu.value;r.ar=f.ar.value===""?"":+f.ar.value;r.note=f.note.value.trim();r.by=who();r.at=nowTs();save();render();toast("Daily KPI saved.")};
+IN.kqDay=t=>{KQ.day=t.value||today();render()};
+P.kqPer=d=>{KQ.per=d.p;render()};P.kqNav=d=>{KQ.at=d.n==="0"?today():kqShift(KQ.per,KQ.at||today(),+d.n);render()};
+P.kqOpen=d=>{KQ.open[d.k]=!KQ.open[d.k];render()};
+function kqMonthCard(mo){const m=kqMon(mo),src=SRC();
+  return `<div class="card"><div class="ch"><h2>🔒 Monthly inputs · ${fmtD(mo+"-01",{month:"long",year:"numeric"})}</h2><span class="mut sm">${m.at?"Saved "+fmtD(m.at.slice(0,10)):"Only you see this"}</span></div>
+  <form class="form" data-form="kqMonGo" data-m="${mo}"><div class="kq4">${[["pay","Payroll (with taxes)"],["rent","Rent"],["oth","All other expenses"]].map(([k,l])=>`<label>${l} ($)<input class="inp" name="${k}" type="number" min="0" step="1" inputmode="decimal" value="${m[k]??""}"></label>`).join("")}</div>
+  <div style="font-weight:700;font-size:13px;margin-top:4px">Marketing spend by lead source ($)</div><div class="kq4">${src.map(s=>`<label>${esc(s)}<input class="inp" name="ad" data-s="${esc(s)}" type="number" min="0" step="1" inputmode="decimal" value="${(m.ads||{})[s]??""}"></label>`).join("")}</div>
+  <p class="mut sm" style="margin:0">Revenue comes from payments in Kickly, so there’s nothing to type for it.</p><button class="btn pri" style="width:100%">Save month</button></form></div>`}
+P.kqMonGo=f=>{const mo=f.dataset.m,o={pay:+f.pay.value||0,rent:+f.rent.value||0,oth:+f.oth.value||0,ads:{}};f.querySelectorAll("[name=ad]").forEach(i=>{if(+i.value)o.ads[i.dataset.s]=+i.value});o.at=new Date().toISOString();owPut("kpm",mo,o);save();render();toast("Month saved.")};
+P.kqTargets=()=>{const T=kqT(),L=KQV.filter(([k])=>revOk()||!KQMONEY.includes(k));
+  sheet(`<h3 style="font-size:22px">KPI goals</h3><p class="mut sm" style="margin:2px 0 10px">Monthly goals. Week and year views scale counts automatically. Green = goal met · Yellow = within 10% · Red = act now.</p>
+  <form class="form" data-form="kqTargetsGo"><div class="two">${L.map(([k,l,low,,u])=>`<label>${l}${low?" (max)":""}${u==="%"?" %":u==="$"?" $":""}<input class="inp" name="${k}" type="number" step="any" value="${T[k]??""}"></label>`).join("")}<label>Target class size<input class="inp" name="cls" type="number" min="1" value="${T.cls}"></label></div><button class="btn pri" style="width:100%">Save goals</button></form>`)};
+P.kqTargetsGo=f=>{const T=Object.assign({},D.cfg.kpiT||{});[...f.elements].forEach(i=>{if(i.name)T[i.name]=i.value===""?"":+i.value});D.cfg.kpiT=T;save();closeSheet();render();toast("Goals saved.")};
+function kqClasses(C,a,b){const T=kqT(),by=new Map(),CL=D.cfg.classes,ids=new Map(CL.map(c=>[c.id,c]));
+  /* match by class id; imported check-ins without one are matched by weekday + start time */
+  C.A.forEach(x=>{const dy=parseD(x.ts).getDay(),tm=x.ts.slice(11,16);let c=ids.get(x.cid)||(tm&&CL.find(k=>k.day===dy&&k.start===tm));const key=c?c.id:"x"+dy+"_"+(tm||"");
+    let r=by.get(key);if(!r)by.set(key,r={n:0,days:new Set(),pg:{},c:c||{id:key,name:"",day:dy,start:tm||""}});r.n++;r.days.add(x.ts.slice(0,10));if(x.prog)r.pg[x.prog]=(r.pg[x.prog]||0)+1});
+  by.forEach(r=>{if(!r.c.name&&!cProgs(r.c).length){const top=Object.entries(r.pg).sort((p,q)=>q[1]-p[1]).map(p=>p[0]);r.c.name=top.slice(0,2).join(" + ")||"Other"}});
+  const rows=[...by.values()].sort((x,y)=>x.c.day-y.c.day||(x.c.start||"").localeCompare(y.c.start||"")).map(r=>{const c=r.c;const avg=Math.round(r.n/r.days.size*10)/10,cap=Math.round(avg/(+T.cls||15)*100),g=cap>=80?"g":cap>=50?"y":"r";
+    return [esc(cName(c)),["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][c.day]+(c.start?" "+t12(c.start):""),r.days.size,r.n,avg,`<span class="kqcap ${g}">${cap}%</span>`,{g:"Full — think about another class",y:"OK",r:"Small — promote or merge"}[g]]}).filter(Boolean);
+  return kqTbl("🥋 Classes",["Class","When","Held","Check-ins","Avg size","Of target","What to do"],rows,null,`<span class="mut sm">Target size ${+T.cls||15}</span>`)}
+function kqSources(C,a,b){const e=b<today()?b:today(),inR=x=>x&&x>=a&&x<=e,L=D.L.filter(l=>inR(l.created)),own=revOk()&&C.hasExp,M=kqMonths(a,b).map(kqMon);
+  const rows=SRC().concat(L.some(l=>!SRC().includes(l.source))?["Other"]:[]).map(s=>{const G=L.filter(l=>s==="Other"?!SRC().includes(l.source):l.source===s),en=G.filter(l=>l.status==="Enrolled").length,sp=M.reduce((n,m)=>n+(+((m.ads||{})[s])||0),0);
+    if(!G.length&&!sp)return null;return [esc(s),G.length,en,G.length?Math.round(en/G.length*100)+"%":"—",...(own?[sp?money(sp):"—",sp&&G.length?money(sp/G.length):"—",sp&&en?money(sp/en):"—"]:[])]}).filter(Boolean).sort((x,y)=>y[2]-x[2]||y[1]-x[1]);
+  return kqTbl("📣 Lead sources",["Source","Leads","Enrolled","Lead → student",...(own?["Spend","Cost / lead","Cost / new student"]:[])],rows)}
+function kqWhy(a,b){const e=b<today()?b:today(),G=D.S.filter(s=>stat(s)==="inactive"&&!kqStaff(s)&&offDate(s)>=a&&offDate(s)<=e),n={};G.forEach(s=>{const k=s.dropReason||"Not given";n[k]=(n[k]||0)+1});
+  const R=Object.entries(n).sort((x,y)=>y[1]-x[1]);
+  return kqTbl("🚪 Why students left",["Reason","Students","Share"],R.map(([k,v])=>[esc(k),v,Math.round(v/G.length*100)+"%"]),null,`<span class="mut sm">${G.length} left</span>`)}
+function kqEvents(a,b){const L=D.E.filter(e=>e.date>=a&&e.date<=b).sort((x,y)=>x.date.localeCompare(y.date));
+  const rows=L.map(e=>{const r=owGet("kpev",e.id)||{},rev=(+e.fee||0)*(e.rsvp||[]).filter(x=>x.paid).length,cost=+r.cost||0,ld=+r.leads||0,en=+r.en||0;
+    return [`<a href="#" data-a="kqEv" data-id="${e.id}">${esc(e.title)}</a>`,fmtD(e.date),cost?money(cost):"—",ld||"—",en||"—",rev?money(rev):"—",cost&&ld?money(cost/ld):"—",cost?Math.round((rev-cost)/cost*100)+"%":"—"]});
+  return kqTbl("🎉 Event report card",["Event","Date","Cost","Leads","Enrolled","Revenue","Cost / lead","ROI"],rows,null,'<span class="mut sm">Tap an event to add cost & results</span>')}
+P.kqEv=(d,el,e)=>{e&&e.preventDefault();const ev=D.E.find(x=>x.id===d.id),r=owGet("kpev",d.id)||{};
+  sheet(`<h3 style="font-size:22px">${esc(ev.title)}</h3><p class="mut sm" style="margin:2px 0 10px">${fmtD(ev.date,{weekday:"short",month:"short",day:"numeric"})} · Revenue from paid RSVPs is counted automatically.</p><form class="form" data-form="kqEvGo" data-id="${ev.id}"><div class="two"><label>Cost ($)<input class="inp" name="cost" type="number" min="0" value="${r.cost??""}"></label><label>Leads collected<input class="inp" name="leads" type="number" min="0" value="${r.leads??""}"></label><label>Enrolled from it<input class="inp" name="en" type="number" min="0" value="${r.en??""}"></label></div><label>Lesson learned<input class="inp" name="note" value="${esc(r.note||"")}"></label><button class="btn pri" style="width:100%">Save</button></form>`)};
+P.kqEvGo=f=>{owPut("kpev",f.dataset.id,{cost:+f.cost.value||0,leads:+f.leads.value||0,en:+f.en.value||0,note:f.note.value.trim()});save();closeSheet();render();toast("Event results saved.")};
+function kqLog(a,b){const e=b<today()?b:today();if(a>e)return "";const rows=[];for(let d=e;d>=a;d=addDays(d,-1)){const C=kqCalc(d,d),r=kqDayRec(d)||{};if(!C.chk&&!C.leads&&!C.nw&&!C.drop&&!r.by)continue;
+  rows.push([fmtD(d,{weekday:"short",month:"short",day:"numeric"}),C.leads,C.booked,C.showed,C.nw,C.drop,C.chk,r.fu===""||r.fu==null?"—":r.fu,r.ar===""||r.ar==null?"—":r.ar,esc(r.note||"")])}
+  return kqTbl("📅 Day by day",["Day","Leads","Booked","Showed","Enrolled","Cancels","Check-ins","Follow-ups","At-risk","Note"],rows)}
+function kqYear(y){const T=today(),M=[...Array(12)].map((_,i)=>`${y}-${pad(i+1)}`),C=M.map(m=>m+"-01"<=T?kqCalc(m+"-01",ymd(new Date(+y,+m.slice(5)-1+1,0))):null);
+  const L=[["leads","Leads"],["booked","Intros booked"],["show","Show rate","%"],["nw","New enrollments"],["close","Close rate","%"],["drop","Cancellations"],["net","Net growth"],["act","Active (end)"],["ret","Retention","%"],["att","Check-ins / week"],...(revOk()?[["rev","Revenue","$"],["exp","Expenses","$"],["profit","Net profit","%"]]:[])];
+  const sumK=["leads","booked","nw","drop","net","rev","exp"];
+  const rows=L.map(([k,l,u])=>{const v=C.map(c=>c?c[k]:null),got=v.filter(x=>x!=null);const tot=sumK.includes(k)?got.reduce((a,b)=>a+b,0):got.length?Math.round(got.reduce((a,b)=>a+b,0)/got.length*10)/10:null;
+    return [l,...v.map(x=>x==null?"":kqFmt(x,u)),tot==null?"—":kqFmt(tot,u)]});
+  return kqTbl(`📈 ${y} month by month`,["",..."JFMAMJJASOND".split(""),"Year"],rows)}
+function aoKpi(){if(!KQ.at)KQ.at=today();const per=KQ.per,{a,b}=kqRange(per,KQ.at),pr=kqRange(per,kqShift(per,KQ.at,-1)),cur=a<=today()&&today()<=b;
+  /* this period isn't over yet: compare with the same number of days last period, and pro-rate the goals */
+  const el=cur?Math.round((parseD(today())-parseD(a))/864e5)+1:0,tot=Math.round((parseD(b)-parseD(a))/864e5)+1,part=cur?el/tot:1;
+  if(cur){const pe=addDays(pr.a,el-1);pr.b=pe<pr.b?pe:pr.b}
+  const C=kqCalc(a,b),Pv=kqCalc(pr.a,pr.b);
+  const V=KQV.filter(([k])=>revOk()||!KQMONEY.includes(k));
+  const more=[["showed","Intros showed"],["frz","Freezes"],["net","Net growth"],["l2s","Lead → student","","","%"],["attr","Attrition","low","","%"],["fu","Follow-up calls"],["ar","At-risk called"],
+    ...(revOk()?[["exp","Total expenses","low","","$"],["mkt","Marketing % of revenue","","","%"],["profit","Net profit","","","%"],["cpl","Cost per lead","low","","$"],["cpn","Cost per new student","low","","$"]]:[])];
+  const nav=`<div class="kqbar"><div class="seg">${[["week","Week"],["month","Month"],["year","Year"]].map(([k,l])=>`<button data-a="kqPer" data-p="${k}" aria-pressed="${per===k}">${l}</button>`).join("")}</div>
+    <div class="row" style="gap:6px;align-items:center"><button class="btn sm" data-a="kqNav" data-n="-1" aria-label="Previous">‹</button><b class="kqlbl">${kqLabel(per,a,b)}</b><button class="btn sm" data-a="kqNav" data-n="1" aria-label="Next" ${cur?"disabled":""}>›</button>${cur?"":`<button class="btn sm" data-a="kqNav" data-n="0">Today</button>`}</div>
+    ${isBoss()?`<button class="btn sm" data-a="kqTargets">🎯 Goals</button>`:""}</div>`;
+  const tiles=`<div class="card"><div class="ch"><h2>★ Vital ${V.length}</h2><span class="mut sm">${cur?`so far (${el} of ${tot} days) · vs same days last ${per}`:"vs "+kqLabel(per,pr.a,pr.b)}</span></div><div class="kqgrid">${V.map(x=>kqTile(x,C,Pv,per,part)).join("")}</div>
+    <button class="btn ghost sm" style="margin-top:10px" data-a="kqOpen" data-k="more">${KQ.open.more?"▲ Fewer numbers":"▼ More numbers"}</button>${KQ.open.more?`<div class="kqgrid" style="margin-top:10px">${more.map(x=>kqTile(x,C,Pv,per,part)).join("")}</div>`:""}</div>`;
+  return nav+(cur||per!=="year"?`<div class="grid2 kqtop">${kqTodayCard()}${tiles}</div>`:tiles)
+    +(per==="year"?kqYear(a.slice(0,4)):"")
+    +(revOk()&&per==="month"?kqMonthCard(a.slice(0,7)):"")
+    +`<div class="grid2">${kqSources(C,a,b)}${kqWhy(a,b)}</div>`+kqClasses(C,a,b)+(revOk()?kqEvents(a,b):"")+(per!=="year"?kqLog(a,b):"")}
 V.aone=()=>{const boss=isBoss();if(window.__aoTab){AO.tab=window.__aoTab;window.__aoTab=null}if(AOD().some(x=>x.k==="staff"&&aoIsOwner(x.uid))&&tcBoss()){D.ao=AOD().filter(x=>!(x.k==="staff"&&aoIsOwner(x.uid)));save()}if(!AO.tab)AO.tab=boss&&!aoStaff(tcMe())?"team":"today";if((!boss&&(AO.tab==="team"||AO.tab==="setup"))||(AO.tab==="owner"&&!tcBoss()))AO.tab="today";
-  const tabs=[["today","Today"],...(boss?[["team","Team today"]]:[]),["schedule","Schedule"+(tcBoss()&&TOR().some(r=>r.status==="pending")?" •":"")],["meet","Meetings"],["manual","Manual & Kits"],...(tcBoss()?[["owner","Owner 🔒"]]:[]),...(boss?[["setup","Setup"]]:[])];
-  const body=AO.tab==="meet"?aoMeet():AO.tab==="today"&&SV.open?svForm():AO.tab==="schedule"?V.schedule()[1]:AO.tab==="owner"?owOwner():AO.tab==="team"?aoTeam():AO.tab==="manual"?aoManual():AO.tab==="setup"?aoSetup():aoToday();
+  const tabs=[["today","Today"],...(boss?[["team","Team today"]]:[]),["schedule","Schedule"+(tcBoss()&&TOR().some(r=>r.status==="pending")?" •":"")],["meet","Meetings"],["kpi","KPI"],["manual","Manual & Kits"],...(tcBoss()?[["owner","Owner 🔒"]]:[]),...(boss?[["setup","Setup"]]:[])];
+  const body=AO.tab==="kpi"?aoKpi():AO.tab==="meet"?aoMeet():AO.tab==="today"&&SV.open?svForm():AO.tab==="schedule"?V.schedule()[1]:AO.tab==="owner"?owOwner():AO.tab==="team"?aoTeam():AO.tab==="manual"?aoManual():AO.tab==="setup"?aoSetup():aoToday();
   return ["Alpha One",`<div class="ptabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" data-a="aoTab" data-t="${k}" aria-selected="${k===AO.tab}">${l}</button>`).join("")}</div>${body}`,tcBoss()?`<a class="btn" href="#timeclock">⏱ Timesheets</a>`:""]};
 /* clock in → open checklist; clock out → remind about unfinished items */
 {const _tg=P.tcToggle;P.tcToggle=()=>{const u=tcMe(),o=tcOpen(u);
