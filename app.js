@@ -197,6 +197,8 @@ function route(){let h=location.hash.slice(1);
   if(/^join-/.test(h))return joinRender(h.slice(5));
   if(CLOUD&&isPubH(h)&&!pubReady()){fbInit().then(loadPublic);return gateScreen(`<h1>Loading…</h1>`)}
   if(CLOUD&&!isPubH(h)&&!CS.ready)return gateScreen(`<h1>Kickly</h1><p class="mut">Connecting…</p>`);
+  /* #kiosk: one link that opens this device straight into the locked check-in screen (after staff sign in once) */
+  if(h==="kiosk"&&(!CLOUD||me())){history.replaceState(null,"","#checkin");if(!isKiosk()){if(D.cfg.kioskCode){kGoKiosk();return}setTimeout(()=>isBoss()||!CLOUD?kSetCode("start"):toast("Ask the owner to set a kiosk passcode first."),300)}h="checkin"}
   if(isKiosk()&&(!CLOUD||me())){document.body.classList.add("kmode");document.body.classList.remove("pub");if(h!=="checkin")history.replaceState(null,"","#checkin");view="checkin";closePanel();closeSheet();$("#more").classList.remove("on");render();scrollTo(0,0);return}
   document.body.classList.remove("kmode");
   if(!isPubH(h)&&hasAccounts()&&!me())return loginRender();
