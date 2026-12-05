@@ -207,7 +207,9 @@ addEventListener("hashchange",route);
 
 /* ================= render dispatcher ================= */
 const V={};
-function render(){setTimeout(tabHi,0);if(/^s-/.test(location.hash.slice(1)))return;if(isPubH(location.hash.slice(1))&&document.body.classList.contains("pub"))return;kCamStop();if(view!=="chat")window.__lastV=view;const [title,html,act]=V[view]();$("#title").textContent=title;$("#topAct").innerHTML=act||"";$("#page").innerHTML=html;if(view==="checkin")kRender();if(view==="messages"&&M.tab!=="auto"&&M.tab!=="inbox")mInit();if(view==="account")vRender();if(view==="agreements")agPrev();document.body.classList.toggle("chatv",view==="chat");if(CH.on&&CH.me!==chMe())chStop();if(!CH.on&&(!CLOUD||(CS.ready&&CS.staff)))chStart();if(view==="chat")chMount();chFab()}
+var ACCK="";
+function accWatch(){const m=me();if(!m)return;const k=accOf(m).v.join(",");if(k===ACCK)return;ACCK=k;buildNav();if(!can(view))route()}
+function render(){setTimeout(()=>{tabHi();accWatch()},0);if(/^s-/.test(location.hash.slice(1)))return;if(isPubH(location.hash.slice(1))&&document.body.classList.contains("pub"))return;kCamStop();if(view!=="chat")window.__lastV=view;const [title,html,act]=V[view]();$("#title").textContent=title;$("#topAct").innerHTML=act||"";$("#page").innerHTML=html;if(view==="checkin")kRender();if(view==="messages"&&M.tab!=="auto"&&M.tab!=="inbox")mInit();if(view==="account")vRender();if(view==="agreements")agPrev();document.body.classList.toggle("chatv",view==="chat");if(CH.on&&CH.me!==chMe())chStop();if(!CH.on&&(!CLOUD||(CS.ready&&CS.staff)))chStart();if(view==="chat")chMount();chFab()}
 const P={};/* page click handlers: data-a="name" */
 const busyOn=el=>{if(!el||el.classList.contains("busy"))return null;el.classList.add("busy");el.setAttribute("aria-busy","true");return()=>{el.classList.remove("busy");el.removeAttribute("aria-busy")}};
 document.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(!b)return;const f=P[b.dataset.a];if(f){e.preventDefault();if(b.classList.contains("busy"))return;const r=f(b.dataset,b,e);if(r&&typeof r.then==="function"){const off=busyOn(b);r.finally(()=>off&&off())}}});
@@ -302,10 +304,13 @@ const meId=()=>{if(CLOUD)return CS.user?.uid||null;try{return localStorage.getIt
 const me=()=>TEAM().find(m=>m.id===meId()&&m.status==="active")||null;
 const PERMS=[["billing","See billing, invoices & payments"],["inbox","Read and answer the info@ email inbox"],["assign","Assign tasks & appointments to other staff"],["autos","Change automated messages"],["manage","Edit booking types, closed days & manual pages"]];
 const pDef=r=>Object.fromEntries(PERMS.map(([k])=>[k,r==="owner"||(r==="manager"&&k!=="inbox")]));
-const accOf=m=>m.role==="owner"?{v:ALLV,p:pDef("owner")}:(m.acc&&m.acc.role===m.role?{v:m.acc.v||ROLES[m.role].v,p:Object.assign(pDef(m.role),m.acc.p||{})}:{v:ROLES[m.role].v,p:pDef(m.role)});
+const accOf=m=>m.role==="owner"?{v:ALLV,p:pDef("owner")}:isJunior(m.pos||(typeof aoStaff==="function"&&aoStaff(m.id)?.pos))?{v:[...JUNV],p:junP()}:(m.acc&&m.acc.role===m.role?{v:m.acc.v||ROLES[m.role].v,p:Object.assign(pDef(m.role),m.acc.p||{})}:{v:ROLES[m.role].v,p:pDef(m.role)});
 const can=v=>{if(v==="account")return !!me();if(v==="schedule"||v==="manual")v="aone";if(!hasAccounts())return true;const m=me();return !!m&&accOf(m).v.includes(v)};
 const posBig=["Assistant Manager","General Manager","Master","Head Master"];
-function accPreset(pos){const P=typeof aoPosL==="function"?aoPosL().find(x=>x.name===pos):null,big=posBig.includes(pos)||(P&&P.rank>=4);
+/* Junior Instructors always get the simple staff view */
+const JUNV=["aone","schedule","manual","chat"],isJunior=pos=>/junior\s*instructor/i.test(pos||"");
+const junP=()=>Object.fromEntries(Object.keys(pDef("instructor")).map(k=>[k,false]));
+function accPreset(pos){if(isJunior(pos))return {v:[...JUNV],p:junP()};const P=typeof aoPosL==="function"?aoPosL().find(x=>x.name===pos):null,big=posBig.includes(pos)||(P&&P.rank>=4);
   if(big)return {v:ALLV.filter(v=>v!=="settings"),p:pDef("manager")};const r=P&&P.team==="admin"?"desk":"instructor";return {v:[...ROLES[r].v],p:pDef(r)}}
 const roleFor=(v,pos)=>v.includes("team")?"manager":(aoPosL().find(x=>x.name===pos)?.team==="admin"?"desk":"instructor");
 const posOf=x=>x.role==="owner"?"Owner":(aoStaff(x.id)?.pos||x.pos||"");
@@ -330,7 +335,7 @@ function navSideHTML(){const u=tcMe(),ns=myNextShift(u),t=today(),W=TEAM().filte
   <div class="nsc"><span>👥 Working today</span>${W.length?W.map(z=>`<div class="nsw"><i class="${tcOpen(z.m.id)?"on":""}"></i>${esc(z.m.name||z.m.email)}${z.L[0]?`<small>${t12(z.L[0].start)}</small>`:""}</div>`).join(""):"<small>No one scheduled</small>"}</div></div>`}
 P.tabSc_old=d=>{if(d.t==="chat"){if(view!=="chat")location.hash="#chat";return}AO.tab=d.t;if(view!=="aone")location.hash="#aone";else{render();scrollTo(0,0)}};
 function tabHi(){if(!shortNav())return;const ns=document.querySelector("#nav .nside");if(ns){const h=navSideHTML();if(ns.outerHTML!==h)ns.outerHTML=h}}
-function buildNav(){const ok=v=>can(v)&&v!=="timeclock",p=navP(),all=VIEWS.map(v=>v[0]).filter(k=>k!=="account"&&ok(k)),fav=p.fav.filter(k=>all.includes(k)),hide=new Set(p.hide);
+function buildNav(){try{const m=me();ACCK=m?accOf(m).v.join(","):""}catch(e){}const ok=v=>can(v)&&v!=="timeclock",p=navP(),all=VIEWS.map(v=>v[0]).filter(k=>k!=="account"&&ok(k)),fav=p.fav.filter(k=>all.includes(k)),hide=new Set(p.hide);
   const grouped=new Set(NAVG.flatMap(g=>g[1])),groups=NAVG.map(([g,ks])=>[g,ks.filter(k=>all.includes(k))]).concat([["More",all.filter(k=>!grouped.has(k))]]).filter(g=>g[1].length);
   const item=(k,f)=>`<a href="#${k}" data-v="${k}"${f?` draggable="true" data-fav="${k}"`:""}>${ico(k)}<span>${vLabel(k)}</span><button class="nstar${f?" on":""}" data-a="navFav" data-k="${k}" aria-label="${f?"Remove from":"Add to"} favorites" title="${f?"Unpin":"Pin to favorites"}">★</button></a>`;
   $("#nav").innerHTML=(fav.length?`<div class="ngrp nfav"><div class="ngh fav" data-drop="fav">★ Favorites</div>${fav.map(k=>item(k,true)).join("")}</div>`:"")+
@@ -420,7 +425,7 @@ P.tmMenu=d=>{const x=TEAM().find(y=>y.id===d.id);sheet(`<div class="ch"><h2>${es
 P.tmLink=d=>inviteSheet(TEAM().find(y=>y.id===d.id),false);
 let TA=null;
 P.tmAcc=d=>{const x=TEAM().find(y=>y.id===d.id);if(!x)return;const a=accOf(x);TA={id:x.id,pos:posOf(x),v:new Set(a.v),p:{...a.p}};closeSheet();taDraw()};
-function taInv(){const v=[...TA.v].filter(k=>k!=="settings");if(!v.includes("home"))v.unshift("home");const role=roleFor(v,TA.pos);return {role,pos:TA.pos,acc:{role,v,p:{...TA.p}}}}
+function taInv(){const v=[...TA.v].filter(k=>k!=="settings");if(!v.includes("home")&&v.some(k=>!JUNV.includes(k)))v.unshift("home");const role=roleFor(v,TA.pos);return {role,pos:TA.pos,acc:{role,v,p:{...TA.p}}}}
 function taDraw(){const x=TA.inv?null:TEAM().find(y=>y.id===TA.id),sw=(on,attr)=>`<label class="sw"><input type="checkbox" ${attr} ${on?"checked":""}><span></span></label>`;
   const grp=NAVG.map(([g,ks])=>{const L=ks.filter(k=>ALLV.includes(k)&&k!=="settings");return L.length?`<div class="tagh">${g}</div><div class="tagrid">${L.map(k=>`<div class="taitem"><span>${k==="team"?"Team (invite & manage staff)":esc(vLabel(k))}</span>${sw(TA.v.has(k),`data-ch="taV" data-k="${k}"`)}</div>`).join("")}</div>`:""}).join("");
   const T=aoTeams(),PL=aoPosL(),posSel=`<select data-ch="taPos">${`<option value="">— Choose a position —</option>`}${(T.length?T:[{id:"",name:"Positions"}]).map(t=>`<optgroup label="${esc(t.name)}">${PL.filter(p=>!t.id||p.team===t.id).map(p=>`<option ${p.name===TA.pos?"selected":""}>${esc(p.name)}</option>`).join("")}</optgroup>`).join("")}</select>`;
