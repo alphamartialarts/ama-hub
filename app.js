@@ -3592,13 +3592,13 @@ function ptAssign(s){const em=ptEmails(s);if(!s.pfam){const sib=D.S.find(x=>x.pf
 const ptQ=s=>new URLSearchParams({s:s.id,n:name(s),pn:s.parent||"",e:s.email||"",ph:s.phone||""}).toString();
 function ptData(fid){const K=ptKids(fid),t=today(),emails=[...new Set(K.flatMap(ptEmails))];
   const kid=s=>{const b=bOf(s.belt),nb=bNext(s.belt),days=[];for(let i=0;i<7;i++){const d=addDays(t,i);classesOn(d).filter(c=>cProgs(c).includes(s.prog)).forEach(c=>days.push({d,t:c.start,e:c.end,n:cName(c)}))}
-    const att=[...new Set(attOf(s.id).filter(a=>a.ts.slice(0,10)>=addDays(t,-120)).map(a=>a.ts.slice(0,10)))].sort().reverse();
+    const att=[...new Set(attOf(s.id).filter(a=>a.ts.slice(0,10)>=addDays(t,-365)).map(a=>a.ts.slice(0,10)))].sort().reverse(),attN=attOf(s.id).length,since=s.since||"";
     const fz=s.freeze&&!s.freeze.ended&&(s.freeze.started||s.freeze.from>t)?{from:s.freeze.from,to:s.freeze.to||""}:null;
     const pg=k=>{const p=tplPage(k);return p?BK_SITE+"#p-"+p.id+"?"+ptQ(s):""};
     const mm=memOf(s),mb=mDue(mm);
     return {id:s.id,first:s.first,last:s.last,prog:s.prog||"",mem:s.mem||"",plan:mm&&mb?{n:mm.name,bank:mb,card:DP().on?cardP(mb):mb,dual:DP().on,by:payBy(s)}:null,status:stat(s),dob:s.dob||"",
       belt:{id:b.id,n:b.name,c:b.color,c2:b.color2||""},next:nb?{id:nb.id,n:nb.name,c:nb.color,c2:nb.color2||""}:null,prev:BL().slice(0,Math.max(0,bIx(s.belt))).map(x=>x.id),cnt:sinceCount(s),req:reqOf(s),ready:isReady(s),
-      hist:(s.hist||[]).slice().reverse().map(h=>{const x=bOf(h.belt);return {n:x.name,c:x.color,c2:x.color2||"",d:h.date}}),att,classes:days,
+      hist:(s.hist||[]).slice().reverse().map(h=>{const x=bOf(h.belt);return {n:x.name,c:x.color,c2:x.color2||"",d:h.date}}),att,attN,since,classes:days,
       books:BKS().filter(b=>b.sid===s.id&&b.status==="booked"&&b.date>=t).map(b=>({id:b.id,n:b.tname,d:b.date,t:b.start})),
       agr:(s.agr||[]).filter(x=>!x.void).map(x=>({t:x.title,signed:x.signed||"",u:!x.signed&&x.tok?BK_SITE+"#s-"+x.tok:""})),
       inv:INV().filter(i=>i.sid===s.id&&!i.void&&invLeft(i)>0).map(i=>({no:i.no,t:invTitle(i),left:invLeft(i),due:i.due||i.date})),credit:crOf(s),

@@ -57,9 +57,12 @@ function weekList(F,lim){const L=[];(F.kids||[]).forEach(k=>{(k.classes||[]).for
   return L.slice(0,lim||50).map(x=>`<div class="li"><span><b>${x.d===today()?"Today":fmt(x.d,{weekday:"short"})}</b> · ${x.x}${multi&&x.k?` <span class="mut">(${esc(x.k)})</span>`:""}</span><b>${t12(x.t)}</b></div>`).join("")||'<p class="mut small">Nothing this week.</p>'}
 function home(F){
   return `${todo(F)}${newsBox(F)}${focusBox(F,1)}${(F.kids||[]).map(kidCard).join("")}<h3>This week</h3><div class="card">${weekList(F,6)}</div>`}
-function progress(k,K){if(!k)return "";const m={};(k.att||[]).forEach(d=>{const x=d.slice(0,7);(m[x]||(m[x]=[])).push(d)});const mons=Object.keys(m).sort().reverse().slice(0,3);
-  return `${kidTabs(K)}${kidCard(k)}<h3>Attendance</h3><div class="card">${mons.length?mons.map(x=>`<div class="mon"><b>${pD(x+"-01").toLocaleDateString("en-US",{month:"long"})}</b> <span class="mut small">${m[x].length} class${m[x].length>1?"es":""}</span><div class="dots">${m[x].slice().reverse().map(d=>`<span>${+d.slice(8)}</span>`).join("")}</div></div>`).join(""):'<p class="mut small">No classes yet.</p>'}</div>
-  <h3>Belt history</h3><div class="card">${(k.hist||[]).map(h=>`<div class="li"><span class="bh">${beltBar(h)}${esc(h.n)}</span><span class="mut small">${fmt(h.d,{month:"short",year:"numeric"})}</span></div>`).join("")||'<p class="mut small">—</p>'}</div>`}
+function progress(k,K){if(!k)return "";const m={};(k.att||[]).forEach(d=>{const x=d.slice(0,7);(m[x]||(m[x]=[])).push(d)});const all=Object.keys(m).sort().reverse(),mons=ST.attAll?all:all.slice(0,3);
+  const yr=new Date().getFullYear()+"",thisYr=(k.att||[]).filter(d=>d.slice(0,4)===yr).length,sinceN=k.since?(k.att||[]).filter(d=>d>=k.since).length:0;
+  const mon=x=>`<div class="mon"><b>${pD(x+"-01").toLocaleDateString("en-US",{month:"long",year:x.slice(0,4)!==yr?"numeric":undefined})}</b> <span class="mut small">${m[x].length} class${m[x].length>1?"es":""}</span><div class="dots">${m[x].slice().reverse().map(d=>`<span>${+d.slice(8)}</span>`).join("")}</div></div>`;
+  return `${kidTabs(K)}${kidCard(k)}<h3>Attendance</h3><div class="card"><div class="astat"><div><b>${thisYr}</b><span>in ${yr}</span></div><div><b>${k.attN!=null?k.attN:(k.att||[]).length}</b><span>all-time</span></div>${k.since&&k.next?`<div><b>${k.cnt!=null?k.cnt:sinceN}</b><span>since last test</span></div>`:""}</div>
+  ${mons.length?mons.map(mon).join("")+(all.length>3?`<button class="lnk" data-a="attAll">${ST.attAll?"Show less":"Show the last 12 months"}</button>`:""):'<p class="mut small">No classes yet.</p>'}</div>
+  <h3>Belt history</h3><div class="card">${(k.hist||[]).map((h,i)=>`<div class="li"><span class="bh">${beltBar(h)}${esc(h.n)}${i===0?' <span class="mut small">· now</span>':""}</span><span class="mut small">${fmt(h.d,{month:"short",day:"numeric",year:"numeric"})}</span></div>`).join("")||'<p class="mut small">—</p>'}</div>`}
 const AP="By appointment only";
 const SCH={2026:{mw:[["3:30–4:10p",["Boost / Private",AP]],["4:10–4:50p","Little Alpha","Alpha Warrior"],["4:55–5:35p","Intermediate","Advanced Plus"],["5:40–6:20p","B.B.C 1","Advanced"],["6:25–7:05p","Alpha Warrior + Little Alpha","Trials"],["7:10–8:00p",["Fitness"]]],
   tt:[["3:30–4:10p",["Boost / Private",AP]],["4:10–4:50p","Alpha Warrior","Little Alpha"],["4:55–5:35p","Advanced","Trials"],["5:40–6:20p","Little Alpha","Alpha Warrior"],["6:25–7:05p","Intermediate","Advanced Plus"],["7:10–8:00p","Teen & Adult","B.B.C 2"]],
@@ -139,6 +142,7 @@ document.addEventListener("click",async e=>{const b=e.target.closest("[data-a]")
   else if(a==="vback"){e.preventDefault();ST.vid=null;draw()}
   else if(a==="prac"){e.preventDefault();practice(b)}
   else if(a==="kid"){ST.kid=+b.dataset.i;draw()}
+  else if(a==="attAll"){ST.attAll=!ST.attAll;const y=scrollY;draw();scrollTo(0,y)}
   else if(a==="paySet"){b.disabled=true;b.textContent="Opening…";try{const base=window.AMA_FB_BASE||`https://www.gstatic.com/firebasejs/${FBV}/`;const fn=await import(base+"firebase-functions.js");const r=await fn.httpsCallable(fn.getFunctions(FB.ap,"us-central1"),"portalPayLink")({});location.href=r.data.url}catch(e){b.disabled=false;b.textContent="💳 Set up or update payment method";alert("Couldn’t open the payment page. Please call (925) 895-9337.")}}
   else if(a==="sy"){ST.sy=b.dataset.y;const y=scrollY;draw();scrollTo(0,y)}
   else if(a==="sd"){ST.sd=b.dataset.d;const y=scrollY;draw();scrollTo(0,y)}
