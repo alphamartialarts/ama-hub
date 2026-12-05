@@ -2799,7 +2799,7 @@ function chTaskParse(x,c,mt){const body=x.replace(CHT_RE,"");let due="",txt=body
   take(/(^|\s)(\d{1,2})\/(\d{1,2})(?=\s|$)/,m=>{const y=+t0.slice(0,4),d=`${y}-${pad(+m[2])}-${pad(+m[3])}`;return d<t0?`${y+1}-${pad(+m[2])}-${pad(+m[3])}`:d});
   take(/(^|\s)(일|월|화|수|목|금|토)요일(?=\s|$)|(^|\s)(sun|mon|tue|wed|thu|fri|sat)[a-z]*(?=\s|$)/i,m=>{const i=m[2]?dw.indexOf(m[2]):ew.indexOf(m[4].toLowerCase());let n=(i-parseD(t0).getDay()+7)%7;if(!n)n=7;return addDays(t0,n)});
   let to=mt[0]||"";if(/@(all|everyone|전체)(?=\s|$)/i.test(txt)){to="all";txt=txt.replace(/@(all|everyone|전체)/ig," ")}
-  if(!to)to=c.t==="d"&&c.ids.length===1?c.ids[0]:chMe();
+  if(!to)to=chMe();
   chTeam().forEach(m=>{if(m.name)txt=txt.replace(new RegExp("@"+m.name.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),"ig")," ")});
   return {t:txt.replace(/\s+/g," ").trim(),to,due,msg:body}}
 P.chSend=async d=>{const k=d.k,t=$("#chTx"),x=(t?t.value:CH.draft[k]||"").trim(),pend=CH.pend[k]||[];if(pend.some(p=>p.st==="up"))return toast("Wait for the upload to finish.");
