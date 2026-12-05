@@ -1240,3 +1240,4 @@ body.chatv .page{padding-bottom:16px}
 .mbr.sel{background:#e8f0fe}
 .mbbulk{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 4px;border-top:1px solid var(--line)}.mbbulk.on{background:#e8f0fe;border-radius:12px;padding:8px}
 .mbbulk b{margin-right:4px}
+.bchip .mbn{background:var(--red);color:#fff;border-radius:999px;font-size:11px;padding:1px 6px;margin-left:3px}
