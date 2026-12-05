@@ -4101,3 +4101,5 @@ route();
 /* Enter in a search box (or any box outside a form) closes the phone keyboard */
 document.addEventListener("keydown",e=>{const t=e.target;if(e.key!=="Enter"||e.isComposing||!t||t.tagName!=="INPUT"||t.closest("form"))return;if(/^(text|search|)$/.test(t.type||"")){e.preventDefault();t.blur()}});
 document.addEventListener("focusin",e=>{const t=e.target;if(t&&t.tagName==="INPUT"&&!t.closest("form")&&/^(text|search|)$/.test(t.type||"")&&!t.getAttribute("enterkeyhint"))t.setAttribute("enterkeyhint",/search|find|이름|name/i.test(t.placeholder+" "+(t.getAttribute("aria-label")||""))||t.type==="search"?"search":"done")});
+/* Click anywhere on a date box (not just the little calendar icon) to open the calendar */
+document.addEventListener("click",e=>{const t=e.target;if(!(t instanceof HTMLInputElement)||!/^(date|datetime-local|month)$/.test(t.type)||t.disabled||t.readOnly)return;try{t.showPicker&&t.showPicker()}catch(_){}},true);
