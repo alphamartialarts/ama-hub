@@ -505,8 +505,10 @@ async function gm(path, opt = {}) {
 const hdr = (m, n) => { const h = ((m.payload || {}).headers || []).find((x) => x.name.toLowerCase() === n.toLowerCase()); return h ? h.value : ""; };
 const addrs = (s) => (String(s || "").match(/[\w.+'-]+@[\w-]+(\.[\w-]+)+/g) || []).map((x) => x.toLowerCase());
 const nameOfAddr = (s) => { const m = String(s || "").match(/^\s*"?([^"<]+?)"?\s*</); return m ? m[1].trim() : (addrs(s)[0] || ""); };
+let FAMC = { at: 0, m: null };
 async function famMap() {
-  const m = {}; (await readCol("students")).forEach((s) => { if (!s || !s.email) return; for (const e of addrs(s.email)) (m[e] = m[e] || []).push({ id: s.id, n: `${s.first} ${s.last || ""}`.trim(), p: s.parent || "", st: s.status || "" }); }); return m;
+  if (FAMC.m && Date.now() - FAMC.at < 120000) return FAMC.m;
+  const m = {}; (await readCol("students")).forEach((s) => { if (!s || !s.email) return; for (const e of addrs(s.email)) (m[e] = m[e] || []).push({ id: s.id, n: `${s.first} ${s.last || ""}`.trim(), p: s.parent || "", st: s.status || "" }); }); FAMC = { at: Date.now(), m }; return m;
 }
 const b64d = (s) => Buffer.from(String(s || "").replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8");
 const b64u = (s) => Buffer.from(s, "utf8").toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -528,16 +530,16 @@ function cutQuote(t) {
 const msgOut = (m, mine) => { const p = partsOf(m.payload); const full = p.text || htmlText(p.html); const body = cutQuote(full) || full.slice(0, 4000);
   return { id: m.id, from: hdr(m, "From"), fromN: nameOfAddr(hdr(m, "From")), to: hdr(m, "To"), cc: hdr(m, "Cc"), date: +m.internalDate || 0, body: body.slice(0, 20000), quoted: full.length > body.length + 20, att: p.att, mine: addrs(hdr(m, "From")).includes(mine), mid: hdr(m, "Message-ID") || hdr(m, "Message-Id"), unread: (m.labelIds || []).includes("UNREAD") }; };
 
-exports.mailList = onCall({ region: REGION, timeoutSeconds: 60, serviceAccount: MAIL_SA }, async (req) => {
+exports.mailList = onCall({ region: REGION, timeoutSeconds: 60, serviceAccount: MAIL_SA, memory: "512MiB" }, async (req) => {
   if (!(await canInbox(req.auth && req.auth.uid))) throw new HttpsError("permission-denied", "No inbox access.");
-  const d = req.data || {}, box = d.box || "inbox", fams = await famMap();
+  const d = req.data || {}, box = d.box || "inbox", famP = famMap(), unP = gm("labels/INBOX").then((x) => x.threadsUnread || 0).catch(() => 0);
   let q = String(d.q || "").slice(0, 400); const em = (d.emails || []).flatMap(addrs).slice(0, 20);
   if (em.length) q = `{${em.map((e) => `from:${e} to:${e} cc:${e}`).join(" ")}} ` + q;
   if (box === "unread") q += " is:unread"; if (box === "starred") q += " is:starred"; if (box === "sent") q += " in:sent";
   const lbl = box === "inbox" || box === "families" || box === "unread" ? "&labelIds=INBOX" : "";
   const r = await gm(`threads?maxResults=${box === "families" ? 40 : 25}${lbl}${box === "all" || em.length ? "&includeSpamTrash=false" : ""}${q.trim() ? "&q=" + encodeURIComponent(q.trim()) : ""}${d.page ? "&pageToken=" + encodeURIComponent(d.page) : ""}`);
   const ids = (r.threads || []).map((t) => t.id);
-  const T = await Promise.all(ids.map((id) => gm(`threads/${id}?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Cc&metadataHeaders=Subject&metadataHeaders=Date`).catch(() => null)));
+  const [T, fams] = await Promise.all([Promise.all(ids.map((id) => gm(`threads/${id}?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Cc&metadataHeaders=Subject&metadataHeaders=Date`).catch(() => null))), famP]);
   let out = T.filter(Boolean).map((t) => { const M = t.messages || [], last = M[M.length - 1] || {}, firstM = M[0] || {};
     const who = new Set(); M.forEach((m) => [hdr(m, "From"), hdr(m, "To"), hdr(m, "Cc")].flatMap(addrs).forEach((a) => a !== MAILBOX && who.add(a)));
     const fam = []; who.forEach((a) => (fams[a] || []).forEach((x) => fam.some((y) => y.id === x.id) || fam.push(x)));
@@ -545,15 +547,15 @@ exports.mailList = onCall({ region: REGION, timeoutSeconds: 60, serviceAccount: 
     return { id: t.id, sub: hdr(firstM, "Subject") || "(no subject)", from: nameOfAddr(hdr(lastIn, "From")), fromE: addrs(hdr(lastIn, "From"))[0] || "", snip: (last.snippet || "").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&"), date: +last.internalDate || 0, n: M.length,
       unread: M.some((m) => (m.labelIds || []).includes("UNREAD")), star: M.some((m) => (m.labelIds || []).includes("STARRED")), inbox: M.some((m) => (m.labelIds || []).includes("INBOX")), fam: fam.slice(0, 4), mine: addrs(hdr(last, "From")).includes(MAILBOX) }; });
   if (box === "families") out = out.filter((t) => t.fam.length);
-  let unread = 0; try { unread = (await gm("labels/INBOX")).threadsUnread || 0; } catch (e) {}
+  const unread = await unP;
   return { threads: out, next: r.nextPageToken || "", unread, box: MAILBOX };
 });
 
-exports.mailThread = onCall({ region: REGION, timeoutSeconds: 60, serviceAccount: MAIL_SA }, async (req) => {
+exports.mailThread = onCall({ region: REGION, timeoutSeconds: 60, serviceAccount: MAIL_SA, memory: "512MiB" }, async (req) => {
   if (!(await canInbox(req.auth && req.auth.uid))) throw new HttpsError("permission-denied", "No inbox access.");
   const id = String((req.data || {}).id || ""); if (!/^[\w-]+$/.test(id)) throw new HttpsError("invalid-argument", "Bad id.");
-  const t = await gm(`threads/${id}?format=full`), M = t.messages || [], fams = await famMap();
-  if (M.some((m) => (m.labelIds || []).includes("UNREAD"))) await gm(`threads/${id}/modify`, { method: "POST", body: JSON.stringify({ removeLabelIds: ["UNREAD"] }) }).catch(() => {});
+  const [t, fams] = await Promise.all([gm(`threads/${id}?format=full`), famMap()]), M = t.messages || [];
+  if (!(req.data || {}).peek && M.some((m) => (m.labelIds || []).includes("UNREAD"))) await gm(`threads/${id}/modify`, { method: "POST", body: JSON.stringify({ removeLabelIds: ["UNREAD"] }) }).catch(() => {});
   const msgs = M.map((m) => msgOut(m, MAILBOX)); const who = new Set(); M.forEach((m) => [hdr(m, "From"), hdr(m, "To"), hdr(m, "Cc")].flatMap(addrs).forEach((a) => a !== MAILBOX && who.add(a)));
   const fam = []; who.forEach((a) => (fams[a] || []).forEach((x) => fam.some((y) => y.id === x.id) || fam.push(x)));
   const lastIn = [...msgs].reverse().find((m) => !m.mine) || msgs[msgs.length - 1] || {};

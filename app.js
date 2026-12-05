@@ -3742,16 +3742,17 @@ IN.auOn=x=>{if(!canP("autos")){x.checked=!x.checked;return toast("You don’t ha
 P.auTest=async()=>{const a=AU.a,to=(me()&&me().email)||CS.user?.email;if(!CLOUD||!to)return toast("Test emails work in the live app.");
   try{await FB.fs.setDoc(fdoc("outbox","autotest_"+Date.now()),{to,replyTo:D.cfg.replyTo||"info@amatkdo.com",message:{subject:"[Test] "+autoFill(a.sub,autoSample),html:mailHTML({body:autoHTML(autoFill(a.body,autoSample))},null)},by:CS.user?.uid||"",at:nowTs()});toast("Test sent to "+to+".")}catch(e){toast("Couldn’t send the test.")}};
 const vMsg0=V.messages;V.messages=()=>{const seg=`<div class="seg" style="margin-bottom:14px"><button data-a="mTab" data-t="send" aria-pressed="${M.tab!=="auto"}">✉️ Send</button><button data-a="mTab" data-t="auto" aria-pressed="${M.tab==="auto"}">⚡ Automations</button>${canP("inbox")?`<button data-a="mTab" data-t="inbox" aria-pressed="${M.tab==="inbox"}">📥 Inbox${MB.unread?` <span class="mbcount">${MB.unread}</span>`:""}</button>`:""}</div>`;if(M.tab==="inbox"&&canP("inbox"))return mbView(seg);if(M.tab==="auto")return AU.ed?autoEd(seg):autoView(seg);const r=vMsg0();r[1]=seg+r[1];return r};
-P.mTab=d=>{M.tab=d.t;AU.ed=null;if(d.t==="inbox"&&!MB.list&&!MB.busy)mbLoad();render();scrollTo(0,0)};
+P.mTab=d=>{M.tab=d.t;AU.ed=null;if(d.t==="inbox"&&!MB.busy)mbLoad();render();scrollTo(0,0)};
 
 /* ================= INBOX (info@ Gmail, read live — nothing stored) ================= */
-const MB={box:"inbox",q:"",list:null,next:"",unread:0,err:"",busy:false,th:null,stu:{},mail:"info@amatkdo.com"};
+const MB={box:"inbox",q:"",list:null,next:"",unread:0,err:"",busy:false,th:null,stu:{},mail:"info@amatkdo.com",lc:{},tc:{},pre:false};
 const mbCall=(n,d)=>CLOUD?fnCall(n,d,90000):mbDemo(n,d);
 const mbErr=e=>{const m=String((e&&e.message)||e||"");return /not-connected/.test(m)?"setup":/permission/i.test((e&&e.code)||"")?"No inbox access for this account.":(m||"Couldn’t reach Gmail.")};
 const mbWhen=t=>{if(!t)return "";const d=new Date(t),n=new Date();return d.toDateString()===n.toDateString()?d.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}):d.getFullYear()===n.getFullYear()?d.toLocaleDateString("en-US",{month:"short",day:"numeric"}):d.toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"})};
 const mbSig=()=>`${me()&&me().name?me().name+"\n":""}Alpha Martial Arts\n(925) 895-9337`;
-async function mbLoad(more){if(MB.busy)return;MB.busy=true;MB.err="";if(!more){MB.list=null;MB.next=""}if(M.tab==="inbox"&&view==="messages")render();
-  try{const r=await mbCall("mailList",{box:MB.box,q:MB.q,page:more?MB.next:""});MB.list=(more&&MB.list?MB.list:[]).concat(r.threads||[]);MB.next=r.next||"";MB.unread=r.unread||0;if(r.box)MB.mail=r.box}
+const mbKey=()=>MB.box+"|"+MB.q;
+async function mbLoad(more){if(MB.busy)return;MB.busy=true;MB.err="";const key=mbKey();if(!more){const c=MB.lc[key];MB.list=c?c.list:null;MB.next=c?c.next:""}if(M.tab==="inbox"&&view==="messages")render();
+  try{const r=await mbCall("mailList",{box:MB.box,q:MB.q,page:more?MB.next:""});if(key!==mbKey()){MB.busy=false;return mbLoad()}MB.list=(more&&MB.list?MB.list:[]).concat(r.threads||[]);MB.next=r.next||"";MB.unread=r.unread||0;if(r.box)MB.mail=r.box;if(!more)MB.lc[key]={list:MB.list,next:MB.next};mbPrefetch()}
   catch(e){MB.err=mbErr(e);MB.list=MB.list||[]}MB.busy=false;if(view==="messages"&&M.tab==="inbox"&&!$("#ov").classList.contains("on"))render();else if(view==="messages")render()}
 const mbRow=t=>`<div class="mbr${t.unread?" un":""}" data-a="mbOpen" data-id="${esc(t.id)}" tabindex="0" role="button"><span class="mbdot" aria-hidden="true"></span><div class="t"><div class="l1"><b>${esc(t.mine&&!t.from?"Alpha Martial Arts":(t.from||t.fromE||"(unknown)"))}</b>${(t.fam||[]).map(f=>`<span class="ftag" data-a="openStu" data-id="${esc(f.id)}" title="Open profile">${esc(f.n)}</span>`).join("")}<span class="d">${mbWhen(t.date)}</span></div><div class="s">${esc(t.sub)}${t.n>1?` <span class="mut">(${t.n})</span>`:""}</div><div class="sn">${esc(t.snip)}</div></div><button class="mbst${t.star?" on":""}" data-a="mbStar" data-id="${esc(t.id)}" aria-label="${t.star?"Unstar":"Star"}">${t.star?"★":"☆"}</button></div>`;
 const mbSetup=()=>`<div class="card"><div class="ch"><h2>Connect the info@ inbox</h2></div><p style="margin:0 0 8px">Kickly reads and answers <b>${esc(MB.mail)}</b> right from Gmail — nothing is copied or stored. It needs a one-time permission in Google Workspace (owner, about 15 minutes).</p>
@@ -3781,8 +3782,10 @@ function mbDraw(){const th=MB.th;if(!th)return;const ai=aiOk();
   ${ai?`<p class="mut sm" style="margin:0">AI reads this conversation and writes a draft for you to check. It leaves blanks like [date] for anything it doesn’t know.</p>`:""}</form>`);
   $("#pan").classList.add("panw");const tx=$("#mbTx");if(tx&&th.draft==null){const i=tx.value.indexOf("\n\n")+2;tx.focus();tx.setSelectionRange(i,i)}
   tx&&tx.addEventListener("input",()=>{th.draft=tx.value})}
-P.mbOpen=async(d,el,e)=>{if(e&&e.target.closest("[data-a=openStu],[data-a=mbStar]"))return;MB.th={id:d.id,sub:"Loading…",msgs:[]};panel(`<div class="ch"><h2>Loading…</h2><button class="btn sm" data-close>Close</button></div>`);$("#pan").classList.add("panw");
-  try{MB.th=await mbCall("mailThread",{id:d.id});const t=(MB.list||[]).find(x=>x.id===d.id);if(t&&t.unread){t.unread=false;MB.unread=Math.max(0,MB.unread-1)}mbDraw();if(view==="messages")render()}catch(e){closePanel();toast(mbErr(e)==="setup"?"Connect the inbox first (Communication → Inbox).":mbErr(e))}};
+P.mbOpen=async(d,el,e)=>{if(e&&e.target.closest("[data-a=openStu],[data-a=mbStar]"))return;const c=MB.tc[d.id];
+  if(c){MB.th=c;mbDraw();mbCall("mailThread",{id:d.id}).then(t=>{MB.tc[d.id]=t;if(MB.th&&MB.th.id===d.id){t.draft=MB.th.draft;const changed=(t.msgs||[]).length!==(MB.th.msgs||[]).length;MB.th=t;if(changed&&$("#ov").classList.contains("on"))mbDraw()}}).catch(()=>{});const t=(MB.list||[]).find(x=>x.id===d.id);if(t&&t.unread){t.unread=false;MB.unread=Math.max(0,MB.unread-1);if(view==="messages")render()}return}
+  MB.th={id:d.id,sub:"Loading…",msgs:[]};panel(`<div class="ch"><h2>Loading…</h2><button class="btn sm" data-close>Close</button></div><p class="mut">Opening the conversation…</p>`);$("#pan").classList.add("panw");
+  try{MB.th=await mbCall("mailThread",{id:d.id});MB.tc[d.id]=MB.th;const t=(MB.list||[]).find(x=>x.id===d.id);if(t&&t.unread){t.unread=false;MB.unread=Math.max(0,MB.unread-1)}mbDraw();if(view==="messages")render()}catch(e){closePanel();toast(mbErr(e)==="setup"?"Connect the inbox first (Communication → Inbox).":mbErr(e))}};
 P.mbAct=async d=>{const th=MB.th;if(!th)return;const a=d.act;
   if(a==="trash"&&!d.ok)return sheet(`<h3 style="font-size:22px">Delete this conversation?</h3><p class="mut" style="margin:0">It goes to Gmail’s Trash (kept 30 days), for everyone using ${esc(MB.mail)}.</p><div class="row"><button class="btn sp" data-sx>Cancel</button><button class="btn pri" data-a="mbAct" data-act="trash" data-ok="1">Delete</button></div>`);
   closeSheet();try{await mbCall("mailModify",{id:th.id,act:a});
@@ -3793,7 +3796,7 @@ P.mbAI=async()=>{const th=MB.th,b=$("#mbAIb");if(!th)return;if(b){b.disabled=tru
   catch(e){toast(mbErr(e));if(b){b.disabled=false;b.textContent="✨ AI draft"}}};
 P.mbSend=async f=>{const th=MB.th,body=(f.body.value||"").trim(),to=(f.to.value||"").trim();if(!body||!to)return toast("Add who it goes to and a message.");
   const b=$("#mbSendB");if(b){b.disabled=true;b.textContent="Sending…"}
-  try{await mbCall("mailSend",{threadId:th.id,to,body});th.draft=null;toast("Sent.");MB.th=await mbCall("mailThread",{id:th.id});mbDraw();mbStuReset();if(view==="messages")mbLoad()}
+  try{await mbCall("mailSend",{threadId:th.id,to,body});th.draft=null;(th.msgs||(th.msgs=[])).push({mine:true,fromN:"Alpha Martial Arts",date:Date.now(),body,att:[]});MB.tc[th.id]=th;mbDraw();toast("Sent.");mbStuReset();MB.lc={};if(view==="messages")mbLoad();mbCall("mailThread",{id:th.id,peek:true}).then(t=>{MB.tc[th.id]=t;if(MB.th&&MB.th.id===th.id&&MB.th.draft==null){MB.th=t}}).catch(()=>{})}
   catch(e){toast(mbErr(e));if(b){b.disabled=false;b.textContent="Send reply"}}};
 /* new email */
 P.mbNew=d=>{const s=d&&d.sid?byId(d.sid):null;const fn=s?((s.parent||"").trim().split(/\s+/)[0]||"there"):"there";
@@ -3802,6 +3805,9 @@ P.mbNew=d=>{const s=d&&d.sid?byId(d.sid):null;const fn=s?((s.parent||"").trim().
   <textarea name="body" rows="10" aria-label="Message">Hi ${esc(fn)},\n\n\n\n${esc(mbSig())}</textarea><div class="row"><span class="sp"></span><button class="btn pri">Send</button></div></form>`);$("#pan").classList.add("panw")};
 P.mbNewGo=async f=>{const to=(f.to.value||"").trim(),sub=(f.sub.value||"").trim(),body=(f.body.value||"").trim();if(!to||!sub||!body)return toast("Fill in To, Subject and the message.");
   try{await mbCall("mailSend",{to,subject:sub,body});closePanel();toast("Sent.");mbStuReset();if(view==="messages"&&M.tab==="inbox")mbLoad()}catch(e){toast(mbErr(e))}};
+/* open faster: quietly load the newest few conversations (without marking them read) */
+function mbPrefetch(){if(!CLOUD||MB.box!=="inbox"||MB.q)return;(MB.list||[]).slice(0,6).forEach(t=>{if(MB.tc[t.id]&&MB.tc[t.id].n===t.n)return;mbCall("mailThread",{id:t.id,peek:true}).then(x=>{x.n=t.n;MB.tc[t.id]=x}).catch(()=>{})})}
+setInterval(()=>{if(MB.pre||!CLOUD||!CS.ready||!canP("inbox"))return;MB.pre=true;const b=MB.box,q=MB.q;MB.box="inbox";MB.q="";mbCall("mailList",{box:"inbox"}).then(r=>{MB.lc["inbox|"]={list:r.threads||[],next:r.next||""};MB.unread=r.unread||0;if(r.box)MB.mail=r.box;if(!MB.list&&b==="inbox"&&!q){MB.list=MB.lc["inbox|"].list;MB.next=MB.lc["inbox|"].next}const L=MB.list;MB.list=MB.lc["inbox|"].list;mbPrefetch();MB.list=L;if(view==="messages")render()}).catch(()=>{}).finally(()=>{MB.box=b;MB.q=q})},4000);
 /* student profile → Emails */
 const mbStuReset=()=>{MB.stu={}};
 function mbStu(s){const k=s.id,L=MB.stu[k];
