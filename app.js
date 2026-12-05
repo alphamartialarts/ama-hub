@@ -2176,14 +2176,13 @@ function billTab(s){if(!canP("billing"))return '<div class="card"><p class="mut"
     <div class="bk ${bal>0?"due":"ok"}"><small>Balance due</small><b>${money2(bal)}</b><span>${openN?`${openN} open item${openN>1?"s":""}`:"All paid up"}</span></div>
     <div class="bk${crOf(s)>0?" ok":""}"><small>Credit</small><b>${money2(crOf(s))}</b><span><a href="#" data-a="crOpen" data-id="${s.id}">Add / remove</a> · <a href="#" data-a="prOpen" data-id="${s.id}" data-mode="leave">Prorate</a></span></div>
     <div class="bk"><small>Paid this year</small><b>${money2(paidYr.reduce((a,p)=>a+(+p.amount||0),0))}</b><span>${paidYr.length} payment${paidYr.length===1?"":"s"}</span></div></div>
-  ${recCard(s)}
-  <div class="bw"><div class="card bcard"><div class="bh"><h2>Activity</h2>${[["all","All"],["open","Open"],["paid","Paid"]].map(([k,l])=>`<button class="bchip${F===k?" on":""}" data-a="blF" data-f="${k}">${l}</button>`).join("")}</div>
-    ${shown.length?shown.map(r=>r.h).join(""):'<p class="mut" style="padding:16px;margin:0">Nothing here yet.</p>'}</div>
-    ${billForm(s)}</div>`}
+  <div class="bw">${billForm(s)}${recCard(s)}</div>
+  <div class="card bcard"><div class="bh"><h2>Invoices & payments</h2>${[["all","All"],["open","Open"],["paid","Paid"]].map(([k,l])=>`<button class="bchip${F===k?" on":""}" data-a="blF" data-f="${k}">${l}</button>`).join("")}</div>
+    ${shown.length?shown.map(r=>r.h).join(""):'<p class="mut" style="padding:16px;margin:0">Nothing here yet.</p>'}</div>`}
 
 function billForm(s){const id=s.id,L=BIL.ln[id]||(BIL.ln[id]=[]),how=BIL.how[id]||"invoice",disc=+BIL.disc[id]||0,sub=L.reduce((a,x)=>a+(+x.q||1)*(+x.p||0),0),crU=BIL.cr[id]?Math.min(crOf(s),Math.max(0,sub-disc)):0,tot=Math.max(0,sub-disc-crU);
   const sibs=sibsOf(s).filter(x=>stat(x)==="active"),m=memOf(s),sibPct=m?(+m.sib||0):0;
-  return `<div class="card bnew"><h2>+ New</h2>
+  return `<div class="card bnew"><h2>Quick payment</h2><p class="mut sm" style="margin:-6px 0 10px">Charge now, send an invoice, record cash — or set it to repeat.</p>
   
   <div class="blbl">Quick items <a href="#" data-a="qiEdit">Edit</a></div>
   <div class="bpre">${qItems().map((q,i)=>`<button data-a="blAdd" data-id="${id}" data-i="${i}">${esc(q.n)} ${money(q.p)}</button>`).join("")}<button data-a="prOpen" data-id="${id}" data-mode="back">⚖️ Prorate</button><button data-a="blAdd" data-id="${id}" data-i="-1">+ Custom</button>${m&&sDue(s)>0?`<button data-a="blAdd" data-id="${id}" data-i="-2">Monthly tuition ${money(sDue(s))}</button>`:""}</div>
