@@ -3750,11 +3750,12 @@ const vMsg0=V.messages;V.messages=()=>{const seg=`<div class="seg" style="margin
 P.mTab=d=>{M.tab=d.t;AU.ed=null;if(d.t==="inbox"&&!MB.busy)mbLoad();render();scrollTo(0,0)};
 
 /* ================= INBOX (info@ Gmail, read live — nothing stored) ================= */
-const MB={box:"inbox",q:"",list:null,next:"",unread:0,err:"",busy:false,th:null,stu:{},mail:"info@amatkdo.com",lc:{},tc:{},pre:false,sel:new Set()};
-const mbCall=(n,d)=>CLOUD?fnCall(n,d,90000):mbDemo(n,d);
+const MB={box:"inbox",q:"",list:null,next:"",unread:0,err:"",busy:false,th:null,stu:{},mail:"info@amatkdo.com",lc:{},tc:{},pre:false,sel:new Set(),mbx:"info"};
+const mbMine=()=>{const m=me();const e=String((m&&m.email)||"").toLowerCase();return CLOUD&&m&&m.role==="owner"&&/@amatkdo\.com$/.test(e)&&e!=="info@amatkdo.com"?e:""};
+const mbCall=(n,d)=>CLOUD?fnCall(n,Object.assign({mbx:MB.mbx==="me"&&mbMine()?"me":"info"},d||{}),90000):mbDemo(n,d);
 const mbErr=e=>{const m=String((e&&e.message)||e||"");return /not-connected/.test(m)?"setup":/permission/i.test((e&&e.code)||"")?"No inbox access for this account.":(m||"Couldn’t reach Gmail.")};
 const mbWhen=t=>{if(!t)return "";const d=new Date(t),n=new Date();return d.toDateString()===n.toDateString()?d.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}):d.getFullYear()===n.getFullYear()?d.toLocaleDateString("en-US",{month:"short",day:"numeric"}):d.toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"})};
-const mbSig=()=>"Best Regards,\nAlpha Martial Arts\nThe Best Leaders\nPhone: 925-895-9337\nWeb: www.alphataekwondo.com";
+const mbSig=()=>"Best Regards,\n"+(MB.mbx==="me"&&mbMine()?((me()&&me().name)||"Master Woo")+"\n":"")+"Alpha Martial Arts\nThe Best Leaders\nPhone: 925-895-9337\nWeb: www.alphataekwondo.com";
 const mbKey=()=>MB.box+"|"+MB.q;
 async function mbLoad(more){if(MB.busy)return;MB.busy=true;MB.err="";const key=mbKey();if(!more){const c=MB.lc[key];MB.list=c?c.list:null;MB.next=c?c.next:""}if(M.tab==="inbox"&&view==="messages")render();
   try{const r=await mbCall("mailList",{box:MB.box,q:MB.q,page:more?MB.next:""});if(key!==mbKey()){MB.busy=false;return mbLoad()}MB.list=(more&&MB.list?MB.list:[]).concat(r.threads||[]);MB.next=r.next||"";MB.unread=r.unread||0;if(r.box)MB.mail=r.box;if(!more)MB.lc[key]={list:MB.list,next:MB.next};mbPrefetch()}
@@ -3765,12 +3766,14 @@ const mbSetup=()=>`<div class="card"><div class="ch"><h2>Connect the info@ inbox
   <div class="row" style="margin-top:10px"><button class="btn pri" data-a="mbRe">Try again</button></div></div>`;
 function mbView(seg){const B=[["inbox","Inbox"],["families","Families"],["unread","Unread"],["starred","Starred"],["sent","Sent"],["all","All mail"]];
   const L=MB.list;
-  return ["Communication",seg+`<div class="card mbx"><div class="ch"><h2>📥 Inbox</h2><span class="mut sm">${esc(MB.mail)}</span><button class="btn sm" data-a="mbNew">✏️ New email</button><button class="btn sm ghost" data-a="mbRe" aria-label="Refresh">↻</button></div>
+  const mine=mbMine();
+  return ["Communication",seg+`<div class="card mbx">${mine?`<div class="mbsw" role="tablist" aria-label="Mailbox"><button role="tab" aria-selected="${MB.mbx!=="me"}" data-a="mbSw" data-m="info">info@amatkdo.com</button><button role="tab" aria-selected="${MB.mbx==="me"}" data-a="mbSw" data-m="me">${esc(mine)}</button></div>`:""}<div class="ch"><h2>📥 Inbox</h2><span class="mut sm">${esc(MB.mail)}</span><button class="btn sm" data-a="mbNew">✏️ New email</button><button class="btn sm ghost" data-a="mbRe" aria-label="Refresh">↻</button></div>
   <form class="mbq" data-form="mbSearch"><input name="q" type="search" value="${esc(MB.q)}" placeholder="Search mail — name, subject, words" aria-label="Search mail"></form>
   <div class="mbchips">${B.map(([k,l])=>`<button class="bchip${MB.box===k?" on":""}" data-a="mbBox" data-b="${k}">${l}${k==="inbox"&&MB.unread?` <b class="mbn">${MB.unread}</b>`:""}</button>`).join("")}<button class="bchip${/^lb:/.test(MB.box)?" on":""}" data-a="mbFolders">📁 ${/^lb:/.test(MB.box)?esc(mbLName(MB.box.slice(3))):"Move to"} ▾</button></div>
   ${MB.err==="setup"?mbSetup():MB.err?`<p class="sm" style="color:var(--red);margin:10px 0">${esc(MB.err)} <a href="#" data-a="mbRe">Try again</a></p>`:""}
   ${L&&L.length?mbBulk(L):""}
   ${!L&&MB.busy?'<p class="mut" style="padding:16px 0;margin:0">Loading mail…</p>':L&&L.length?`<div class="mbl">${L.map(t=>mbRow(t,1)).join("")}</div>${MB.next?`<div class="row" style="justify-content:center;margin-top:10px"><button class="btn sm" data-a="mbMore">${MB.busy?"Loading…":"Load more"}</button></div>`:""}`:L&&!MB.err?`<p class="mut" style="padding:16px 0;margin:0">${MB.q?"No mail matches that search.":MB.box==="inbox"?"Inbox zero. Nice.":"Nothing here."}</p>`:""}</div>`]}
+P.mbSw=d=>{if(MB.mbx===d.m)return;MB.mbx=d.m;Object.assign(MB,{list:null,next:"",lc:{},tc:{},stu:{},labels:null,th:null,box:"inbox",q:"",err:"",unread:0,mail:d.m==="me"?mbMine():"info@amatkdo.com"});MB.sel.clear();closePanel();mbLoad()};
 P.mbBox=d=>{MB.box=d.b;MB.sel.clear();mbLoad()};P.mbRe=()=>{mbLoad()};P.mbMore=()=>mbLoad(true);
 P.mbSearch=f=>{MB.q=(f.q.value||"").trim();MB.sel.clear();mbLoad()};
 P.mbStar=async d=>{const t=(MB.list||[]).find(x=>x.id===d.id)||(MB.th&&MB.th.id===d.id?MB.th:null);const on=!(t&&t.star);if(t)t.star=on;Object.values(MB.stu).forEach(L=>(L.list||[]).forEach(x=>{if(x.id===d.id)x.star=on}));render();if(MB.th&&MB.th.id===d.id){MB.th.star=on;mbDraw()}

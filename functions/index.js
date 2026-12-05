@@ -478,23 +478,31 @@ exports.portalPayLink = onCall({ region: REGION }, async (req) => {
    Keyless: the functions' own service account signs a JWT (IAM signJwt) and Google Workspace
    domain-wide delegation lets it act as the mailbox. Nothing from Gmail is stored in Firestore. */
 const MAIL_SA = "kickly-mail@ama-hub-6f6fc.iam.gserviceaccount.com", MAILBOX = "info@amatkdo.com", GSCOPE = "https://www.googleapis.com/auth/gmail.modify";
-let GTOK = { t: "", exp: 0 };
+const { AsyncLocalStorage } = require("node:async_hooks"), MBX = new AsyncLocalStorage();
+const curBox = () => (MBX.getStore() || {}).box || MAILBOX;
+let GTOK = {};
+async function mbWrap(req, fn) {
+  let box = MAILBOX;
+  if ((req.data || {}).mbx === "me") { const st = await canInbox(req.auth && req.auth.uid), em = String((req.auth && req.auth.token && req.auth.token.email) || "").toLowerCase();
+    if (!st || st.role !== "owner" || !/@amatkdo\.com$/.test(em)) throw new HttpsError("permission-denied", "Only the owner's own mailbox."); box = em; }
+  return MBX.run({ box }, fn);
+}
 async function canInbox(uid) {
   if (!uid) return null; const s = await db.doc(`staff/${uid}`).get(); if (!s.exists) return null; const v = s.data(); if (v.status !== "active") return null;
   if (v.role === "owner" || (v.acc && v.acc.role === v.role && v.acc.p && v.acc.p.inbox)) return v; return null;
 }
 async function gmailToken() {
-  if (GTOK.t && Date.now() < GTOK.exp - 120000) return GTOK.t;
+  const box = curBox(), c = GTOK[box]; if (c && Date.now() < c.exp - 120000) return c.t;
   const MD = "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/", H = { "Metadata-Flavor": "Google" };
   const sa = await (await fetch(MD + "email", { headers: H })).text();
   const at = await (await fetch(MD + "token", { headers: H })).json();
   const now = Math.floor(Date.now() / 1000);
   const sj = await fetch(`https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/${encodeURIComponent(sa)}:signJwt`, { method: "POST", headers: { Authorization: "Bearer " + at.access_token, "content-type": "application/json" },
-    body: JSON.stringify({ payload: JSON.stringify({ iss: sa, sub: MAILBOX, scope: GSCOPE, aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 3600 }) }) });
+    body: JSON.stringify({ payload: JSON.stringify({ iss: sa, sub: box, scope: GSCOPE, aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 3600 }) }) });
   const sjo = await sj.json(); if (!sj.ok) { console.error("signJwt", sj.status, JSON.stringify(sjo).slice(0, 400)); throw new HttpsError("failed-precondition", "not-connected:sign"); }
   const tk = await fetch("https://oauth2.googleapis.com/token", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: sjo.signedJwt }) });
   const tko = await tk.json(); if (!tk.ok) { console.error("gmail token", tk.status, JSON.stringify(tko).slice(0, 400)); throw new HttpsError("failed-precondition", "not-connected:delegation"); }
-  GTOK = { t: tko.access_token, exp: Date.now() + (tko.expires_in || 3600) * 1000 }; return GTOK.t;
+  GTOK[box] = { t: tko.access_token, exp: Date.now() + (tko.expires_in || 3600) * 1000 }; return GTOK[box].t;
 }
 async function gm(path, opt = {}) {
   const r = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/" + path, Object.assign({}, opt, { headers: Object.assign({ Authorization: "Bearer " + (await gmailToken()), "content-type": "application/json" }, opt.headers || {}) }));
@@ -530,7 +538,7 @@ function cutQuote(t) {
 const msgOut = (m, mine) => { const p = partsOf(m.payload); const full = p.text || htmlText(p.html); const body = cutQuote(full) || full.slice(0, 4000);
   return { id: m.id, from: hdr(m, "From"), fromN: nameOfAddr(hdr(m, "From")), to: hdr(m, "To"), cc: hdr(m, "Cc"), date: +m.internalDate || 0, body: body.slice(0, 20000), quoted: full.length > body.length + 20, att: p.att, mine: addrs(hdr(m, "From")).includes(mine), mid: hdr(m, "Message-ID") || hdr(m, "Message-Id"), unread: (m.labelIds || []).includes("UNREAD") }; };
 
-exports.mailList = onCall({ region: REGION, timeoutSeconds: 60, serviceAccount: MAIL_SA, memory: "512MiB" }, async (req) => {
+exports.mailList = onCall({ region: REGION, timeoutSeconds: 60, serviceAccount: MAIL_SA, memory: "512MiB" }, async (req) => mbWrap(req, async () => {
   if (!(await canInbox(req.auth && req.auth.uid))) throw new HttpsError("permission-denied", "No inbox access.");
   const d = req.data || {}, box = d.box || "inbox", famP = famMap(), unP = gm("labels/INBOX").then((x) => x.threadsUnread || 0).catch(() => 0);
   let q = String(d.q || "").slice(0, 400); const em = (d.emails || []).flatMap(addrs).slice(0, 20);
@@ -541,30 +549,30 @@ exports.mailList = onCall({ region: REGION, timeoutSeconds: 60, serviceAccount: 
   const ids = (r.threads || []).map((t) => t.id);
   const [T, fams] = await Promise.all([Promise.all(ids.map((id) => gm(`threads/${id}?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Cc&metadataHeaders=Subject&metadataHeaders=Date`).catch(() => null))), famP]);
   let out = T.filter(Boolean).map((t) => { const M = t.messages || [], last = M[M.length - 1] || {}, firstM = M[0] || {};
-    const who = new Set(); M.forEach((m) => [hdr(m, "From"), hdr(m, "To"), hdr(m, "Cc")].flatMap(addrs).forEach((a) => a !== MAILBOX && who.add(a)));
+    const who = new Set(); M.forEach((m) => [hdr(m, "From"), hdr(m, "To"), hdr(m, "Cc")].flatMap(addrs).forEach((a) => a !== curBox() && who.add(a)));
     const fam = []; who.forEach((a) => (fams[a] || []).forEach((x) => fam.some((y) => y.id === x.id) || fam.push(x)));
-    const lastIn = [...M].reverse().find((m) => !addrs(hdr(m, "From")).includes(MAILBOX)) || last;
+    const lastIn = [...M].reverse().find((m) => !addrs(hdr(m, "From")).includes(curBox())) || last;
     return { id: t.id, sub: hdr(firstM, "Subject") || "(no subject)", from: nameOfAddr(hdr(lastIn, "From")), fromE: addrs(hdr(lastIn, "From"))[0] || "", snip: (last.snippet || "").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&"), date: +last.internalDate || 0, n: M.length,
-      unread: M.some((m) => (m.labelIds || []).includes("UNREAD")), star: M.some((m) => (m.labelIds || []).includes("STARRED")), inbox: M.some((m) => (m.labelIds || []).includes("INBOX")), fam: fam.slice(0, 4), mine: addrs(hdr(last, "From")).includes(MAILBOX) }; });
+      unread: M.some((m) => (m.labelIds || []).includes("UNREAD")), star: M.some((m) => (m.labelIds || []).includes("STARRED")), inbox: M.some((m) => (m.labelIds || []).includes("INBOX")), fam: fam.slice(0, 4), mine: addrs(hdr(last, "From")).includes(curBox()) }; });
   if (box === "families") out = out.filter((t) => t.fam.length);
   const unread = await unP;
-  return { threads: out, next: r.nextPageToken || "", unread, box: MAILBOX };
-});
+  return { threads: out, next: r.nextPageToken || "", unread, box: curBox() };
+}));
 
-exports.mailThread = onCall({ region: REGION, timeoutSeconds: 60, serviceAccount: MAIL_SA, memory: "512MiB" }, async (req) => {
+exports.mailThread = onCall({ region: REGION, timeoutSeconds: 60, serviceAccount: MAIL_SA, memory: "512MiB" }, async (req) => mbWrap(req, async () => {
   if (!(await canInbox(req.auth && req.auth.uid))) throw new HttpsError("permission-denied", "No inbox access.");
   const id = String((req.data || {}).id || ""); if (!/^[\w-]+$/.test(id)) throw new HttpsError("invalid-argument", "Bad id.");
   const [t, fams] = await Promise.all([gm(`threads/${id}?format=full`), famMap()]), M = t.messages || [];
   if (!(req.data || {}).peek && M.some((m) => (m.labelIds || []).includes("UNREAD"))) await gm(`threads/${id}/modify`, { method: "POST", body: JSON.stringify({ removeLabelIds: ["UNREAD"] }) }).catch(() => {});
-  const msgs = M.map((m) => msgOut(m, MAILBOX)); const who = new Set(); M.forEach((m) => [hdr(m, "From"), hdr(m, "To"), hdr(m, "Cc")].flatMap(addrs).forEach((a) => a !== MAILBOX && who.add(a)));
+  const msgs = M.map((m) => msgOut(m, curBox())); const who = new Set(); M.forEach((m) => [hdr(m, "From"), hdr(m, "To"), hdr(m, "Cc")].flatMap(addrs).forEach((a) => a !== curBox() && who.add(a)));
   const fam = []; who.forEach((a) => (fams[a] || []).forEach((x) => fam.some((y) => y.id === x.id) || fam.push(x)));
   const lastIn = [...msgs].reverse().find((m) => !m.mine) || msgs[msgs.length - 1] || {};
   const lbs = [...new Set(M.flatMap((m) => m.labelIds || []))].filter((x) => /^Label_/.test(x));
-  return { id, lbs, sub: hdr(M[0] || {}, "Subject") || "(no subject)", msgs, fam, replyTo: lastIn.mine ? (lastIn.to || "") : (hdr(M.find((m) => m.id === lastIn.id) || {}, "Reply-To") || lastIn.from || ""), star: M.some((m) => (m.labelIds || []).includes("STARRED")), inbox: M.some((m) => (m.labelIds || []).includes("INBOX")), gmail: `https://mail.google.com/mail/u/?authuser=${encodeURIComponent(MAILBOX)}#all/${id}` };
-});
+  return { id, lbs, sub: hdr(M[0] || {}, "Subject") || "(no subject)", msgs, fam, replyTo: lastIn.mine ? (lastIn.to || "") : (hdr(M.find((m) => m.id === lastIn.id) || {}, "Reply-To") || lastIn.from || ""), star: M.some((m) => (m.labelIds || []).includes("STARRED")), inbox: M.some((m) => (m.labelIds || []).includes("INBOX")), gmail: `https://mail.google.com/mail/u/?authuser=${encodeURIComponent(curBox())}#all/${id}` };
+}));
 
 const encH = (s) => /^[\x20-\x7e]*$/.test(s) ? s : "=?UTF-8?B?" + Buffer.from(s, "utf8").toString("base64") + "?=";
-exports.mailSend = onCall({ region: REGION, timeoutSeconds: 60, serviceAccount: MAIL_SA }, async (req) => {
+exports.mailSend = onCall({ region: REGION, timeoutSeconds: 60, serviceAccount: MAIL_SA }, async (req) => mbWrap(req, async () => {
   const st = await canInbox(req.auth && req.auth.uid); if (!st) throw new HttpsError("permission-denied", "No inbox access.");
   const d = req.data || {}, to = addrs(d.to).slice(0, 10), cc = addrs(d.cc).slice(0, 10), body = String(d.body || "").slice(0, 50000).trim();
   if (!to.length) throw new HttpsError("invalid-argument", "Add who it goes to."); if (!body) throw new HttpsError("invalid-argument", "Write a message.");
@@ -573,13 +581,13 @@ exports.mailSend = onCall({ region: REGION, timeoutSeconds: 60, serviceAccount: 
     if (last) { inRe = hdr(last, "Message-ID") || hdr(last, "Message-Id"); refs = ((hdr(last, "References") || "") + " " + inRe).trim(); threadId = t.id; if (!sub) { const s0 = hdr(M[0], "Subject"); sub = /^re:/i.test(s0) ? s0 : "Re: " + s0; } } }
   const lk = (t) => t.replace(/\b((?:https?:\/\/|www\.)[^\s<]+[^\s<.,;:!?)])/g, (u) => `<a href="${u.startsWith("www.") ? "https://" + u : u}">${u}</a>`).replace(/(\(?\b\d{3}\)?[-. ]\d{3}[-. ]\d{4}\b)/g, (p) => `<a href="tel:${p.replace(/\D/g, "")}">${p}</a>`);
   const html = `<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.55;color:#222">${lk(esc(body)).replace(/\n/g, "<br>")}</div>`, bnd = "kb" + Date.now().toString(36);
-  const H = [`From: "Alpha Martial Arts" <${MAILBOX}>`, `To: ${to.join(", ")}`, cc.length ? `Cc: ${cc.join(", ")}` : "", `Subject: ${encH(sub || "(no subject)")}`, inRe ? `In-Reply-To: ${inRe}` : "", refs ? `References: ${refs}` : "", "MIME-Version: 1.0", `Content-Type: multipart/alternative; boundary="${bnd}"`].filter(Boolean);
+  const fromN = curBox() === MAILBOX ? "Alpha Martial Arts" : (st.name || "Alpha Martial Arts").replace(/"/g, ""), H = [`From: "${fromN}" <${curBox()}>`, `To: ${to.join(", ")}`, cc.length ? `Cc: ${cc.join(", ")}` : "", `Subject: ${encH(sub || "(no subject)")}`, inRe ? `In-Reply-To: ${inRe}` : "", refs ? `References: ${refs}` : "", "MIME-Version: 1.0", `Content-Type: multipart/alternative; boundary="${bnd}"`].filter(Boolean);
   const raw = H.concat(["", `--${bnd}`, "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: base64", "", Buffer.from(body, "utf8").toString("base64"), `--${bnd}`, "Content-Type: text/html; charset=UTF-8", "Content-Transfer-Encoding: base64", "", Buffer.from(html, "utf8").toString("base64"), `--${bnd}--`, ""]).join("\r\n");
   const r = await gm("messages/send", { method: "POST", body: JSON.stringify(Object.assign({ raw: b64u(raw) }, threadId ? { threadId } : {})) });
   return { ok: true, id: r.id, threadId: r.threadId, by: st.name || "" };
-});
+}));
 
-exports.mailModify = onCall({ region: REGION, serviceAccount: MAIL_SA }, async (req) => {
+exports.mailModify = onCall({ region: REGION, serviceAccount: MAIL_SA }, async (req) => mbWrap(req, async () => {
   if (!(await canInbox(req.auth && req.auth.uid))) throw new HttpsError("permission-denied", "No inbox access.");
   const d = req.data || {}, ids = (Array.isArray(d.ids) ? d.ids : [d.id]).map(String).filter((x) => /^[\w-]+$/.test(x)).slice(0, 100);
   if (!ids.length) throw new HttpsError("invalid-argument", "Bad id.");
@@ -593,10 +601,10 @@ exports.mailModify = onCall({ region: REGION, serviceAccount: MAIL_SA }, async (
     : gm(`threads/${id}/modify`, { method: "POST", body: JSON.stringify(A[d.act]) });
   for (let k = 0; k < ids.length; k += 10) await Promise.all(ids.slice(k, k + 10).map(one));
   return { ok: true };
-});
+}));
 
 /* folders = Gmail labels */
-exports.mailLabels = onCall({ region: REGION, serviceAccount: MAIL_SA }, async (req) => {
+exports.mailLabels = onCall({ region: REGION, serviceAccount: MAIL_SA }, async (req) => mbWrap(req, async () => {
   if (!(await canInbox(req.auth && req.auth.uid))) throw new HttpsError("permission-denied", "No inbox access.");
   const d = req.data || {};
   if (d.create) { const name = String(d.create).trim().slice(0, 80); if (!name) throw new HttpsError("invalid-argument", "Name the folder.");
@@ -607,15 +615,15 @@ exports.mailLabels = onCall({ region: REGION, serviceAccount: MAIL_SA }, async (
   const L = ((await gm("labels")).labels || []).filter((l) => l.type === "user");
   const C = await Promise.all(L.map((l) => gm(`labels/${l.id}`).catch(() => ({}))));
   return { labels: L.map((l, i) => ({ id: l.id, name: l.name, total: C[i].threadsTotal || 0, unread: C[i].threadsUnread || 0 })).sort((a, b) => a.name.localeCompare(b.name)) };
-});
+}));
 
-exports.mailDraft = onCall({ region: REGION, secrets: [KEY], timeoutSeconds: 120, serviceAccount: MAIL_SA }, async (req) => {
+exports.mailDraft = onCall({ region: REGION, secrets: [KEY], timeoutSeconds: 120, serviceAccount: MAIL_SA }, async (req) => mbWrap(req, async () => {
   const st = await canInbox(req.auth && req.auth.uid); if (!st) throw new HttpsError("permission-denied", "No inbox access.");
   if (st.role !== "owner" && st.ai !== true) throw new HttpsError("permission-denied", "AI is not turned on for this account.");
   const d = req.data || {}, id = String(d.id || ""); if (!/^[\w-]+$/.test(id)) throw new HttpsError("invalid-argument", "Bad id.");
   let perMonth = 20; try { const c = await db.doc("config/main").get(); if (c.exists) { const j = JSON.parse(c.data().j || "{}"); if (+j.aiMonth > 0) perMonth = +j.aiMonth; } } catch (e) {}
   const mref = db.doc(`aiuse/${monthKey()}`), dref = db.doc(`aiuse/${dayKey()}`), ms = await mref.get(); if (((ms.data() || {}).c || 0) >= perMonth) throw new HttpsError("resource-exhausted", "Monthly AI limit reached.");
-  const t = await gm(`threads/${id}?format=full`), M = (t.messages || []).slice(-8).map((m) => msgOut(m, MAILBOX)), fams = await famMap();
+  const t = await gm(`threads/${id}?format=full`), M = (t.messages || []).slice(-8).map((m) => msgOut(m, curBox())), fams = await famMap();
   const fam = []; M.forEach((m) => [m.from, m.to, m.cc].flatMap(addrs).forEach((a) => (fams[a] || []).forEach((x) => fam.some((y) => y.id === x.id) || fam.push(x))));
   const convo = M.map((m) => `--- ${m.mine ? "Alpha Martial Arts (us)" : m.from} · ${new Date(m.date).toLocaleString("en-US", { timeZone: "America/Los_Angeles" })}\n${m.body.slice(0, 4000)}`).join("\n\n");
   const sys = `You draft email replies for Alpha Martial Arts, a Taekwondo school at 1919 2nd St, Livermore, CA (phone (925) 895-9337, info@amatkdo.com). The reply is written by ${String(d.author || "the front desk").slice(0, 60)}.
@@ -629,4 +637,4 @@ ${fam.length ? "Students in this family: " + fam.map((x) => x.n + (x.p ? ` (pare
   const u = out.usage || {}, cost = ((u.input_tokens || 0) * PRICE.in + (u.output_tokens || 0) * PRICE.out) / 1e6, inc = admin.firestore.FieldValue.increment;
   await Promise.all([dref.set({ c: inc(cost), n: inc(1) }, { merge: true }), mref.set({ c: inc(cost), n: inc(1) }, { merge: true }), db.doc("aiuse/total").set({ c: inc(cost), n: inc(1) }, { merge: true })]);
   return { text: (out.content || []).filter((x) => x.type === "text").map((x) => x.text).join("\n").trim() };
-});
+}));

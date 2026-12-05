@@ -1241,3 +1241,6 @@ body.chatv .page{padding-bottom:16px}
 .mbbulk{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 4px;border-top:1px solid var(--line)}.mbbulk.on{background:#e8f0fe;border-radius:12px;padding:8px}
 .mbbulk b{margin-right:4px}
 .bchip .mbn{background:var(--red);color:#fff;border-radius:999px;font-size:11px;padding:1px 6px;margin-left:3px}
+.mbsw{display:flex;gap:4px;background:var(--soft);border-radius:12px;padding:4px;margin:0 0 12px;width:max-content;max-width:100%;overflow:auto}
+.mbsw button{border:0;background:none;font:inherit;font-weight:700;font-size:13px;padding:7px 12px;border-radius:9px;cursor:pointer;color:var(--mut);white-space:nowrap}
+.mbsw button[aria-selected=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px #0002}
