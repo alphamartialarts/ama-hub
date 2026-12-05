@@ -2581,7 +2581,7 @@ function chCompHTML(k){const c=chConv(k);if(!c)return "";const rp=CH.reply[k],pe
     ${pend.length?`<div class="chpend">${pend.map(p=>`<span class="chpf${p.st==="err"?" err":""}" data-id="${p.id}">${/^image\//.test(p.ty)&&p.pv?`<img src="${p.pv}" alt="">`:`<i>${/^video\//.test(p.ty)?"🎬":"📄"}</i>`}<span><b>${esc(p.n)}</b><small>${p.st==="up"?Math.round(p.prog*100)+"%":p.st==="err"?"Didn’t upload":chSize(p.s)}</small></span>${p.st==="up"?`<em style="width:${Math.round(p.prog*100)}%"></em>`:""}<button data-a="chPendX" data-k="${k}" data-id="${p.id}" aria-label="Remove">✕</button></span>`).join("")}</div>`:""}
     <div class="chbox"><div class="chatpop" id="chAt" hidden></div><div class="chemopop" id="chEmoPop" hidden>${CHX.map(e=>`<button data-a="chIns" data-e="${e}">${e}</button>`).join("")}</div>
       <textarea id="chTx" rows="1" data-in="chTx" data-k="${k}" placeholder="Message ${esc(chLabel(c))}" aria-label="Message">${esc(CH.draft[k]||"")}</textarea>
-      <div class="chbar"><label class="chib" title="Attach a file">📎<input type="file" multiple data-ch="chPick" data-k="${k}" hidden></label><label class="chib" title="Photo or video">📷<input type="file" accept="image/*,video/*" multiple data-ch="chPick" data-k="${k}" hidden></label><button class="chib" data-a="chAtBtn" title="Mention someone">@</button><button class="chib" data-a="chEmoBtn" title="Emoji">😀</button><span class="chhint">Enter to send · Shift+Enter new line</span><button class="btn pri chsend" data-a="chSend" data-k="${k}" ${pend.some(p=>p.st==="up")?"disabled":""}>Send</button></div></div></div>`}
+      <div class="chbar"><label class="chib" title="Attach a file">📎<input type="file" multiple data-ch="chPick" data-k="${k}" hidden></label><label class="chib" title="Photo or video">📷<input type="file" accept="image/*,video/*" multiple data-ch="chPick" data-k="${k}" hidden></label><button class="chib" data-a="chAtBtn" title="Mention someone">@</button><button class="chib" data-a="chEmoBtn" title="Emoji">😀</button><span class="chhint">Enter to send · <b>/t</b> makes a task</span><button class="btn pri chsend" data-a="chSend" data-k="${k}" ${pend.some(p=>p.st==="up")?"disabled":""}>Send</button></div></div></div>`}
 
 /* ---------- sidebar ---------- */
 function chSideHTML(){const cs=chConvs(),cur=CH.sec?null:CH.cur,boss=isBoss();
@@ -2748,7 +2748,7 @@ P.chTaskGo=async f=>{const t=f.t.value.trim();if(!t)return;const k=f.dataset.k,i
 
 /* ---------- typing, @ and emoji ---------- */
 function chGrow(t){t.style.height="auto";t.style.height=Math.min(t.scrollHeight,180)+"px"}
-IN.chTx=(t)=>{CH.draft[t.dataset.k]=t.value;chGrow(t);chAtUpdate(t)};
+IN.chTx=(t)=>{CH.draft[t.dataset.k]=t.value;chGrow(t);chAtUpdate(t);const h=t.closest(".chbox")&&t.closest(".chbox").querySelector(".chhint");if(h){const on=CHT_RE.test(t.value)||/^\/(t|task|할일|ㅅ)?$/i.test(t.value);h.classList.toggle("tkon",on);h.innerHTML=on?"✓ Task: <b>/t</b> what to do <b>@name</b> <b>내일</b> / <b>금요일</b> / <b>12/10</b>":"Enter to send · <b>/t</b> makes a task"}};
 function chAtUpdate(t){const pop=$("#chAt");if(!pop)return;const v=t.value.slice(0,t.selectionStart),m=v.match(/(^|\s)@([^\s@]{0,20}(?: [^\s@]{0,20})?)$/);
   if(!m){pop.hidden=true;CH.at=null;return}const q=m[2].toLowerCase();
   const L=chTeam().filter(x=>x.id!==chMe()&&x.name&&(x.name.toLowerCase().startsWith(q)||(!q.includes(" ")&&x.name.toLowerCase().split(/\s+/).some(w=>w.startsWith(q))))).slice(0,6);
@@ -2791,12 +2791,27 @@ P.chStore=()=>{const u=CH.usage,lim=+D.cfg.chatGB||5,pct=Math.min(100,u.b/(lim*1
 P.chStoreGo=async f=>{const g=Math.max(1,Math.round(+f.g.value||5));D.cfg.chatGB=g;save();closeSheet();const lim=g*1073741824,b=CH.usage.b||0,lvl=b>=lim?2:b>=lim*.8?1:0;if(lvl!==(CH.usage.al||0)){CH.usage.al=lvl;try{await CHB().setAlert(lvl)}catch(e){}}chUI();toast(`Alert limit set to ${g} GB.`)};
 
 /* ---------- send ---------- */
+/* "/t ..." in a chat message also makes a task: /t Make payroll @Jordan tomorrow */
+const CHT_RE=/^\/(t|task|할일|ㅅ)\s+/i;
+function chTaskParse(x,c,mt){const body=x.replace(CHT_RE,"");let due="",txt=body;const t0=today(),dw=["일","월","화","수","목","금","토"],ew=["sun","mon","tue","wed","thu","fri","sat"];
+  const take=(re,fn)=>{const m=txt.match(re);if(m&&!due){due=fn(m);txt=txt.replace(re," ")}};
+  take(/(^|\s)(오늘|today)(?=\s|$)/i,()=>t0);take(/(^|\s)(내일|tomorrow|tmr)(?=\s|$)/i,()=>addDays(t0,1));take(/(^|\s)(모레)(?=\s|$)/,()=>addDays(t0,2));
+  take(/(^|\s)(\d{1,2})\/(\d{1,2})(?=\s|$)/,m=>{const y=+t0.slice(0,4),d=`${y}-${pad(+m[2])}-${pad(+m[3])}`;return d<t0?`${y+1}-${pad(+m[2])}-${pad(+m[3])}`:d});
+  take(/(^|\s)(일|월|화|수|목|금|토)요일(?=\s|$)|(^|\s)(sun|mon|tue|wed|thu|fri|sat)[a-z]*(?=\s|$)/i,m=>{const i=m[2]?dw.indexOf(m[2]):ew.indexOf(m[4].toLowerCase());let n=(i-parseD(t0).getDay()+7)%7;if(!n)n=7;return addDays(t0,n)});
+  let to=mt[0]||"";if(/@(all|everyone|전체)(?=\s|$)/i.test(txt)){to="all";txt=txt.replace(/@(all|everyone|전체)/ig," ")}
+  if(!to)to=c.t==="d"&&c.ids.length===1?c.ids[0]:chMe();
+  chTeam().forEach(m=>{if(m.name)txt=txt.replace(new RegExp("@"+m.name.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),"ig")," ")});
+  return {t:txt.replace(/\s+/g," ").trim(),to,due,msg:body}}
 P.chSend=async d=>{const k=d.k,t=$("#chTx"),x=(t?t.value:CH.draft[k]||"").trim(),pend=CH.pend[k]||[];if(pend.some(p=>p.st==="up"))return toast("Wait for the upload to finish.");
   const a=pend.filter(p=>p.st==="ok").map(p=>({n:p.n,s:p.s,ty:p.ty,u:p.u,th:p.th||"",w:p.w||0,h:p.h||0}));if(!x&&!a.length)return;
-  const c=chConv(k);if(!c)return;const id=uid("m"),rp=CH.reply[k],mt=chMentions(x),m={u:chMe(),t:Date.now(),x,a,mt,r:{},pin:0,task:"",e:0,del:0,q:rp?{id:rp.id,u:rp.u,x:rp.x}:null};
+  const c=chConv(k);if(!c)return;const id=uid("m"),rp=CH.reply[k];let mt=chMentions(x),tq=null,xs=x;
+  if(CHT_RE.test(x)){tq=chTaskParse(x,c,mt);if(!tq.t)return toast("Type the task after /t — e.g. /t Make payroll tomorrow");xs=tq.msg}
+  const m={u:chMe(),t:Date.now(),x:xs,a,mt,r:{},pin:0,task:"",e:0,del:0,q:rp?{id:rp.id,u:rp.u,x:rp.x}:null};
+  let tk=null;if(tq){tk={id:uid("tk"),t:tq.t,to:tq.to,due:tq.due,note:"From Team Chat",by:who(),at:nowTs(),done:{},src:{k,m:id}};m.task=tk.id}
   CH.draft[k]="";CH.pend[k]=[];delete CH.reply[k];if(t){t.value="";chGrow(t)}CH.stick=true;
   const M=CH.msgs[k]||(CH.msgs[k]=new Map());M.set(id,Object.assign({id},m));CH.rd[k]=m.t;chCompRefresh(k);chUI(k);
   try{await CHB().add(k,id,m)}catch(e){console.warn(e);M.delete(id);CH.draft[k]=x;CH.pend[k]=pend;chCompRefresh(k);chUI(k);return toast("Couldn’t send. Check the internet and try again.")}
+  if(tk){STK().push(tk);save();chUI(k);if(tk.to!==chMe())staffMail(tk.to==="all"?aoStaffIds().map(staffMailOf):staffMailOf(tk.to),`New task · ${tk.t}`,`<p>${esc(who())} made a task for you in Team Chat:</p><p><b>${esc(tk.t)}</b>${tk.due?"<br>Due "+esc(fmtD(tk.due,{weekday:"short",month:"short",day:"numeric"})):""}</p>`,"#aone");toast(`✓ Task for ${tk.to==="all"?"everyone":tk.to===chMe()?"you":tcName(tk.to)}${tk.due?" · due "+fmtD(tk.due,{weekday:"short",month:"short",day:"numeric"}):""}`)}
   const prev=chList(k).filter(z=>z.id!==id&&!z.del).pop();
   if(c.t==="d"){CHB().updDM(c.id,{last:m.t}).catch(()=>{});if(!prev||m.t-prev.t>15*6e4){const to=c.ids.filter(u=>!mt.includes(u));if(to.length)staffMail(to.map(staffMailOf),`New message from ${chNm(chMe())}`,`<p><b>${esc(chNm(chMe()))}</b> sent you a message in Team Chat:</p><blockquote style="border-left:3px solid #ddd;margin:0;padding:4px 12px;color:#333">${esc(x||"📎 "+a.map(f=>f.n).join(", ")).slice(0,600)}</blockquote>`,"#chat-"+k)}}
   const notify=[...new Set(mt.concat(rp&&rp.u!==chMe()?[rp.u]:[]))];

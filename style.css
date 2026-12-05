@@ -1280,3 +1280,4 @@ button.mbt-d[aria-pressed=true]{box-shadow:inset 0 -3px 0 #1a73e8}
 .chro{border:1px solid var(--line);border-radius:12px;overflow:hidden}.chror{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);font-weight:600}.chror:last-child{border-bottom:0}.chror span:last-child{display:flex;gap:6px}
 .chtkfull{padding:4px 6px}.chtkfull .chtkr{align-items:center}.chtkfull .chtkr .btn{flex:none}.chtks{width:22px;margin-left:-1px;text-align:center;color:var(--mut);flex:none}.chtks.ok{color:var(--ok)}
 .chtkh{font:800 11px Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);padding:12px 14px 4px;border-top:1px solid var(--line);margin-top:4px}
+.chhint.tkon{color:#137a3e;font-weight:600}
