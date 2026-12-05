@@ -1233,3 +1233,6 @@ body.chatv .page{padding-bottom:16px}
 .mbrep .row{display:flex;gap:8px;align-items:center}.mbrep .sp{flex:1}
 @media(max-width:640px){.mbx>.ch>.mut{display:none}.mbx>.ch{flex-wrap:nowrap}.mbx>.ch h2{font-size:22px}}
 .lbtag{display:inline-flex;align-items:center;gap:4px;background:var(--soft);border-radius:999px;padding:3px 4px 3px 10px;font-size:12px;font-weight:600}.lbtag button{border:0;background:none;cursor:pointer;color:var(--mut);font-size:12px;padding:0 4px}
+.pmore{position:relative;display:inline-block}.pmore>summary{list-style:none;cursor:pointer;min-width:44px;justify-content:center}.pmore>summary::-webkit-details-marker{display:none}
+.pmenu{position:absolute;right:0;top:calc(100% + 6px);z-index:20;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 30px #0002;padding:6px;min-width:210px;display:grid}
+.pmenu button{background:none;border:0;text-align:left;font:inherit;font-weight:600;padding:10px 12px;border-radius:10px;cursor:pointer;color:var(--ink)}.pmenu button:hover{background:var(--soft)}.pmenu .dng{color:var(--red)}
