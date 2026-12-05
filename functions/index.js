@@ -278,8 +278,11 @@ async function canBill(uid) {
   if (!uid) return false; const s = await db.doc(`staff/${uid}`).get(); if (!s.exists) return false; const v = s.data(); if (v.status !== "active") return false;
   if (v.role === "owner" || v.role === "manager") return true; return !!(v.acc && v.acc.role === v.role && v.acc.p && v.acc.p.billing);
 }
-async function pcGet(fk) { const d = await db.doc(`paycust/${fk}`).get(); return d.exists ? JSON.parse(d.data().j) : null; }
-async function pcSet(fk, patch) { const cur = (await pcGet(fk)) || { id: fk }; const nx = Object.assign(cur, patch, { id: fk, at: Date.now() }); await db.doc(`paycust/${fk}`).set({ j: JSON.stringify(nx), by: "stripe", at: Date.now() }); return nx; }
+/* Test-mode (sandbox) customers and cards don't exist in live mode: ignore them once the live key is in. */
+const keyLive = () => { try { const k = String(process.env.STRIPE_SECRET || ""); if (!k) return null; return /^(sk|rk)_live/.test(k); } catch (e) { return null; } };
+async function pcGet(fk) { const d = await db.doc(`paycust/${fk}`).get(); if (!d.exists) return null; const r = JSON.parse(d.data().j), L = keyLive();
+  if (L !== null && r.cus && !!r.live !== L) { delete r.cus; delete r.pend; r.pm = null; r.status = ""; r.fail = ""; } return r; }
+async function pcSet(fk, patch) { const cur = (await pcGet(fk)) || { id: fk }; const L = keyLive(); const nx = Object.assign(cur, patch, { id: fk, at: Date.now() }, L === null ? {} : { live: L }); await db.doc(`paycust/${fk}`).set({ j: JSON.stringify(nx), by: "stripe", at: Date.now() }); return nx; }
 async function payWrite(p) { await db.doc(`payments/${p.id}`).set({ j: JSON.stringify(p), by: "stripe", at: Date.now() }); }
 const pmLabel = (pm) => !pm ? "" : pm.type === "us_bank_account" ? `Bank ••${pm.last4}` : `${(pm.brand || "Card").replace(/^\w/, (c) => c.toUpperCase())} ••${pm.last4}`;
 const todayLA = () => dayKey();
@@ -344,7 +347,7 @@ exports.invPay = onRequest({ region: REGION, secrets: [STRIPE_SECRET] }, async (
       payment_intent_data: { description: `Invoice #${inv.no}${nm ? " · " + nm : ""}`, metadata: Object.assign({ sid: String(inv.sid || ""), inv: inv.id, fk, name: nm.slice(0, 80), label: "Card (online)", note: `Invoice #${inv.no}` }, mo ? { month: mo } : {}) },
       success_url: SITE + "paydone.html?paid=" + inv.no, cancel_url: SITE + "paydone.html?pc=1", metadata: { inv: inv.id } });
     res.redirect(303, ses.url);
-  } catch (e) { console.error(e); res.status(500).send(invMsg("Something went wrong", "We couldn’t open the payment page.")); }
+  } catch (e) { console.error(e); res.status(500).send(invMsg("Something went wrong", "We couldn’t open the payment page.") + `<p style="font-family:Arial;text-align:center;color:#9aa0aa;font-size:12px">${esc(String((e && e.message) || "").slice(0, 160))}</p>`); }
 });
 
 /* Stripe tells us what happened */
