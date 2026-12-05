@@ -164,6 +164,16 @@ function closeSheet(){$("#sheet").classList.remove("on")}
 $("#ov").addEventListener("click",e=>{if(e.target.id==="ov"||e.target.closest("[data-close]"))closePanel()});
 $("#sheet").addEventListener("click",e=>{if(e.target.id==="sheet"||e.target.closest("[data-sx]"))closeSheet()});
 addEventListener("keydown",e=>{if(e.key==="Escape"){closePanel();closeSheet();$("#more").classList.remove("on")}});
+/* back button: closes the open pop-up first, then goes to the previous screen */
+let OVH=false,OVIGN=false;const ovOpen=()=>["#sheet","#ov","#more"].some(q=>{const x=$(q);return x&&x.classList.contains("on")});
+const ovSync=()=>{if(document.body.classList.contains("kmode")||document.body.classList.contains("pub"))return;const o=ovOpen();
+  if(o&&!OVH){OVH=true;history.pushState(Object.assign({},history.state||{},{ov:1}),"",location.href)}
+  else if(!o&&OVH){OVH=false;const h=location.href;setTimeout(()=>{if(!ovOpen()&&location.href===h&&history.state&&history.state.ov){OVIGN=true;history.back()}},0)}};
+["#sheet","#ov","#more"].forEach(q=>{const x=$(q);if(x)new MutationObserver(ovSync).observe(x,{attributes:true,attributeFilter:["class"]})});
+addEventListener("popstate",e=>{if(OVIGN){OVIGN=false;e.stopImmediatePropagation();return}
+  if(OVH){OVH=false;closePanel();closeSheet();$("#more").classList.remove("on");e.stopImmediatePropagation();return}
+  if(view==="chat"&&CH.mob==="conv"&&innerWidth<=900&&!(e.state&&e.state.chc)&&location.hash==="#chat"){CH.mob="list";CH.sec=null;const w=$("#chW");if(w)w.className="chw mlist";e.stopImmediatePropagation()}});
+const chPush=()=>{if(innerWidth<=900&&!(history.state&&history.state.chc))history.pushState({chc:1},"","#chat")};
 
 /* ================= navigation ================= */
 const I={videos:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4.5-2.5z"/>',booking:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M9 15l2 2 4-4"/>',fams:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/>',home:'<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>',checkin:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 12l2 2 4-4"/>',people:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14.6c2.6.2 4.4 2 5 5.4"/>',attendance:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',belts:'<path d="M2 10h20v4H2z"/><path d="M10 14l-2 7M14 14l2 7"/>',calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',events:'<path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/>',messages:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',money:'<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',forms:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/>',more:'<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>'};
@@ -2593,11 +2603,11 @@ P.chFull=d=>{if(d.k==="ai"){CH.sec=aiOk()?"ai":"quick";CH.mob="conv"}else if(d.k
 document.addEventListener("click",e=>{if(!CH.mini.open)return;const t=e.target;if(t.closest("#chMini,#chFab,#sheet,#ov,#chPeek,#toast"))return;if(!document.body.contains(t))return;chMiniClose()},true);
 
 /* ---------- actions ---------- */
-P.chOpen=d=>{CH.sec=null;CH.cur=d.k;CH.mob="conv";CH.openedK=d.k;CH.openedR=chRd(d.k);CH.stick=true;CH.newBelow=0;if(view==="chat"&&$("#chW")){$("#chW").className="chw"+(innerWidth<=900?" mconv":"");chSideRefresh();$("#chMain").innerHTML=chMainHTML();chMount()}else{location.hash="#chat"}};
+P.chOpen=d=>{CH.sec=null;CH.cur=d.k;CH.mob="conv";if(view==="chat")chPush();CH.openedK=d.k;CH.openedR=chRd(d.k);CH.stick=true;CH.newBelow=0;if(view==="chat"&&$("#chW")){$("#chW").className="chw"+(innerWidth<=900?" mconv":"");chSideRefresh();$("#chMain").innerHTML=chMainHTML();chMount()}else{location.hash="#chat"}};
 P.moreClose=()=>$("#more").classList.remove("on");
 P.chClose=()=>{location.hash="#"+((window.__lastV&&window.__lastV!=="chat")?window.__lastV:"home")};
-P.chBack=()=>{CH.mob="list";CH.sec=null;$("#chW").className="chw mlist"};
-P.chSec=d=>{CH.sec=d.s;CH.mob="conv";if(innerWidth<=900)$("#chW").className="chw mconv";chSideRefresh();$("#chMain").innerHTML=chMainHTML();chMount()};
+P.chBack=()=>{if(history.state&&history.state.chc)return history.back();CH.mob="list";CH.sec=null;$("#chW").className="chw mlist"};
+P.chSec=d=>{CH.sec=d.s;CH.mob="conv";if(view==="chat")chPush();if(innerWidth<=900)$("#chW").className="chw mconv";chSideRefresh();$("#chMain").innerHTML=chMainHTML();chMount()};
 P.chPins=d=>{P.chSec({s:"pins"})};
 P.chDown=()=>{const f=$("#chFeed");if(f){f.scrollTop=f.scrollHeight;CH.stick=true;CH.newBelow=0;chOnScroll()}};
 P.chOlder=d=>chOlder(d.k);
