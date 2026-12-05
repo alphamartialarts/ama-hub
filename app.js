@@ -1039,8 +1039,8 @@ const yrNav=()=>`<div class="ryr"><button data-a="rYr" data-d="-1" aria-label="P
 const progSel=()=>`<select class="rsel" data-ch="rProg" aria-label="Program"><option value="">All programs</option>${D.cfg.programs.map(p=>`<option ${RP.prog===p.name?"selected":""}>${esc(p.name)}</option>`).join("")}</select>`;
 const RT=[["overview","Overview"],["attendance","Attendance"],["growth","Growth"],["retention","Retention"],["leads","Leads"],["revenue","Revenue"]];
 V.reports=()=>{const t=RP.tab;RP.csv=null;
-  const bar=`<div class="rtop"><div class="seg rtabs">${RT.map(([k,l])=>`<button data-a="rTab" data-t="${k}" aria-pressed="${t===k}">${l}</button>`).join("")}</div>${t==="overview"||t==="retention"?"":`<div class="rfil">${yrNav()}${t==="leads"?"":progSel()}</div>`}</div>`;
-  return ["Reports",bar+R[t](),""]};
+  const bar=`<div class="rtop"><div class="seg rtabs">${RT.filter(([k])=>k!=="revenue"||revOk()).map(([k,l])=>`<button data-a="rTab" data-t="${k}" aria-pressed="${t===k}">${l}</button>`).join("")}</div>${t==="overview"||t==="retention"?"":`<div class="rfil">${yrNav()}${t==="leads"?"":progSel()}</div>`}</div>`;
+  return ["Reports",bar+(t==="revenue"&&!revOk()?'<p class="empty">Revenue is only visible to the owner.</p>':R[t]()),""]};
 P.rTab=d=>{RP.tab=d.t;render()};P.rYr=d=>{RP.yr+= +d.d;render()};IN.rProg=t=>{RP.prog=t.value;render()};
 const R={};
 const KP=(()=>{try{return JSON.parse(localStorage.getItem("amaHub.kpi")||"null")||{}}catch(e){return {}}})();RP.per=KP.per||"month";RP.cmp=KP.cmp||"prev";
@@ -1078,7 +1078,7 @@ function kpBox(dash){const {a,b,pa,pb}=kpRange(RP.per,RP.cmp),C=kpCalc(a,b),Pv=k
       ${kpCard("Show-up rate",C.rate,Pv.rate,{pts:1,fmt:x=>x==null?"—":x+"%"})}
       ${kpCard("Total gross revenue",C.rev,Pv.rev,{fmt:money})}
     </div><p class="mut sm" style="margin:10px 0 0">Revenue counts payments entered in Kickly. Staff programs aren’t counted as students.</p></div>`;
-  if(!canP("billing"))h=h.replace(/\s*<div class="kp"><span>Total gross revenue[\s\S]*?<\/div><\/div>/,"").replace("Revenue counts payments entered in Kickly. ","");
+  if(!revOk())h=h.replace(/\s*<div class="kp"><span>Total gross revenue[\s\S]*?<\/div><\/div>/,"").replace("Revenue counts payments entered in Kickly. ","");
   if(!dash)return h;
   const SH={"Total active students":"Active students","New students enrolled":"New students","Total leads generated":"New leads","Intro trials booked":"Trials booked","Trials showed up":"Trials showed","Total gross revenue":"Revenue","Cancels / drops":"Cancels / drops","Show-up rate":"Show-up rate"};h=h.replace(/<div class="kp"><span>([^<]+)<\/span>/g,(m,l)=>`<div class="kp"><span title="${l}">${SH[l]||l}</span>`);
   const pin=kpPinned(),open=pin||pref("kpOpen:"+(meId()||"x"))==="1",grid=(h.match(/<div class="kps">[\s\S]*?<\/div>\s*<p class="mut sm"/)||[""])[0].replace(/<p class="mut sm"$/,"");
@@ -2028,7 +2028,8 @@ const MTG=()=>D.mtg||(D.mtg=[]);
 const MT={day:null,q:"",edit:null,t:0};
 const ROUNDB=[["shout","Shout Out for Team / Leaders / Students",""],["appts","Today’s Appointments",""],["pending","Pending / New Issues","Includes today’s order form & 90-day onboarding"],["tasks","Today’s Tasks",""],["alert","Alert Student List","Payment, absence, membership or red flag · first name + last initial"],["urgent","Urgency",""]];
 const RWHO=["pending","tasks","urgent"],RCARRY=["pending","tasks","alert","urgent"];
-const WKPI=[["active","Active students"],["newst","New students"],["cancel","Cancels / Drops"],["leads","Leads"],["booked","Trials booked"],["showed","Trials showed"],["rate","Show-up rate %"],["upg","Program upgrades"],["rev","Gross revenue $"],["exp","Expenses $"]];
+const revOk=()=>!CLOUD||(me()&&me().role==="owner");
+const WKPI=[["active","Active students"],["newst","New students"],["cancel","Cancels / Drops"],["leads","Leads"],["booked","Trials booked"],["showed","Trials showed"],["rate","Show-up rate %"],["upg","Program upgrades"],["exp","Expenses $"]];
 const WCOLS={old:[["task","Task / issue from last meeting"],["how","How it was handled"],["status","sel:Resolved,Ongoing"]],wins:[["t","★ What went well"]],lessons:[["t","▲ What went wrong / lesson"]],
   newb:[["topic","New topic / issue"],["steps","Next steps"],["who","Assignee"],["due","date"]],events:[["date","date"],["name","Event & audience"],["goal","Goal"]],focus:[["focus","Focus area"],["action","Action step"],["who","Assigned to"],["due","date"],["status","sel:Done,In Progress"]]};
 const WSEC=[["old","3. Old Business","Unresolved items from last week carry over"],["wins","4a. Wins & highlights",""],["lessons","4b. Lessons & breakdowns",""],["newb","5. New Business","Each line becomes a to-do"],["events","6. Upcoming Events & Campaigns",""],["focus","7. Top 3 Focus & Action Plan",""]];
