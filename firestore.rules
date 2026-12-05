@@ -320,6 +320,11 @@ service cloud.firestore {
       allow read: if isStaff();
       allow write: if false;
     }
+    // What's still open on each person's checklist today (for the friendly reminder); only the server reads it
+    match /aoleft/{uid} {
+      allow create, update: if isStaff() && request.auth.uid == uid;
+      allow read, delete: if false;
+    }
     // Phone notification tokens: each person writes their own; only the server reads them
     match /pushtok/{uid} {
       allow create, update, delete: if isStaff() && request.auth.uid == uid;

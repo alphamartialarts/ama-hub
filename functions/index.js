@@ -97,7 +97,7 @@ async function pushTo(uids, data) {
   res.responses.forEach((x, i) => { if (!x.success && /registration-token-not-registered|invalid-registration-token|invalid-argument/.test(x.error && x.error.code || "")) (bad[owners[toks[i]]] = bad[owners[toks[i]]] || []).push(toks[i]); });
   await Promise.all(Object.entries(bad).map(([u, ts]) => db.doc(`pushtok/${u}`).update({ tokens: admin.firestore.FieldValue.arrayRemove(...ts) }).catch(() => {})));
 }
-const nameOf = async (u) => { const d = await db.doc(`staff/${u}`).get(); return d.exists ? d.data().name || "Someone" : "Someone"; };
+const nameOf = async (u) => { if (u === "kickly") return "Alpha One"; const d = await db.doc(`staff/${u}`).get(); return d.exists ? d.data().name || "Someone" : "Someone"; };
 const body = (m) => (m.x || ((m.a || []).length ? "📎 " + m.a.map((f) => f.n).join(", ") : "")).slice(0, 180);
 
 exports.pushChannel = onDocumentCreated({ document: "chatch/{c}/msgs/{m}", region: REGION }, async (ev) => {
@@ -673,3 +673,28 @@ ${fam.length ? "Students in this family: " + fam.map((x) => x.n + (x.p ? ` (pare
   await Promise.all([dref.set({ c: inc(cost), n: inc(1) }, { merge: true }), mref.set({ c: inc(cost), n: inc(1) }, { merge: true }), db.doc("aiuse/total").set({ c: inc(cost), n: inc(1) }, { merge: true })]);
   return { text: (out.content || []).filter((x) => x.type === "text").map((x) => x.text).join("\n").trim() };
 }));
+
+
+/* ===== Friendly checklist reminder: 30 min before someone's shift (or usual finish time) ends, if items are still open.
+   Each person's device keeps aoleft/{uid} up to date; we only read it. One reminder per person per day. ===== */
+const AOMSG = ["Get the job done 💪 You’ve got this.", "At Alpha, we finish what we start.", "Almost there — finish strong!", "Leaders close the loop. Just a few more."];
+exports.aoRemind = onSchedule({ schedule: "every 10 minutes", timeZone: "America/Los_Angeles", region: REGION, timeoutSeconds: 120 }, async () => {
+  const d = dayKey(), now = new Date().toLocaleTimeString("en-GB", { timeZone: "America/Los_Angeles", hour: "2-digit", minute: "2-digit", hour12: false });
+  const mins = (t) => { const [h, m] = String(t).split(":").map(Number); return h * 60 + (m || 0); }, n = mins(now);
+  const q = await db.collection("aoleft").where("d", "==", d).get();
+  for (const doc of q.docs) {
+    const u = doc.id, x = doc.data();
+    if (!x.on || !(x.left > 0) || !/^\d\d:\d\d$/.test(x.end || "")) continue;
+    const e = mins(x.end); if (n < e - 30 || n > e + 15) continue;
+    try { await db.doc(`aoremind/${u}_${d}`).create({ at: Date.now(), left: x.left }); } catch (err) { continue; } // already reminded today
+    const st = await db.doc(`staff/${u}`).get(); if (!st.exists || st.data().status !== "active") continue;
+    const first = String(st.data().name || "").replace(/^(Master|Mr\.?|Ms\.?|Mrs\.?)\s+/i, "").split(" ")[0] || "there";
+    const left = x.left, items = (x.items || []).map((t) => "○ " + t).join("\n") + (left > (x.items || []).length ? `\n…and ${left - x.items.length} more` : "");
+    const text = `Hi ${first}! About 30 minutes left in your day. ${left} checklist item${left > 1 ? "s are" : " is"} still open:\n${items}\n\n${AOMSG[(new Date().getDate() + u.length) % AOMSG.length]}\nOpen Alpha One → Today to check them off.`;
+    const cid = "ao_" + u, cref = db.doc(`dmconv/${cid}`);
+    if (!(await cref.get()).exists) await cref.set({ mm: { [u]: true, kickly: true }, ids: [u, "kickly"], by: "kickly", at: Date.now(), last: 0, name: "" });
+    const t = Date.now();
+    await cref.collection("msgs").doc("m" + t.toString(36)).set({ u: "kickly", t, x: text, a: [], mt: [], r: {}, pin: 0, task: "", e: 0, del: 0, q: null });
+    await cref.update({ last: t });
+  }
+});
