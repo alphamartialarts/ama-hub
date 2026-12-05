@@ -527,7 +527,10 @@ function partsOf(p, out = { text: "", html: "", att: [] }) {
   else if (p.mimeType === "text/html" && p.body && p.body.data && !out.html) out.html = b64d(p.body.data);
   (p.parts || []).forEach((x) => partsOf(x, out)); return out;
 }
-const htmlText = (h) => String(h || "").replace(/<(style|script)[\s\S]*?<\/\1>/gi, "").replace(/<br\s*\/?>/gi, "\n").replace(/<\/(p|div|li|tr|h\d)>/gi, "\n").replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\n{3,}/g, "\n\n").trim();
+const ENT = { nbsp: " ", amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", "#39": "'", zwnj: "", zwj: "", shy: "", ensp: " ", emsp: " ", thinsp: " ", hellip: "…", mdash: "—", ndash: "–", rsquo: "’", lsquo: "‘", rdquo: "”", ldquo: "“", bull: "•", middot: "·", copy: "©", reg: "®", trade: "™", euro: "€", laquo: "«", raquo: "»" };
+const unEnt = (t) => String(t || "").replace(/&(#x[0-9a-f]+|#\d+|[a-z]+\d*);/gi, (m, e) => { const k = e.toLowerCase(); if (k[0] === "#") { const n = k[1] === "x" ? parseInt(k.slice(2), 16) : +k.slice(1); return n ? String.fromCodePoint(n) : ""; } return ENT[k] !== undefined ? ENT[k] : m; });
+const tidy = (t) => unEnt(t).replace(/[\u200b-\u200f\u2060\ufeff\u034f\u00ad\u180e]/g, "").replace(/\r/g, "").replace(/[ \t\u00a0]+/g, " ").split("\n").map((l) => l.trim()).join("\n").replace(/\n{3,}/g, "\n\n").trim();
+const htmlText = (h) => tidy(String(h || "").replace(/<(style|script|head|title)[\s\S]*?<\/\1>/gi, "").replace(/<!--[\s\S]*?-->/g, "").replace(/<br\s*\/?>/gi, "\n").replace(/<\/(p|div|li|tr|h\d|table|blockquote)>/gi, "\n").replace(/<[^>]+>/g, ""));
 function cutQuote(t) {
   const L = String(t || "").replace(/\r/g, "").split("\n"); const out = [];
   for (let i = 0; i < L.length; i++) { const l = L[i];
@@ -535,7 +538,7 @@ function cutQuote(t) {
     if (/^>/.test(l)) continue; out.push(l); }
   return out.join("\n").trim();
 }
-const msgOut = (m, mine) => { const p = partsOf(m.payload); const full = p.text || htmlText(p.html); const body = cutQuote(full) || full.slice(0, 4000);
+const msgOut = (m, mine) => { const p = partsOf(m.payload); const full = p.text ? tidy(p.text) : htmlText(p.html); const body = cutQuote(full) || full.slice(0, 4000);
   return { id: m.id, from: hdr(m, "From"), fromN: nameOfAddr(hdr(m, "From")), to: hdr(m, "To"), cc: hdr(m, "Cc"), date: +m.internalDate || 0, body: body.slice(0, 20000), quoted: full.length > body.length + 20, att: p.att, mine: addrs(hdr(m, "From")).includes(mine), mid: hdr(m, "Message-ID") || hdr(m, "Message-Id"), unread: (m.labelIds || []).includes("UNREAD") }; };
 
 exports.mailList = onCall({ region: REGION, timeoutSeconds: 60, serviceAccount: MAIL_SA, memory: "512MiB" }, async (req) => mbWrap(req, async () => {
@@ -552,7 +555,7 @@ exports.mailList = onCall({ region: REGION, timeoutSeconds: 60, serviceAccount: 
     const who = new Set(); M.forEach((m) => [hdr(m, "From"), hdr(m, "To"), hdr(m, "Cc")].flatMap(addrs).forEach((a) => a !== curBox() && who.add(a)));
     const fam = []; who.forEach((a) => (fams[a] || []).forEach((x) => fam.some((y) => y.id === x.id) || fam.push(x)));
     const lastIn = [...M].reverse().find((m) => !addrs(hdr(m, "From")).includes(curBox())) || last;
-    return { id: t.id, sub: hdr(firstM, "Subject") || "(no subject)", from: nameOfAddr(hdr(lastIn, "From")), fromE: addrs(hdr(lastIn, "From"))[0] || "", snip: (last.snippet || "").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&"), date: +last.internalDate || 0, n: M.length,
+    return { id: t.id, sub: hdr(firstM, "Subject") || "(no subject)", from: nameOfAddr(hdr(lastIn, "From")), fromE: addrs(hdr(lastIn, "From"))[0] || "", snip: tidy(last.snippet || "").replace(/\s+/g, " "), date: +last.internalDate || 0, n: M.length,
       unread: M.some((m) => (m.labelIds || []).includes("UNREAD")), star: M.some((m) => (m.labelIds || []).includes("STARRED")), inbox: M.some((m) => (m.labelIds || []).includes("INBOX")), fam: fam.slice(0, 4), mine: addrs(hdr(last, "From")).includes(curBox()) }; });
   if (box === "families") out = out.filter((t) => t.fam.length);
   const unread = await unP;
