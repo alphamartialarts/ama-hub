@@ -1281,3 +1281,6 @@ button.mbt-d[aria-pressed=true]{box-shadow:inset 0 -3px 0 #1a73e8}
 .chtkfull{padding:4px 6px}.chtkfull .chtkr{align-items:center}.chtkfull .chtkr .btn{flex:none}.chtks{width:22px;margin-left:-1px;text-align:center;color:var(--mut);flex:none}.chtks.ok{color:var(--ok)}
 .chtkh{font:800 11px Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);padding:12px 14px 4px;border-top:1px solid var(--line);margin-top:4px}
 .chhint.tkon{color:#137a3e;font-weight:600}
+/* Team list: keep name/email readable; status, position and More wrap to their own line on phones */
+.li.tm .t{flex:1 1 240px;min-width:0}.li.tm .t small{overflow-wrap:anywhere}
+@media(max-width:700px){.li.tm{column-gap:10px;row-gap:8px;align-items:center}.li.tm .t{flex:1 1 calc(100% - 64px)}.li.tm>.tag{margin-left:54px}.li.tm .tmpos{flex:1;min-width:0}}
