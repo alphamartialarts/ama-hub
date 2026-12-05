@@ -323,7 +323,7 @@ const vLabel=k=>(VIEWS.find(v=>v[0]===k)||[,k])[1];
 function buildNav(){const ok=v=>can(v)&&v!=="timeclock",p=navP(),all=VIEWS.map(v=>v[0]).filter(k=>k!=="account"&&ok(k)),fav=p.fav.filter(k=>all.includes(k)),hide=new Set(p.hide);
   const grouped=new Set(NAVG.flatMap(g=>g[1])),groups=NAVG.map(([g,ks])=>[g,ks.filter(k=>all.includes(k))]).concat([["More",all.filter(k=>!grouped.has(k))]]).filter(g=>g[1].length);
   const item=(k,f)=>`<a href="#${k}" data-v="${k}"${f?` draggable="true" data-fav="${k}"`:""}>${ico(k)}<span>${vLabel(k)}</span><button class="nstar${f?" on":""}" data-a="navFav" data-k="${k}" aria-label="${f?"Remove from":"Add to"} favorites" title="${f?"Unpin":"Pin to favorites"}">★</button></a>`;
-  $("#nav").innerHTML=(fav.length?`<div class="ngrp"><div class="ngh fav" data-drop="fav">★ Favorites</div>${fav.map(k=>item(k,true)).join("")}</div>`:"")+
+  $("#nav").innerHTML=(fav.length?`<div class="ngrp nfav"><div class="ngh fav" data-drop="fav">★ Favorites</div>${fav.map(k=>item(k,true)).join("")}</div>`:"")+
     groups.map(([g,ks])=>{const L=ks.filter(k=>!fav.includes(k)&&!hide.has(k));if(!L.length)return "";const c=!!p.col[g];return `<div class="ngrp"><button class="ngh" data-a="navCol" data-g="${g}" aria-expanded="${!c}" data-drop="${fav.length?"":"fav"}">${g}<i>${c?"▸":"▾"}</i></button>${c?"":L.map(k=>item(k,false)).join("")}</div>`}).join("")+
     `<button class="ncust" data-a="navCust">⚙︎ Customize menu</button>`;
   const tabs=(fav.length?fav:TABS.filter(ok)).slice(0,4);
