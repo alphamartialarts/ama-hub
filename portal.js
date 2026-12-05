@@ -115,8 +115,10 @@ const VLV=[["la","Little Alpha","Little Alpha"],["aw","Alpha Warrior","Alpha War
 const lvName=k=>(VLV.find(x=>x[0]===k)||[,k])[1],lvOfProg=p=>(VLV.find(x=>x[2]===p||x[1]===p)||[])[0]||"";
 function videos(k,K,F){if(!k)return "";const V=ST.vids,w=week(F),me=lvOfProg(k.prog),mi=VLV.findIndex(x=>x[0]===me);
   const at=l=>V.filter(v=>(v.lv||[]).includes(l)),all=V.filter(v=>!(v.lv||[]).length);
-  const now=me?[...at(me),...all.filter(v=>!at(me).includes(v))]:all,nk=mi>=0&&mi<VLV.length-1?VLV[mi+1][0]:"",nxt=nk?at(nk).filter(v=>!now.includes(v)):[],
-    rev=mi>0?V.filter(v=>(v.lv||[]).some(l=>VLV.findIndex(x=>x[0]===l)<mi)&&!now.includes(v)&&!nxt.includes(v)):[];
+  /* Access builds up: Little Alpha sees only Little Alpha; from Alpha Warrior up, each level also sees every level below it (not Little Alpha). */
+  const low=me==="la"||mi<0?[]:VLV.slice(1,mi).map(x=>x[0]);
+  const now=me?[...at(me),...all.filter(v=>!at(me).includes(v))]:all,nk="",nxt=[],
+    rev=low.length?V.filter(v=>(v.lv||[]).some(l=>low.includes(l))&&!now.includes(v)):[];
   const others=me?[]:VLV.map(([l,n])=>[n,at(l)]).filter(x=>x[1].length);
   const seen=new Set([...now,...nxt,...rev,...others.flatMap(x=>x[1])]),locked=V.filter(v=>!seen.has(v)).length;
   const wk=w?VWEEK[w]:[],focus=now.filter(v=>wk.includes(v.topic)),done=now.filter(v=>pracOf(k,v.id).length).length,st=streak(k);
@@ -124,7 +126,7 @@ function videos(k,K,F){if(!k)return "";const V=ST.vids,w=week(F),me=lvOfProg(k.p
   const sec=(t,L,tag)=>L.length?`<h3>${t}${tag||""}</h3><div class="card">${L.map(v=>vRow(v,k)).join("")}</div>`:"";
   return `${kidTabs(K)}<div class="card wk">${w?`<b>This week · Week ${w} of 8</b><div class="small">${esc(VWNAME[w])}</div>`:`<b>${esc(k.first)}’s practice videos</b>`}<div class="prog"><i style="width:${now.length?Math.round(done/now.length*100):0}%"></i></div><div class="small mut">${me?esc(lvName(me))+" · ":""}${done} of ${now.length} practiced${st?` · 🔥 ${st}-day streak`:""}</div></div>
   ${!V.length?'<div class="card"><p class="mut small" style="margin:0">Alpha is adding practice videos — check back soon!</p></div>':""}
-  ${sec("⭐ This week",focus)}${sec(me?`${dot(me)} ${esc(lvName(me))}`:"For everyone",now.filter(v=>!focus.includes(v)))}${sec(nk?`${dot(nk)} ${esc(lvName(nk))} · next level`:"",nxt,' <span class="tag y">Preview</span>')}${sec("↩ Review earlier levels",rev)}
+  ${sec("⭐ This week",focus)}${sec(me?`${dot(me)} ${esc(lvName(me))}`:"For everyone",now.filter(v=>!focus.includes(v)))}${sec(nk?`${dot(nk)} ${esc(lvName(nk))} · next level`:"",nxt,' <span class="tag y">Preview</span>')}${low.slice().reverse().map(l=>sec(`↩ ${dot(l)} ${esc(lvName(l))}`,rev.filter(v=>(v.lv||[]).includes(l)&&!(v.lv||[]).some(x=>low.indexOf(x)>low.indexOf(l))))).join("")}
   ${others.map(([n,L])=>sec(esc(n),L)).join("")}
   ${locked?`<div class="card lockc">🔒 ${locked} more video${locked>1?"s":""} unlock at higher levels</div>`:""}`}
 function player(k,K){const v=ST.vids.find(x=>x.id===ST.vid);if(!v){ST.vid=null;return videos(k,K,ST.fam)}const id=ytId(v.url),done=pracOf(k,v.id).some(p=>p.d===today()),st=streak(k);
