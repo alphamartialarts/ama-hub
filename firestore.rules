@@ -61,6 +61,7 @@ service cloud.firestore {
       allow create: if isBoss()
         && request.resource.data.email is string
         && (request.resource.data.role != "owner" || isOwner());
+      allow update: if isBoss() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["sentAt"]);
       allow delete: if isBoss() || (signedIn() && resource.data.email == request.auth.token.email);
     }
 
