@@ -1276,3 +1276,5 @@ button.mbt-d[aria-pressed=true]{box-shadow:inset 0 -3px 0 #1a73e8}
 .owrfc.on{border-color:#f1b4b4;background:#fff5f5}.owrfon{background:#d6262d!important;color:#fff!important;border-color:#d6262d!important}.owrf{font-size:13px;margin-left:2px}
 .owchips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}.owchips button{border:1px solid var(--line);background:var(--card);border-radius:99px;padding:5px 11px;font-size:13px;font-weight:600}.owchips button[aria-pressed=true]{background:#d6262d;color:#fff;border-color:#d6262d}
 .chtk .chtkt{cursor:pointer;flex:1}.chtk .chtkt:hover b{text-decoration:underline}.chtk .chtkr input{cursor:pointer}
+.chsgb{display:inline-flex;gap:2px}.chsr.dragging{opacity:.4}.chsr.dropb{box-shadow:inset 0 2px 0 var(--red)}.chsr.dropa{box-shadow:inset 0 -2px 0 var(--red)}
+.chro{border:1px solid var(--line);border-radius:12px;overflow:hidden}.chror{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);font-weight:600}.chror:last-child{border-bottom:0}.chror span:last-child{display:flex;gap:6px}
