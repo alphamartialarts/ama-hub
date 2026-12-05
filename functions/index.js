@@ -337,13 +337,16 @@ exports.invPay = onRequest({ region: REGION, secrets: [STRIPE_SECRET] }, async (
     if (inv.void) { res.send(invMsg("This invoice was cancelled", "There’s nothing to pay.")); return; }
     const sub = (inv.items || []).reduce((a, x) => a + (+x.q || 1) * (+x.p || 0), 0), tot = Math.max(0, sub - (+inv.disc || 0) - (+inv.cr || 0));
     const paid = (await readCol("payments")).filter((p) => p && p.inv === inv.id).reduce((a, p) => a + (+p.amount || 0), 0);
-    const left = Math.round((tot - paid) * 100); if (left < 50) { res.send(invMsg("Already paid ✅", `Invoice #${inv.no} is paid. Thank you!`)); return; }
+    let left = Math.round((tot - paid) * 100);
+    /* tuition invoice made at the bank (ACH) price but paid by card online → card price, same as autopay (dual pricing) */
+    let cardNote = ""; if (inv.pb === "bank" && left >= 50) { const P = priceFns(await cfgOf()); if (P.d.on) { const c = Math.round(P.cardP(left / 100) * 100); if (c > left) { cardNote = `Card price · bank (ACH) price is ${money(left / 100)}`; left = c; } } }
+    if (left < 50) { res.send(invMsg("Already paid ✅", `Invoice #${inv.no} is paid. Thank you!`)); return; }
     const s = ((await readCol("students")).find((x) => x && x.id === inv.sid)) || {}, email = String(s.email || "").trim().toLowerCase(), fk = email ? fkOf(email) : "";
     const st = stripeOf(); let pc = fk ? await pcGet(fk) : null;
     if (fk && (!pc || !pc.cus)) { const c = await st.customers.create({ email, name: s.parent || email, metadata: { fk } }); pc = await pcSet(fk, { cus: c.id, email }); }
     const nm = `${s.first || ""} ${s.last || ""}`.trim(), mo = ((inv.items || []).find((x) => x.mo) || {}).mo;
     const ses = await st.checkout.sessions.create({ mode: "payment", customer: pc && pc.cus ? pc.cus : undefined, payment_method_types: ["card"],
-      line_items: [{ quantity: 1, price_data: { currency: "usd", unit_amount: left, product_data: { name: `Invoice #${inv.no}${nm ? " · " + nm : ""}`, description: (inv.items || []).map((x) => x.n).join(", ").slice(0, 300) || undefined } } }],
+      line_items: [{ quantity: 1, price_data: { currency: "usd", unit_amount: left, product_data: { name: `Invoice #${inv.no}${nm ? " · " + nm : ""}`, description: ([(inv.items || []).map((x) => x.n).join(", "), cardNote].filter(Boolean).join(" — ")).slice(0, 300) || undefined } } }],
       payment_intent_data: { description: `Invoice #${inv.no}${nm ? " · " + nm : ""}`, metadata: Object.assign({ sid: String(inv.sid || ""), inv: inv.id, fk, name: nm.slice(0, 80), label: "Card (online)", note: `Invoice #${inv.no}` }, mo ? { month: mo } : {}) },
       success_url: SITE + "paydone.html?paid=" + inv.no, cancel_url: SITE + "paydone.html?pc=1", metadata: { inv: inv.id } });
     res.redirect(303, ses.url);
@@ -451,7 +454,7 @@ exports.recRun = onSchedule({ schedule: "every day 06:30", timeZone: "America/Lo
         const auto = r.how === "auto" && pm, type = pm ? pm.type : (s.payBy === "card" ? "card" : "us_bank_account");
         const amt = type === "us_bank_account" ? +r.amt : P.cardP(+r.amt), no = await nextInvNo(), id = "rv_" + key;
         const per = r.every === "month" ? new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" }) : "week of " + new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
-        const inv = { id, pk: require("crypto").randomBytes(12).toString("base64url"), no, sid: s.id, date: d, due: auto ? d : ymdAdd(d, +r.dueIn >= 0 ? +r.dueIn : 7), items: [Object.assign({ n: `${r.n || "Tuition"} · ${r.every === "year" ? d.slice(0, 4) : per}`, q: 1, p: amt }, r.every === "month" ? { mo: d.slice(0, 7) } : {})], disc: 0, note: r.note || "", by: "Recurring billing", at: today + "T07:00", rec: r.id };
+        const inv = { id, pk: require("crypto").randomBytes(12).toString("base64url"), pb: type === "us_bank_account" && P.d.on ? "bank" : "", no, sid: s.id, date: d, due: auto ? d : ymdAdd(d, +r.dueIn >= 0 ? +r.dueIn : 7), items: [Object.assign({ n: `${r.n || "Tuition"} · ${r.every === "year" ? d.slice(0, 4) : per}`, q: 1, p: amt }, r.every === "month" ? { mo: d.slice(0, 7) } : {})], disc: 0, note: r.note || "", by: "Recurring billing", at: today + "T07:00", rec: r.id };
         await db.doc(`invoices/${id}`).set({ j: JSON.stringify(inv), by: "recurring", at: Date.now() });
         const nm = `${s.first} ${s.last || ""}`.trim();
         if (auto) {
