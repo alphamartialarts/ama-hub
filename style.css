@@ -1236,3 +1236,7 @@ body.chatv .page{padding-bottom:16px}
 .pmore{position:relative;display:inline-block}.pmore>summary{list-style:none;cursor:pointer;min-width:44px;justify-content:center}.pmore>summary::-webkit-details-marker{display:none}
 .pmenu{position:absolute;right:0;top:calc(100% + 6px);z-index:20;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 30px #0002;padding:6px;min-width:210px;display:grid}
 .pmenu button{background:none;border:0;text-align:left;font:inherit;font-weight:600;padding:10px 12px;border-radius:10px;cursor:pointer;color:var(--ink)}.pmenu button:hover{background:var(--soft)}.pmenu .dng{color:var(--red)}
+.mbck{display:flex;align-items:center;padding:2px 2px 0;cursor:pointer}.mbck input{width:18px;height:18px;margin:0;cursor:pointer;accent-color:#1a73e8}
+.mbr.sel{background:#e8f0fe}
+.mbbulk{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 4px;border-top:1px solid var(--line)}.mbbulk.on{background:#e8f0fe;border-radius:12px;padding:8px}
+.mbbulk b{margin-right:4px}

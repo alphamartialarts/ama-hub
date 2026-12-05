@@ -581,15 +581,17 @@ exports.mailSend = onCall({ region: REGION, timeoutSeconds: 60, serviceAccount: 
 
 exports.mailModify = onCall({ region: REGION, serviceAccount: MAIL_SA }, async (req) => {
   if (!(await canInbox(req.auth && req.auth.uid))) throw new HttpsError("permission-denied", "No inbox access.");
-  const d = req.data || {}, id = String(d.id || ""); if (!/^[\w-]+$/.test(id)) throw new HttpsError("invalid-argument", "Bad id.");
+  const d = req.data || {}, ids = (Array.isArray(d.ids) ? d.ids : [d.id]).map(String).filter((x) => /^[\w-]+$/.test(x)).slice(0, 100);
+  if (!ids.length) throw new HttpsError("invalid-argument", "Bad id.");
   const A = { archive: { removeLabelIds: ["INBOX"] }, inbox: { addLabelIds: ["INBOX"] }, read: { removeLabelIds: ["UNREAD"] }, unread: { addLabelIds: ["UNREAD"] }, star: { addLabelIds: ["STARRED"] }, unstar: { removeLabelIds: ["STARRED"] } };
   const lid = String(d.label || ""); if (/^(move|label|unlabel)$/.test(d.act) && !/^Label_[\w-]+$/.test(lid)) throw new HttpsError("invalid-argument", "Bad folder.");
-  if (d.act === "move") await gm(`threads/${id}/modify`, { method: "POST", body: JSON.stringify({ addLabelIds: [lid], removeLabelIds: ["INBOX"] }) });
-  else if (d.act === "label") await gm(`threads/${id}/modify`, { method: "POST", body: JSON.stringify({ addLabelIds: [lid] }) });
-  else if (d.act === "unlabel") await gm(`threads/${id}/modify`, { method: "POST", body: JSON.stringify({ removeLabelIds: [lid] }) });
-  else if (d.act === "trash") await gm(`threads/${id}/trash`, { method: "POST" });
-  else if (A[d.act]) await gm(`threads/${id}/modify`, { method: "POST", body: JSON.stringify(A[d.act]) });
-  else throw new HttpsError("invalid-argument", "Unknown action.");
+  if (!A[d.act] && !/^(move|label|unlabel|trash)$/.test(d.act)) throw new HttpsError("invalid-argument", "Unknown action.");
+  const one = (id) => d.act === "move" ? gm(`threads/${id}/modify`, { method: "POST", body: JSON.stringify({ addLabelIds: [lid], removeLabelIds: ["INBOX"] }) })
+    : d.act === "label" ? gm(`threads/${id}/modify`, { method: "POST", body: JSON.stringify({ addLabelIds: [lid] }) })
+    : d.act === "unlabel" ? gm(`threads/${id}/modify`, { method: "POST", body: JSON.stringify({ removeLabelIds: [lid] }) })
+    : d.act === "trash" ? gm(`threads/${id}/trash`, { method: "POST" })
+    : gm(`threads/${id}/modify`, { method: "POST", body: JSON.stringify(A[d.act]) });
+  for (let k = 0; k < ids.length; k += 10) await Promise.all(ids.slice(k, k + 10).map(one));
   return { ok: true };
 });
 
