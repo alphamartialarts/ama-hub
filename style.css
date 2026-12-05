@@ -1231,3 +1231,4 @@ body.chatv .page{padding-bottom:16px}
 .mbrep input,.mbrep textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:inherit;background:var(--card);color:var(--ink);box-sizing:border-box;margin-top:4px}
 .mbrep textarea{min-height:170px;resize:vertical;line-height:1.5}
 .mbrep .row{display:flex;gap:8px;align-items:center}.mbrep .sp{flex:1}
+@media(max-width:640px){.mbx>.ch>.mut{display:none}.mbx>.ch{flex-wrap:nowrap}.mbx>.ch h2{font-size:22px}}
