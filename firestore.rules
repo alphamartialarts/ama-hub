@@ -81,6 +81,10 @@ service cloud.firestore {
       allow read: if canBill();
       allow write: if false;
     }
+    match /recrun/{id} {
+      allow read: if canBill();
+      allow write: if false;
+    }
     match /paylink/{id} {
       allow read, write: if false;
     }

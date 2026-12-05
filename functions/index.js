@@ -379,7 +379,7 @@ exports.payRun = onSchedule({ schedule: "every day 07:00", timeZone: "America/Lo
   const today = todayLA(), month = today.slice(0, 7), day = +today.slice(8, 10);
   if (pay.start && month < pay.start) return; if (day < (+pay.day || 1)) return;
   const P = priceFns(cfg), st = stripeOf();
-  const S = (await readCol("students")).filter((s) => s && s.auto && s.status === "active" && s.email);
+  const S = (await readCol("students")).filter((s) => s && s.auto && s.status === "active" && s.email && !recActive(s));
   const paid = {}; (await readCol("payments")).forEach((p) => { if (p && p.month === month && p.sid) paid[p.sid] = (paid[p.sid] || 0) + (+p.amount || 0); });
   for (const s of S) {
     const run = `${s.id}_${month}`; const r = db.doc(`payrun/${run}`);
@@ -391,6 +391,55 @@ exports.payRun = onSchedule({ schedule: "every day 07:00", timeZone: "America/Lo
         description: `Tuition ${month} · ${s.first} ${s.last || ""}`.trim(), metadata: { sid: s.id, month, fk, run, name: `${s.first} ${s.last || ""}`.trim(), label: pmLabel(pc.pm) } }, { idempotencyKey: "tuition_" + run });
       await r.set({ status: pi.status, pi: pi.id }, { merge: true });
     } catch (e) { await r.set({ status: "failed", why: e.message }, { merge: true }); }
+  }
+});
+
+/* ================= Recurring billing (per student) =================
+   s.rec = [{id, n, amt, every:"week"|"2week"|"month"|"year", start, ends:"never"|"count"|"date", count, until, how:"auto"|"invoice", dueIn, note, paused}]
+   Each due date makes one invoice (idempotent via recrun/{sid_recid_date}); "auto" charges the saved card/bank. */
+const ymdAdd = (d, n) => { const x = new Date(d + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+const ymAdd = (d, n) => { const [y, m, dd] = d.split("-").map(Number); const t = new Date(Date.UTC(y, m - 1 + n, 1)); const last = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate(); t.setUTCDate(Math.min(dd, last)); return t.toISOString().slice(0, 10); };
+const recOcc = (r, k) => r.every === "week" ? ymdAdd(r.start, 7 * k) : r.every === "2week" ? ymdAdd(r.start, 14 * k) : r.every === "year" ? ymAdd(r.start, 12 * k) : ymAdd(r.start, k);
+const recLive = (r, d, k) => !r.paused && r.start && d >= r.start && !(r.ends === "count" && k >= (+r.count || 0)) && !(r.ends === "date" && r.until && d > r.until);
+const recActive = (s) => (s.rec || []).some((r) => !r.paused && r.start && !(r.ends === "date" && r.until && r.until < todayLA()) && !(r.ends === "count" && +r.count > 0 && recOcc(r, +r.count - 1) < todayLA()));
+async function nextInvNo() {
+  const ref = db.doc("meta/invno");
+  return db.runTransaction(async (t) => { const d = await t.get(ref); let n = d.exists ? +d.data().n : 0;
+    if (!n) n = (await readCol("invoices")).reduce((a, i) => Math.max(a, +i.no || 0), 1000);
+    n += 1; t.set(ref, { n }); return n; });
+}
+exports.recRun = onSchedule({ schedule: "every day 06:30", timeZone: "America/Los_Angeles", region: REGION, timeoutSeconds: 540, secrets: [STRIPE_SECRET] }, async () => {
+  const cfg = await cfgOf(); if (!(cfg.rec && cfg.rec.on)) return;
+  const today = todayLA(), from = ymdAdd(today, -6), P = priceFns(cfg); let st = null;
+  const S = (await readCol("students")).filter((s) => s && s.status === "active" && (s.rec || []).length);
+  for (const s of S) for (const r of s.rec) {
+    if (r.paused || !r.start || !(+r.amt > 0)) continue;
+    for (let k = 0; k < 600; k++) { const d = recOcc(r, k); if (d > today) break; if (d < from) continue; if (!recLive(r, d, k)) continue;
+      const key = `${s.id}_${r.id}_${d}`.replace(/[^\w-]/g, "-"), run = db.doc(`recrun/${key}`);
+      try { await run.create({ at: Date.now(), status: "start" }); } catch (e) { continue; }
+      try {
+        const fk = s.email ? fkOf(s.email) : "", pc = fk ? await pcGet(fk) : null, pm = pc && pc.pm;
+        const auto = r.how === "auto" && pm, type = pm ? pm.type : (s.payBy === "card" ? "card" : "us_bank_account");
+        const amt = type === "us_bank_account" ? +r.amt : P.cardP(+r.amt), no = await nextInvNo(), id = "rv_" + key;
+        const per = r.every === "month" ? new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" }) : "week of " + new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+        const inv = { id, no, sid: s.id, date: d, due: auto ? d : ymdAdd(d, +r.dueIn >= 0 ? +r.dueIn : 7), items: [Object.assign({ n: `${r.n || "Tuition"} · ${r.every === "year" ? d.slice(0, 4) : per}`, q: 1, p: amt }, r.every === "month" ? { mo: d.slice(0, 7) } : {})], disc: 0, note: r.note || "", by: "Recurring billing", at: today + "T07:00", rec: r.id };
+        await db.doc(`invoices/${id}`).set({ j: JSON.stringify(inv), by: "recurring", at: Date.now() });
+        const nm = `${s.first} ${s.last || ""}`.trim();
+        if (auto) {
+          st = st || stripeOf();
+          const pi = await st.paymentIntents.create({ amount: Math.round(amt * 100), currency: "usd", customer: pc.cus, payment_method: pm.id, payment_method_types: [pm.type === "us_bank_account" ? "us_bank_account" : "card"], off_session: true, confirm: true,
+            description: `${r.n || "Tuition"} · ${nm} · Invoice #${no}`, metadata: { sid: s.id, inv: id, fk, name: nm, label: pmLabel(pm), note: `Invoice #${no}` } }, { idempotencyKey: "rec_" + key });
+          await run.set({ status: pi.status, pi: pi.id, inv: id }, { merge: true });
+        } else {
+          if (s.email) await mailOut("recinv_" + key, s.email, `Invoice #${no} · ${r.n || "Tuition"} for ${s.first}`,
+            `<p>Hi ${esc(((s.parent || "").trim().split(" ")[0]) || "there")},</p><p>Here’s ${esc(s.first)}’s invoice from Alpha Martial Arts.</p>
+            <table style="width:100%;border-collapse:collapse;margin:12px 0"><tr><td style="padding:8px 0;border-bottom:1px solid #eee">${esc(inv.items[0].n)}</td><td style="padding:8px 0;border-bottom:1px solid #eee;text-align:right"><b>${money(amt)}</b></td></tr>
+            <tr><td style="padding:8px 0">Due</td><td style="padding:8px 0;text-align:right"><b>${new Date(inv.due + "T12:00:00Z").toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" })}</b></td></tr></table>
+            ${r.note ? `<p>${esc(r.note)}</p>` : ""}<p>You can pay at the front desk. Questions? Reply to this email or call (925) 895-9337.</p><p>Thank you!<br>Alpha Martial Arts</p>`);
+          await run.set({ status: "invoiced", inv: id }, { merge: true });
+        }
+      } catch (e) { console.error(e); await run.set({ status: "failed", why: e.message }, { merge: true }); }
+    }
   }
 });
 
