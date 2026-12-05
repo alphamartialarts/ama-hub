@@ -104,7 +104,9 @@ exports.pushChannel = onDocumentCreated({ document: "chatch/{c}/msgs/{m}", regio
   const m = ev.data && ev.data.data(); if (!m || m.del) return;
   const who = new Set([...(m.mt || []), ...(m.q && m.q.u ? [m.q.u] : [])]); who.delete(m.u);
   if (!who.size) return;
-  let ch = ev.params.c; try { const c = await db.doc(`chatch/${ev.params.c}`).get(); if (c.exists) ch = JSON.parse(c.data().j).name || ch; } catch (e) {}
+  let ch = ev.params.c, mem = null; try { const c = await db.doc(`chatch/${ev.params.c}`).get(); if (c.exists) { ch = JSON.parse(c.data().j).name || ch; mem = c.data().mem; } } catch (e) {}
+  if (Array.isArray(mem) && mem.length) [...who].forEach((u) => { if (!mem.includes(u)) who.delete(u); });
+  if (!who.size) return;
   await pushTo([...who], { title: `${await nameOf(m.u)} in #${ch}`, body: body(m), k: "c_" + ev.params.c });
 });
 

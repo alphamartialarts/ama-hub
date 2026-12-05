@@ -2363,12 +2363,15 @@ const chShort=t=>{const d=ymd(new Date(t));if(d===today())return chTime(t);const
 const chSize=b=>b>=1073741824?(b/1073741824).toFixed(b>=10737418240?0:1)+" GB":b>=1048576?(b/1048576).toFixed(1)+" MB":Math.max(1,Math.round(b/1024))+" KB";
 
 /* ---------- conversations ---------- */
+const chIn=x=>!(x.mem&&x.mem.length)||x.mem.includes(chMe())||!CLOUD||(me()&&me().role==="owner");
+const chMemPick=c=>{const L=TEAM().filter(m=>m.status!=="inactive"),on=c&&c.mem&&c.mem.length;return isBoss()||!CLOUD?`<fieldset class="chmem"><legend>Who’s in it</legend><label class="chr"><input type="radio" name="who" value="all" ${on?"":"checked"}> Everyone on staff</label><label class="chr"><input type="radio" name="who" value="some" ${on?"checked":""}> Only these people</label><div class="chmemL">${L.map(m=>`<label><input type="checkbox" name="mem" value="${esc(m.id)}" ${on&&c.mem.includes(m.id)?"checked":""}> ${esc(m.name||m.email)}</label>`).join("")}</div><p class="mut sm" style="margin:4px 0 0">People not on the list don’t see the channel. The owner can always see every channel.</p></fieldset>`:(on?`<p class="mut sm" style="margin:0">🔒 Only ${c.mem.length} people are in this channel.</p>`:"")};
+const chMemRead=(f,c)=>{if(!f.who)return;if(f.who.value==="all"){c.mem=[];return}const ids=[...f.querySelectorAll("input[name=mem]:checked")].map(x=>x.value);if(!ids.includes(chMe()))ids.push(chMe());c.mem=ids};
 function chConvs(){const me=chMe();
-  const c=CHC().filter(x=>!x.arch).map(x=>({k:chKey("c",x.id),t:"c",id:x.id,name:x.name,desc:x.desc||""}));
+  const c=CHC().filter(x=>!x.arch&&chIn(x)).map(x=>({k:chKey("c",x.id),t:"c",id:x.id,name:x.name,desc:x.desc||"",priv:!!(x.mem&&x.mem.length)}));
   const d=Object.entries(CH.dms).filter(([id,x])=>x.mm&&x.mm[me]).map(([id,x])=>{const o=(x.ids||Object.keys(x.mm)).filter(u=>u!==me);return {k:chKey("d",id),t:"d",id,ids:o,name:x.name||o.map(u=>chNm(u)).join(", ")||"Just you",last:Math.max(x.last||0,x.at||0,chLast(chKey("d",id))?.t||0)}}).sort((a,b)=>b.last-a.last);
   return c.concat(d)}
 const chConv=k=>chConvs().find(c=>c.k===k);
-const chLabel=c=>c?(c.t==="c"?"# "+c.name:c.name):"";
+const chLabel=c=>c?(c.t==="c"?(c.priv?"🔒 ":"# ")+c.name:c.name):"";
 function chList(k){const m=CH.msgs[k];return m?[...m.values()].sort((a,b)=>a.t-b.t):[]}
 function chLast(k){const L=chList(k);for(let i=L.length-1;i>=0;i--)if(!L[i].del)return L[i];return null}
 const chRd=k=>CH.rd[k]||CH.since||0;
@@ -2715,11 +2718,11 @@ P.chNewDMGo=async f=>{const ids=[...f.querySelectorAll("[name=u]:checked")].map(
   try{await CHB().newDM(id,d)}catch(e){id=uid("g");try{await CHB().newDM(id,d)}catch(z){return toast("Couldn’t start the conversation.")}}
   CH.dms[id]=d;chSync();chGo2(chKey("d",id))};
 function chGo2(k){if(view==="chat")P.chOpen({k});else if(innerWidth>900)chMiniOpen(k);else{CH.cur=k;CH.sec=null;CH.mob="conv";location.hash="#chat"}}
-P.chNewCh=()=>sheet(`<h3 style="font-size:22px">New channel</h3><form class="form" data-form="chNewChGo"><label>Name<input name="n" placeholder="e.g. summer-camp" required maxlength="30"></label><label>What it’s for (optional)<input name="d" maxlength="80"></label><p class="mut sm" style="margin:0">Everyone on staff can see and post in channels.</p><button class="btn pri" style="width:100%">Create</button></form>`);
+P.chNewCh=()=>sheet(`<h3 style="font-size:22px">New channel</h3><form class="form" data-form="chNewChGo"><label>Name<input name="n" placeholder="e.g. summer-camp" required maxlength="30"></label><label>What it’s for (optional)<input name="d" maxlength="80"></label>${chMemPick(null)}<button class="btn pri" style="width:100%">Create</button></form>`);
 P.chNewChGo=f=>{const n=f.n.value.trim().toLowerCase().replace(/^#/,"").replace(/[^a-z0-9가-힣]+/g,"-").replace(/^-|-$/g,"");if(!n)return;if(CHC().some(c=>c.name===n&&!c.arch))return toast("That channel already exists.");
-  const id=uid("c");CHC().push({id,name:n,desc:f.d.value.trim(),o:CHC().length,by:chMe(),at:nowTs()});save();closeSheet();chSync();P.chOpen({k:chKey("c",id)})};
-P.chChEdit=d=>{const c=CHC().find(x=>x.id===chI(d.k));if(!c)return;sheet(`<h3 style="font-size:22px">#${esc(c.name)}</h3><form class="form" data-form="chChEditGo" data-id="${c.id}"><label>Name<input name="n" value="${esc(c.name)}" required maxlength="30"></label><label>What it’s for<input name="d" value="${esc(c.desc||"")}" maxlength="80"></label><button class="btn pri" style="width:100%">Save</button></form><button class="btn ghost" style="width:100%;margin-top:8px" data-a="chChArch" data-id="${c.id}">Archive channel</button><p class="mut sm">Archiving hides it from the list. Messages are kept.</p>`)};
-P.chChEditGo=f=>{const c=CHC().find(x=>x.id===f.dataset.id);c.name=f.n.value.trim().toLowerCase().replace(/^#/,"").replace(/[^a-z0-9가-힣]+/g,"-").replace(/^-|-$/g,"")||c.name;c.desc=f.d.value.trim();save();closeSheet();chUI();if(view==="chat")render()};
+  const id=uid("c"),c={id,name:n,desc:f.d.value.trim(),o:CHC().length,by:chMe(),at:nowTs()};chMemRead(f,c);CHC().push(c);save();closeSheet();chSync();P.chOpen({k:chKey("c",id)})};
+P.chChEdit=d=>{const c=CHC().find(x=>x.id===chI(d.k));if(!c)return;sheet(`<h3 style="font-size:22px">#${esc(c.name)}</h3><form class="form" data-form="chChEditGo" data-id="${c.id}"><label>Name<input name="n" value="${esc(c.name)}" required maxlength="30"></label><label>What it’s for<input name="d" value="${esc(c.desc||"")}" maxlength="80"></label>${chMemPick(c)}<button class="btn pri" style="width:100%">Save</button></form><button class="btn ghost" style="width:100%;margin-top:8px" data-a="chChArch" data-id="${c.id}">Archive channel</button><p class="mut sm">Archiving hides it from the list. Messages are kept.</p>`)};
+P.chChEditGo=f=>{const c=CHC().find(x=>x.id===f.dataset.id);c.name=f.n.value.trim().toLowerCase().replace(/^#/,"").replace(/[^a-z0-9가-힣]+/g,"-").replace(/^-|-$/g,"")||c.name;c.desc=f.d.value.trim();if(isBoss()||!CLOUD)chMemRead(f,c);save();closeSheet();chSync();chUI();if(view==="chat")render()};
 P.chChArch=d=>{const c=CHC().find(x=>x.id===d.id);c.arch=1;save();closeSheet();chSync();CH.cur=null;render();toast(`#${c.name} archived.`,()=>{c.arch=0;chSync()})};
 
 /* ---------- ⚡ Quick lists: instant lists computed by Kickly (no AI, free) ---------- */
@@ -3995,7 +3998,7 @@ async function cloudPush(){if(!FB)return;const pubOnly=!CS.staff;const ops=[];
   if(!pubOnly&&isBossRole()&&CS.loaded.has("config")){const j=JSON.stringify(D.cfg);if(CS.base.cfg!==j)ops.push({c:"config",id:"main",j})}
   if(!ops.length)return;
   for(let i=0;i<ops.length;i+=400){const b=FB.fs.writeBatch(FB.db);const part=ops.slice(i,i+400);
-    part.forEach(o=>{if(o.del)b.delete(fdoc(o.c,o.id));else{if(o.j.length>900000)return toast("A record is too big to save (try a smaller picture).");b.set(fdoc(o.c,o.id),{j:o.j,by:CS.user?.uid||"public",at:Date.now()})}});
+    part.forEach(o=>{if(o.del)b.delete(fdoc(o.c,o.id));else{if(o.j.length>900000)return toast("A record is too big to save (try a smaller picture).");const doc={j:o.j,by:CS.user?.uid||"public",at:Date.now()};if(o.c==="chatch"){try{const m=JSON.parse(o.j).mem;doc.mem=Array.isArray(m)?m:[]}catch(e){doc.mem=[]}}b.set(fdoc(o.c,o.id),doc)}});
     part.forEach(o=>{if(o.c==="config")CS.base.cfg=o.j;else{const bs=CS.base[o.c]||(CS.base[o.c]={});if(o.del)delete bs[o.id];else bs[o.id]=o.j}});
     try{await b.commit()}catch(e){console.error(e);part.forEach(o=>{if(o.c==="config")CS.base.cfg=null;else if(!o.del)delete (CS.base[o.c]||{})[o.id]});toast(/permission/i.test(e.code||e.message)?"You don’t have permission to change that.":"Couldn’t save to the cloud. Check the internet and try again.")}}}
 /* listen to remote changes */

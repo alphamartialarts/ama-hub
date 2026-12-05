@@ -261,11 +261,23 @@ service cloud.firestore {
     function dmMember(c) {
       return get(/databases/$(database)/documents/dmconv/$(c)).data.mm[request.auth.uid] == true;
     }
-    // Channel messages: everyone on staff
+    // Channels: everyone on staff, unless the channel has a member list (owner always included)
+    function chMember(c) {
+      let p = /databases/$(database)/documents/chatch/$(c);
+      return isOwner() || !exists(p) || !("mem" in get(p).data) || get(p).data.mem.size() == 0 || request.auth.uid in get(p).data.mem;
+    }
+    match /chatch/{c} {
+      allow read, delete: if isStaff();
+      allow create, update: if isStaff()
+        && request.resource.data.keys().hasOnly(["j", "by", "at", "mem"])
+        && request.resource.data.j is string && request.resource.data.j.size() < 1000000
+        && (!("mem" in request.resource.data) || request.resource.data.mem is list)
+        && (isBoss() || request.resource.data.get("mem", []) == (resource == null ? [] : resource.data.get("mem", [])));
+    }
     match /chatch/{c}/msgs/{m} {
-      allow read: if isStaff();
-      allow create: if isStaff() && chatMsgOk();
-      allow update: if isStaff() && (chatEditOk()
+      allow read: if isStaff() && chMember(c);
+      allow create: if isStaff() && chMember(c) && chatMsgOk();
+      allow update: if isStaff() && chMember(c) && (chatEditOk()
         || (isBoss() && request.resource.data.del == 1
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["del", "x", "a", "pin"])));
       allow delete: if false;
@@ -316,9 +328,9 @@ service cloud.firestore {
     // Everything else staff work with
     match /{col}/{id} {
       allow read, delete: if isStaff()
-        && col in ["students", "attendance", "leads", "events", "promotions", "mail", "media", "appointments", "shifts", "aone", "aoneck", "stasks", "meetings", "presence", "chatch", "autos", "mtemplates"];
+        && col in ["students", "attendance", "leads", "events", "promotions", "mail", "media", "appointments", "shifts", "aone", "aoneck", "stasks", "meetings", "presence", "autos", "mtemplates"];
       allow create, update: if isStaff() && okRecord()
-        && col in ["students", "attendance", "leads", "events", "promotions", "mail", "media", "appointments", "shifts", "aone", "aoneck", "stasks", "meetings", "presence", "chatch", "autos", "mtemplates"];
+        && col in ["students", "attendance", "leads", "events", "promotions", "mail", "media", "appointments", "shifts", "aone", "aoneck", "stasks", "meetings", "presence", "autos", "mtemplates"];
     }
   }
 }
