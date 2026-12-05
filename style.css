@@ -1264,3 +1264,10 @@ button.mbt-d[aria-pressed=true]{box-shadow:inset 0 -3px 0 #1a73e8}
 .aonote{text-align:center;margin:12px 0 0;font-size:13.5px;color:var(--mut)}.aonote a{color:inherit;text-decoration:underline}
 .aostk{font-size:12.5px;font-weight:700;color:#c25e00;margin-left:6px}
 .mtgck{display:flex;gap:8px;align-items:center;padding:5px 0;font-size:14.5px;font-weight:500}.mtgck input{width:auto;margin:0}
+/* personal side cards for staff with a short menu */
+.nside{margin:6px 10px 10px;display:grid;gap:8px}.nsc{border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:10px 12px;display:grid;gap:3px;color:#e9eaee;font-size:13.5px}
+.nsc>span{font-size:11.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#9aa0aa}.nsc b{font-size:14.5px}.nsc small{color:#9aa0aa;font-size:12.5px}
+.nsw{display:flex;align-items:center;gap:7px}.nsw i{width:8px;height:8px;border-radius:50%;background:#555b66;flex:none}.nsw i.on{background:#2fc06b}.nsw small{margin-left:auto}
+.aoprev{display:grid;gap:6px;font-size:14.5px}
+#tabbar button[data-t2][aria-current]{color:var(--red)}
+.aoout+.grid2{margin-top:14px}
