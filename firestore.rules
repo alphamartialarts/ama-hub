@@ -287,7 +287,8 @@ service cloud.firestore {
       allow read: if isStaff() && resource.data.mm[request.auth.uid] == true;
       allow create: if isStaff() && request.resource.data.mm[request.auth.uid] == true
         && request.resource.data.keys().hasOnly(["mm", "ids", "by", "at", "last", "name"])
-        && request.resource.data.mm.size() >= 2 && request.resource.data.mm.size() <= 20;
+        && ((request.resource.data.mm.size() >= 2 && request.resource.data.mm.size() <= 20)
+          || (request.resource.data.mm.size() == 1 && c == "self_" + request.auth.uid));
       allow update: if isStaff() && resource.data.mm[request.auth.uid] == true
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["last", "name"]);
       allow delete: if false;

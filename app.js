@@ -2368,7 +2368,7 @@ const chMemPick=c=>{const L=TEAM().filter(m=>m.status!=="inactive"),on=c&&c.mem&
 const chMemRead=(f,c)=>{if(!f.who)return;if(f.who.value==="all"){c.mem=[];return}const ids=[...f.querySelectorAll("input[name=mem]:checked")].map(x=>x.value);if(!ids.includes(chMe()))ids.push(chMe());c.mem=ids};
 function chConvs(){const me=chMe();
   const c=CHC().filter(x=>!x.arch&&chIn(x)).map(x=>({k:chKey("c",x.id),t:"c",id:x.id,name:x.name,desc:x.desc||"",priv:!!(x.mem&&x.mem.length)}));
-  const d=Object.entries(CH.dms).filter(([id,x])=>x.mm&&x.mm[me]).map(([id,x])=>{const o=(x.ids||Object.keys(x.mm)).filter(u=>u!==me);return {k:chKey("d",id),t:"d",id,ids:o,name:x.name||o.map(u=>chNm(u)).join(", ")||"Just you",last:Math.max(x.last||0,x.at||0,chLast(chKey("d",id))?.t||0)}}).sort((a,b)=>b.last-a.last);
+  const d=Object.entries(CH.dms).filter(([id,x])=>x.mm&&x.mm[me]).map(([id,x])=>{const o=(x.ids||Object.keys(x.mm)).filter(u=>u!==me);return {k:chKey("d",id),t:"d",id,ids:o,self:!o.length,name:x.name||o.map(u=>chNm(u)).join(", ")||"📝 "+chNm(me)+" (you)",last:Math.max(x.last||0,x.at||0,chLast(chKey("d",id))?.t||0)}}).sort((a,b)=>(b.self-a.self)||b.last-a.last);
   return c.concat(d)}
 const chConv=k=>chConvs().find(c=>c.k===k);
 const chLabel=c=>c?(c.t==="c"?(c.priv?"🔒 ":"# ")+c.name:c.name):"";
@@ -2485,7 +2485,7 @@ function chMsgHTML(m,prev,k,o={}){const me=chMe(),grp=prev&&!prev.del&&prev.u===
   </div>`}
 function chFeedHTML(k){const L=chList(k),r=chRd(k);if(!CH.init[k])return '<p class="chempty mut">Loading…</p>';
   if(!L.length){const c=chConv(k);return `<div class="chempty"><div class="chbig">${c&&c.t==="c"?"#":"💬"}</div><b>${c?esc(chLabel(c)):""}</b><p class="mut">${c&&c.t==="d"?"This conversation is private — only the people in it can see it.":"This is the start of the channel. Say hello!"}</p></div>`}
-  let h=CH.more[k]?`<div class="chtopload"><button class="btn sm ghost" data-a="chOlder" data-k="${k}">Load earlier messages</button></div>`:`<div class="chstart mut">${chT(k)==="d"?"🔒 Private conversation — only the people in it can see these messages.":"Beginning of "+esc(chLabel(chConv(k)))}</div>`;
+  let h=CH.more[k]?`<div class="chtopload"><button class="btn sm ghost" data-a="chOlder" data-k="${k}">Load earlier messages</button></div>`:`<div class="chstart mut">${chT(k)==="d"?(chConv(k)?.self?"📝 Your notes — only you can see these. Jot down to-dos, links or photos for later.":"🔒 Private conversation — only the people in it can see these messages."):"Beginning of "+esc(chLabel(chConv(k)))}</div>`;
   let pd="",nw=false;L.forEach((m,i)=>{const d=chDay(m.t);if(d!==pd){h+=`<div class="chday"><span>${d}</span></div>`;pd=d}
     if(!nw&&CH.rdOk&&m.t>r&&!chMine(m)&&k===CH.openedK&&CH.openedR!==undefined&&m.t>CH.openedR){nw=true;h+=`<div class="chnew"><span>New</span></div>`}
     h+=chMsgHTML(m,i&&chDay(L[i-1].t)===d?L[i-1]:null,k)});
@@ -2709,9 +2709,11 @@ P.chSend=async d=>{const k=d.k,t=$("#chTx"),x=(t?t.value:CH.draft[k]||"").trim()
   if(notify.length)staffMail(notify.map(staffMailOf),`${chNm(chMe())} ${mt.length?"mentioned you":"replied to you"} in ${chLabel(c)}`,`<p><b>${esc(chNm(chMe()))}</b> ${mt.length?"mentioned you":"replied to you"} in <b>${esc(chLabel(c))}</b>:</p><blockquote style="border-left:3px solid #ddd;margin:0;padding:4px 12px;color:#333">${esc(x).slice(0,600)}</blockquote>`,"#chat-"+k)};
 
 /* ---------- channels & DMs ---------- */
-P.chNewDM=()=>{const L=chTeam().filter(m=>m.id!==chMe());if(!L.length)return toast("Invite staff in Team first.");chMiniClose(true);
-  sheet(`<h3 style="font-size:22px">New message</h3><p class="mut sm" style="margin:2px 0 10px">Pick one person, or a few for a small group. 🔒 Only the people you pick can see it.</p><form class="form" data-form="chNewDMGo"><div class="chpick">${L.map(m=>`<label class="chpk"><input type="checkbox" name="u" value="${m.id}">${chAv(m.id)}<b>${esc(m.name||m.email)}</b><small>${esc(ROLES[m.role]?.l||"")}</small></label>`).join("")}</div><button class="btn pri" style="width:100%">Start conversation</button></form>`)};
-P.chNewDMGo=async f=>{const ids=[...f.querySelectorAll("[name=u]:checked")].map(x=>x.value);if(!ids.length)return toast("Pick someone.");const me=chMe(),all=[me,...ids].sort();
+P.chNewDM=()=>{const L=chTeam().filter(m=>m.id!==chMe());chMiniClose(true);
+  sheet(`<h3 style="font-size:22px">New message</h3><p class="mut sm" style="margin:2px 0 10px">Pick one person, or a few for a small group. 🔒 Only the people you pick can see it.</p><form class="form" data-form="chNewDMGo"><div class="chpick"><label class="chpk chself"><input type="checkbox" name="u" value="${chMe()}">${chAv(chMe())}<b>📝 Just me</b><small>Notes to yourself</small></label>${L.map(m=>`<label class="chpk"><input type="checkbox" name="u" value="${m.id}">${chAv(m.id)}<b>${esc(m.name||m.email)}</b><small>${esc(ROLES[m.role]?.l||"")}</small></label>`).join("")}</div><button class="btn pri" style="width:100%">Start conversation</button></form>`)};
+P.chSelf=()=>{const me=chMe(),ex=Object.entries(CH.dms).find(([id,x])=>{const L=x.ids||Object.keys(x.mm||{});return L.length===1&&L[0]===me});if(ex)return chGo2(chKey("d",ex[0]));const d={mm:{[me]:true},ids:[me],by:me,at:Date.now(),last:0,name:""},id="self_"+me;
+  CHB().newDM(id,d).then(()=>{CH.dms[id]=d;chSync();chGo2(chKey("d",id))}).catch(e=>{console.warn(e);toast("Couldn’t start your notes.")})};
+P.chNewDMGo=async f=>{const me=chMe(),ids=[...f.querySelectorAll("[name=u]:checked")].map(x=>x.value).filter(u=>u!==me);if(!ids.length){if(f.querySelector(".chself input:checked")){closeSheet();return P.chSelf()}return toast("Pick someone.")}const all=[me,...ids].sort();
   const ex=Object.entries(CH.dms).find(([id,x])=>{const L=(x.ids||Object.keys(x.mm||{})).slice().sort();return L.length===all.length&&L.every((u,i)=>u===all[i])});
   closeSheet();if(ex){chGo2(chKey("d",ex[0]));return}
   const mm={};all.forEach(u=>mm[u]=true);const d={mm,ids:all,by:me,at:Date.now(),last:0,name:""};let id=all.length===2?"dm_"+all.join("_"):uid("g");
