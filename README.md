@@ -1,4 +1,4 @@
-# AMA Hub
+# Kickly
 
 Alpha Martial Arts dojang management app: students, check-in (name, PIN or face), attendance, belts, calendar, Lead Capture, memberships and staff accounts.
 

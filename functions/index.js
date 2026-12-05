@@ -1,4 +1,4 @@
-/* AMA Hub server: AMA AI (Claude) + phone notifications for Team Chat.
+/* Kickly server: AMA AI (Claude) + phone notifications for Team Chat.
    The Claude API key lives only in Google Secret Manager (ANTHROPIC_API_KEY). */
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { onDocumentCreated, onDocumentWritten } = require("firebase-functions/v2/firestore");
@@ -18,7 +18,7 @@ const dayOfMonth = () => +dayKey().slice(8, 10);
 const prettyDay = () => new Date().toLocaleDateString("en-US", { timeZone: "America/Los_Angeles", weekday: "long", month: "long", day: "numeric", year: "numeric" });
 
 const TOOLS = [
-  { name: "quick_list", description: "Get an exact list from AMA Hub. kinds: mia (absent alert students), ends (memberships ending in 30 days), test (students close to / ready for the next belt test), bday (birthdays in the next 7 days), today (today's classes, trials, my tasks).",
+  { name: "quick_list", description: "Get an exact list from Kickly. kinds: mia (absent alert students), ends (memberships ending in 30 days), test (students close to / ready for the next belt test), bday (birthdays in the next 7 days), today (today's classes, trials, my tasks).",
     input_schema: { type: "object", properties: { kind: { type: "string", enum: ["mia", "ends", "test", "bday", "today"] } }, required: ["kind"] } },
   { name: "find_students", description: "Look up students by name, parent name, or program. Returns status, program, belt, classes since last test, last class, membership end, and (if allowed) parent contact.",
     input_schema: { type: "object", properties: { query: { type: "string" } }, required: ["query"] } },
@@ -31,7 +31,7 @@ const TOOLS = [
 ];
 
 function system(staff) {
-  return `You are AMA AI, the assistant inside AMA Hub, the staff app of Alpha Martial Arts (a taekwondo school at 1919 2nd St, Livermore, CA; phone (925) 895-9337; email info@amatkdo.com).
+  return `You are AMA AI, the assistant inside Kickly, the staff app of Alpha Martial Arts (a taekwondo school at 1919 2nd St, Livermore, CA; phone (925) 895-9337; email info@amatkdo.com).
 You are talking with ${staff.name || "a staff member"} (role: ${staff.role}). Today is ${prettyDay()} (Pacific time).
 Rules:
 - Answer in the language the person writes in (Korean or English). Be short and clear, like a helpful coworker.
@@ -124,7 +124,7 @@ exports.pushTask = onDocumentWritten({ document: "stasks/{id}", region: REGION }
   if (t.to === "all") { const q = await db.collection("staff").where("status", "==", "active").get(); who = q.docs.map((d) => d.id); }
   who = who.filter((u) => u && u !== a.by); if (!who.length) return;
   const due = t.due ? " · due " + new Date(t.due + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "";
-  await pushTo(who, { title: `New task from ${a.by ? await nameOf(a.by) : "AMA Hub"}`, body: (t.t || "").slice(0, 160) + due, k: "h:aone" });
+  await pushTo(who, { title: `New task from ${a.by ? await nameOf(a.by) : "Kickly"}`, body: (t.t || "").slice(0, 160) + due, k: "h:aone" });
 });
 
 exports.pushTest = onCall({ region: REGION }, async (req) => {
@@ -132,7 +132,7 @@ exports.pushTest = onCall({ region: REGION }, async (req) => {
   const d = await db.doc(`pushtok/${req.auth.uid}`).get();
   const n = d.exists ? (d.data().tokens || []).length : 0;
   if (!n) return { ok: false, devices: 0 };
-  await pushTo([req.auth.uid], { title: "AMA Hub 🔔", body: "Test alert — phone notifications are working!", k: "h:chat" });
+  await pushTo([req.auth.uid], { title: "Kickly 🔔", body: "Test alert — phone notifications are working!", k: "h:chat" });
   return { ok: true, devices: n };
 });
 
@@ -149,7 +149,7 @@ async function deskStaff() { const q = await db.collection("staff").where("statu
 const first = (n) => esc(String(n || "").trim().split(/\s+/)[0] || "there");
 
 
-/* ---- Automations (settings in "autos", written by AMA Hub) ---- */
+/* ---- Automations (settings in "autos", written by Kickly) ---- */
 const fillT = (s, v) => String(s || "").replace(/\{(\w+)\}/g, (m, k) => (v[k] != null ? esc(v[k]) : m));
 const bodyHTML = (b, v) => fillT(b, v).split(/\n{2,}/).map((p) => `<p>${p.replace(/\n/g, "<br>")}</p>`).join("");
 const subT = (s, v) => String(s || "").replace(/\{(\w+)\}/g, (m, k) => (v[k] != null ? v[k] : m));
@@ -255,7 +255,7 @@ exports.portalClaim = onCall({ region: REGION }, async (req) => {
 
 
 /* ================= Online payments (Stripe) =================
-   Card and bank numbers never touch AMA Hub: families enter them on Stripe's own page.
+   Card and bank numbers never touch Kickly: families enter them on Stripe's own page.
    Secrets (set once in Cloud Shell): STRIPE_SECRET (sk_...), STRIPE_WHSEC (whsec_...). */
 const { onRequest } = require("firebase-functions/v2/https");
 const STRIPE_SECRET = defineSecret("STRIPE_SECRET");
@@ -353,7 +353,7 @@ exports.stripeHook = onRequest({ region: REGION, secrets: [STRIPE_SECRET, STRIPE
       const m = o.metadata, why = (o.last_payment_error && o.last_payment_error.message) || "Payment failed";
       if (m.fk) await pcSet(m.fk, { status: "failed", fail: why, failAt: todayLA() });
       if (m.run) await db.doc(`payrun/${m.run}`).set({ status: "failed", why, at: Date.now() }, { merge: true });
-      await mailOut("payfail_" + o.id, "info@amatkdo.com", `Payment failed · ${m.name || m.sid}`, `<p><b>${esc(m.name || "")}</b>’s payment of <b>${money(o.amount / 100)}</b> failed.</p><p>${esc(why)}</p><p>They’re on the Alert student list in AMA Hub. You can send them a new payment link from their profile.</p>`);
+      await mailOut("payfail_" + o.id, "info@amatkdo.com", `Payment failed · ${m.name || m.sid}`, `<p><b>${esc(m.name || "")}</b>’s payment of <b>${money(o.amount / 100)}</b> failed.</p><p>${esc(why)}</p><p>They’re on the Alert student list in Kickly. You can send them a new payment link from their profile.</p>`);
     }
     res.json({ ok: true });
   } catch (e) { console.error(e); res.status(500).send("error"); }
