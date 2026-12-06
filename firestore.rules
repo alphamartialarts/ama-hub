@@ -255,8 +255,20 @@ service cloud.firestore {
 
     // Evaluations team leaders send to the owner: staff can send, only the owner can read
     match /evsub/{id} {
-      allow create, update: if isStaff() && okRecord();
+      // Only the person who wrote an evaluation can change it (others can't overwrite it); the owner can too
+      allow create: if isStaff() && okRecord() && request.resource.data.by == request.auth.uid;
+      allow update: if isStaff() && okRecord() && request.resource.data.by == request.auth.uid
+        && (resource.data.get("by", "") == request.auth.uid || isOwner());
       allow read, delete: if isOwner();
+    }
+
+    // Alpha One checklist marks: record id is "<staff uid>_<period>" (or "pos-<position>_<period>" when covering a position).
+    // Your own list: only you. A covered position's list: anyone on staff. Owner/manager: anything.
+    match /aoneck/{id} {
+      function ckMine() { return id.split("_")[0] == request.auth.uid || id.matches("pos-.*"); }
+      allow read: if isStaff();
+      allow create, update: if isStaff() && okRecord() && (isBoss() || ckMine());
+      allow delete: if isBoss() || (isStaff() && ckMine());
     }
 
     // ===== Team Chat =====
@@ -409,9 +421,9 @@ service cloud.firestore {
     // Everything else staff work with
     match /{col}/{id} {
       allow read, delete: if isStaff()
-        && col in ["students", "attendance", "leads", "events", "promotions", "mail", "media", "appointments", "shifts", "aone", "aoneck", "stasks", "meetings", "presence", "autos", "mtemplates"];
+        && col in ["students", "attendance", "leads", "events", "promotions", "mail", "media", "appointments", "shifts", "aone", "stasks", "meetings", "presence", "autos", "mtemplates"];
       allow create, update: if isStaff() && okRecord()
-        && col in ["students", "attendance", "leads", "events", "promotions", "mail", "media", "appointments", "shifts", "aone", "aoneck", "stasks", "meetings", "presence", "autos", "mtemplates"];
+        && col in ["students", "attendance", "leads", "events", "promotions", "mail", "media", "appointments", "shifts", "aone", "stasks", "meetings", "presence", "autos", "mtemplates"];
     }
   }
 }
