@@ -1303,3 +1303,20 @@ button.mbt-d[aria-pressed=true]{box-shadow:inset 0 -3px 0 #1a73e8}
 .mbm.hasf .mh b{color:#202124}.mbm.hasf .matt{padding:0 14px 12px;color:#5f6368}.mbm.hasf .matt a{color:#1a73e8}
 .tkpv{display:flex!important;flex-direction:row!important;align-items:center;gap:8px;font-weight:600}.tkpv input{width:auto!important;margin:0}.tkpv small{color:var(--mut);font-weight:500}
 .tkold{margin:6px 12px 8px;padding:8px 10px;border-radius:10px;background:light-dark(#fff7e6,#33270f);color:light-dark(#7a4d00,#ffd58a);font-size:12.5px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+/* Team Chat: one KakaoTalk-style list */
+.chshb{display:inline-flex;gap:4px;margin-left:auto}.chshb button{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:15px;cursor:pointer}
+.chsh{display:flex;align-items:center;gap:8px}
+.chchips{display:flex;gap:6px;padding:8px 10px 6px;overflow-x:auto;scrollbar-width:none}.chchips::-webkit-scrollbar{display:none}
+.chchip{flex:none;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:99px;padding:5px 12px;font:600 13px Inter,sans-serif;cursor:pointer}.chchip b{color:var(--red);font-weight:800}
+.chchip.on{background:var(--ink);color:var(--card);border-color:var(--ink)}.chchip.on b{color:inherit}
+.chklist{display:grid;gap:1px;padding:2px 4px}.chkh{font:800 11px Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);padding:10px 10px 4px}
+.chsr.chkr{display:flex;align-items:center;gap:10px;padding:8px 10px;min-height:56px;text-align:left}
+.chkr .chav{width:40px;height:40px;flex:none;font-size:15px}.chav.room{border-radius:12px;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:800}
+.chav.self{border-radius:50%;background:var(--soft);display:inline-flex;align-items:center;justify-content:center}
+.chkb{flex:1;min-width:0;display:grid;gap:1px}.chk1,.chk2{display:flex;align-items:center;gap:8px;min-width:0}
+.chk1 b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14.5px;font-weight:600}.chkr.un .chk1 b{font-weight:800}
+.chkt{font-size:11.5px;color:var(--mut);flex:none}.chk2 small{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mut);font-size:12.5px}
+.chk2 em{flex:none;font-style:normal;background:var(--red);color:#fff;border-radius:99px;font-size:11px;font-weight:800;padding:1px 7px}.chk2 em.m{background:#1a73e8}
+.chlk{font-style:normal;font-size:11px;margin-right:3px}.chkadd .chav{background:var(--soft);color:var(--ink);border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:20px}
+.chklinks{display:flex;gap:6px;flex-wrap:wrap;padding:10px 12px}.chklinks button{border:0;background:var(--soft);color:var(--ink);border-radius:99px;padding:6px 11px;font:600 12.5px Inter,sans-serif;cursor:pointer}
+@media(max-width:900px){.chkr .chav{width:46px;height:46px}.chk1 b{font-size:15.5px}.chk2 small{font-size:13.5px}.chsr.chkr{min-height:64px}}
