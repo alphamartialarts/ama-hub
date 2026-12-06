@@ -2563,6 +2563,8 @@ function chText(m){let s=esc(m.x||"");
   const names=chTeam().map(t=>({id:t.id,n:t.name||""})).filter(t=>t.n).sort((a,b)=>b.n.length-a.n.length);
   names.forEach(t=>{const e=esc(t.n).replace(/[.*+?^${}()|[\]\\]/g,"\\$&");s=s.replace(new RegExp("@"+e+"(?![\\w])","gi"),`<span class="chmt${t.id===chMe()?" me":""}">@${esc(t.n)}</span>`)});
   return s.replace(/\*\*([^*\n]+)\*\*/g,"<b>$1</b>").replace(/\n/g,"<br>")}
+/* "@masterbuck" / "@MASTERBUCK" → "@Master Buck" so mentions work without the space */
+function chCanonAt(x){if(!x.includes("@"))return x;chTeam().forEach(t=>{const n=(t.name||"").replace(/[\s.]/g,"");if(n.length>2&&n!==t.name)x=x.replace(new RegExp("@"+n.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"(?![\\w])","ig"),"@"+t.name)});return x}
 function chMentions(x){const L=x.toLowerCase();return chTeam().filter(t=>t.name&&t.id!==chMe()&&new RegExp("@"+t.name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"(?![\\w])").test(L)).map(t=>t.id)}
 
 /* ---------- message HTML ---------- */
@@ -2934,7 +2936,7 @@ async function chTransSend(k,x){const m=x.match(CHL_RE),to=chLangOf(m[1]),src=x.
   const t=$("#chTx");if(t)t.disabled=true;toast(to==="en"?"Translating to English…":"한국어로 번역 중…");let out="";try{out=await chTransCall(src,to)}catch(e){}if(t)t.disabled=false;
   if(!out)return toast("Couldn’t translate right now — your text is still in the box.");chSendRaw(k,{x:out,o:src})}
 P.chCmdPick=d=>{const t=$("#chTx");if(!t)return;$("#chAt").hidden=true;CH.at=null;const k=t.dataset.k;if(/^\/(poll|투표)$/i.test(d.c)&&!/\S/.test(t.value.replace(/^\/\S*/,""))){chClearComp(k);return P.chPollNew({k})}if(CHS_RE.test(d.c)){chClearComp(k);return P.chSchedNew({k})}t.value=d.c+" ";CH.draft[k]=t.value;t.focus();t.setSelectionRange(t.value.length,t.value.length);IN.chTx(t)};
-P.chSend=async d=>{const k=d.k,t=$("#chTx"),x=(t?t.value:CH.draft[k]||"").trim(),pend=CH.pend[k]||[];if(pend.some(p=>p.st==="up"))return toast("Wait for the upload to finish.");
+P.chSend=async d=>{const k=d.k,t=$("#chTx"),x=chCanonAt((t?t.value:CH.draft[k]||"").trim()),pend=CH.pend[k]||[];if(pend.some(p=>p.st==="up"))return toast("Wait for the upload to finish.");
   const a=pend.filter(p=>p.st==="ok").map(p=>({n:p.n,s:p.s,ty:p.ty,u:p.u,th:p.th||"",w:p.w||0,h:p.h||0}));if(!x&&!a.length)return;
   const c=chConv(k);if(!c)return;const X=CH.xtra;
   if(!X&&/^\/[^\s]*$/.test(x)&&!a.length){const q=x.toLowerCase(),al=CHCMD.flatMap(z=>[z[0],...z[3]]),cm=al.find(z=>z.toLowerCase()===q)||al.find(z=>z.toLowerCase().startsWith(q));if(cm)return P.chCmdPick({c:cm})}
