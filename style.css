@@ -1302,3 +1302,4 @@ button.mbt-d[aria-pressed=true]{box-shadow:inset 0 -3px 0 #1a73e8}
 .mbm.hasf{max-width:100%;align-self:stretch}
 .mbm.hasf .mh b{color:#202124}.mbm.hasf .matt{padding:0 14px 12px;color:#5f6368}.mbm.hasf .matt a{color:#1a73e8}
 .tkpv{display:flex!important;flex-direction:row!important;align-items:center;gap:8px;font-weight:600}.tkpv input{width:auto!important;margin:0}.tkpv small{color:var(--mut);font-weight:500}
+.tkold{margin:6px 12px 8px;padding:8px 10px;border-radius:10px;background:light-dark(#fff7e6,#33270f);color:light-dark(#7a4d00,#ffd58a);font-size:12.5px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
