@@ -3016,7 +3016,8 @@ const aiDayKey=()=>new Date().toLocaleDateString("en-CA",{timeZone:"America/Los_
 const aiPerDay=()=>+D.cfg.aiDay||1,aiPerMonth=()=>+D.cfg.aiMonth||20,aiLimit=aiPerMonth;
 const aiCap=()=>Math.min(+aiDayKey().slice(8,10)*aiPerDay(),aiPerMonth());
 const aiLeft=()=>Math.max(0,aiCap()-(AI.mon.c||0));
-const aiPct=()=>Math.min(100,Math.round((AI.mon.c||0)/aiPerMonth()*100));
+const aiPctRaw=()=>Math.min(100,(AI.mon.c||0)/aiPerMonth()*100),aiPct=()=>Math.round(aiPctRaw());
+const aiPctTxt=()=>{const r=aiPctRaw();return r>0&&r<10?(Math.round(r*10)/10)+"":Math.round(r)+""};
 const aiLeftPct=()=>Math.round(aiLeft()/aiPerMonth()*100);
 function aiStart(){if(AI.on||!CLOUD||!CS.staff||!aiOk())return;AI.on=true;const f=FB.fs,uidv=chMe();
   AI.unsub.push(f.onSnapshot(f.query(f.collection(FB.db,"aichat",uidv,"msgs"),f.orderBy("t","desc"),f.limit(80)),s=>{s.docChanges().forEach(x=>{const i=AI.msgs.findIndex(m=>m.id===x.doc.id);if(x.type==="removed"){if(i>=0)AI.msgs.splice(i,1);return}const m=Object.assign({id:x.doc.id},x.doc.data());if(i>=0)AI.msgs[i]=m;else AI.msgs.push(m)});AI.msgs.sort((a,b)=>a.t-b.t);aiRefresh()},()=>{}));
@@ -3071,13 +3072,13 @@ P.aiFill=d=>{const t=$("#aiTx");if(!t)return;t.value=d.q;t.focus();t.setSelectio
 P.aiQuick=d=>{const r=qlRun(d.k,true);if(r){AI.items.push({t:Date.now(),r});aiRefresh()}};
 
 /* ---------- view ---------- */
-function aiRing(){const p=aiPct(),lp=aiLeftPct(),col=lp<=3?"#dc2626":lp<=10?"#f59e0b":"#16a34a",c=2*Math.PI*16;return `<div class="airing" title="Team AI use this month. Unused days roll over."><svg viewBox="0 0 40 40"><circle class="bg" cx="20" cy="20" r="16"/><circle cx="20" cy="20" r="16" style="stroke:${col}" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c*(1-p/100)).toFixed(1)}"/></svg><span><b>${p}% used this month</b><small>${lp}% available today · team total</small></span></div>`}
+function aiRing(){const p=aiPct(),lp=aiLeftPct(),col=lp<=3?"#dc2626":lp<=10?"#f59e0b":"#16a34a",c=2*Math.PI*16;return `<div class="airing" title="Team AI use this month. Unused days roll over."><svg viewBox="0 0 40 40"><circle class="bg" cx="20" cy="20" r="16"/><circle cx="20" cy="20" r="16" style="stroke:${col}" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c*(1-p/100)).toFixed(1)}"/></svg><span><b>${aiPctTxt()}% <i class="aiw">used </i>this month</b><small>${lp}% available today · team total</small></span></div>`}
 function aiFeedHTML(){const all=AI.msgs.map(m=>({t:m.t,m})).concat(AI.items.map(i=>({t:i.t,q:i.r}))).sort((a,b)=>a.t-b.t);let pd="",h="";
   if(!all.length)h=`<div class="chempty"><div class="chbig aibig">✦</div><b>Hi ${esc((me()?.name||"").split(" ").pop()||"there")}!</b><p class="mut">Ask about students, classes and meeting notes, or have me write an email.<br>Green ⚡ buttons are instant and free.</p></div>`;
   all.forEach(x=>{const d=chDay(x.t);if(d!==pd){h+=`<div class="chday"><span>${d}</span></div>`;pd=d}
     if(x.q){const r=x.q;h+=`<div class="chm"><span class="chav qkav">⚡</span><div class="chb"><div class="chhd"><b>Kickly</b><span>${chTime(x.t)} · instant</span></div><div class="qlcard">${`<div class="h">${r.title}<small>⚡ Free · no AI</small></div>`}${r.h}</div></div></div>`;return}
     const m=x.m;if(m.r==="u")h+=`<div class="chm"><span class="chav" style="background:${chCol(chMe())}">${esc((chNm(chMe()).replace(/^(Master|Mr\.?|Ms\.?|Mrs\.?)\s+/i,"")[0]||"?").toUpperCase())}</span><div class="chb"><div class="chhd"><b>${esc(chNm(chMe()))}</b><span>${chTime(m.t)}</span></div><p>${esc(m.x).replace(/\n/g,"<br>")}</p></div></div>`;
-    else h+=`<div class="chm"><span class="chav aiav">✦</span><div class="chb"><div class="chhd"><b>AMA AI</b><span>${chTime(m.t)}</span></div><div class="aimsg">${aiMd(m.x)}</div>${m.task?chTaskChip({task:m.task}):""}${m.pct?`<div class="aibar">This answer <i><em style="width:${Math.min(100,m.pct*4)}%"></em></i> ${m.pct}% of the month</div>`:""}</div></div>`});
+    else h+=`<div class="chm"><span class="chav aiav">✦</span><div class="chb"><div class="chhd"><b>AMA AI</b><span>${chTime(m.t)}</span></div><div class="aimsg">${aiMd(m.x)}</div>${m.task?chTaskChip({task:m.task}):""}${m.pct?`<div class="aibar">This answer <i><em style="width:${Math.min(100,m.pct*4)}%"></em></i> ${m.pct}% of ${new Date(m.t).toLocaleDateString("en-CA").slice(0,7)===aiDayKey().slice(0,7)?"the month":new Date(m.t).toLocaleDateString("en-US",{month:"short"})+"’s budget"}</div>`:""}</div></div>`});
   if(AI.busy)h+=`<div class="chm"><span class="chav aiav">✦</span><div class="chb"><div class="chhd"><b>AMA AI</b></div><div class="aimsg aityping"><i></i><i></i><i></i></div></div></div>`;
   if(AI.err)h+=`<p class="aierr">${esc(AI.err)}</p>`;return h}
 function aiMainHTML(){aiStart();const back=`<button class="chback" data-a="chBack" aria-label="Back">‹</button>`;

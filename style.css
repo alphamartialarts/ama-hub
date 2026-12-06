@@ -1371,3 +1371,5 @@ button.mbt-d[aria-pressed=true]{box-shadow:inset 0 -3px 0 #1a73e8}
 .chpvw{border:0;background:none;color:inherit;opacity:.8;font-size:12px;text-decoration:underline;padding:2px 0;align-self:flex-start;min-height:0;cursor:pointer}
 .chorig{margin-top:6px;font-size:13px}.chorig summary{cursor:pointer;opacity:.8;font-size:11.5px;font-weight:700}
 .chscr{flex-direction:column;align-items:stretch;gap:6px}.chscb{justify-content:flex-start}
+.airing b i{font-style:normal}
+@media(max-width:600px){.chtop .chtt{min-width:0}.chtop .chtt b{white-space:nowrap}.chtop .chtt .mut{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.chtools .airing b{font-size:12px;white-space:nowrap}.chtools .airing .aiw{display:none}.chtools .airing svg{width:24px;height:24px}}
