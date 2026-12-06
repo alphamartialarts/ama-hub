@@ -269,7 +269,7 @@ function kRender(){const el=$("#kpad");if(!el)return;const t=today();
   }else{
     el.innerHTML=`<div class="kwel${K.done.length>1?" multi":""}">${K.done.map(x=>{if(x.lead)return kLeadWel(x);const {s,ok,why,over,used,lim,per,alerts}=x;const amsg=esc(D.cfg.ruleMsg||"Please see the front desk to clear an alert on your account.");const n=sinceCount(s),left=Math.max(0,reqOf(s)-n);const a=D.A.filter(x=>x.sid===s.id&&x.ts.slice(0,10)===t)[0];const c=a&&D.cfg.classes.find(c=>c.id===a.cid);
       return `${s.photo?`<img class="kph" src="${esc(s.photo)}" alt="">`:""}<div class="big">${ok?"Welcome":"Hi"}, ${esc(s.first)}!</div><div class="belt" style="background:${bBg(s.belt)}"></div><div class="msg">${ok?`You’re checked in${c?" for "+esc(cName(c))+" at "+t12(c.start):""}.`:why==="block"?amsg:"You’re already checked in today."}</div>${ok&&alerts&&alerts.length?`<div class="kalert">${amsg}</div>`:ok&&lim&&!over?`<div class="msg">${Math.max(0,lim-used-1)} class${lim-used-1===1?"":"es"} left this ${per}</div>`:""}${D.cfg.showDaysAtRank&&ok?`<div class="msg">${Math.max(0,daysAgo(s.since||s.joined))} days at ${esc(bOf(s.belt).name)} belt</div>`:""}${D.cfg.showClassesAtRank!==false&&canTest(s)?(left?`<div class="msg">${left} more class${left>1?"es":""} until belt testing 💪</div>`:`<span class="ready">Ready for belt testing!</span>`):""}`}).join('<hr style="width:60%;border-color:#333">')}<button class="btn" data-a="kReset" style="margin-top:10px">Done</button></div>`;
-    clearTimeout(kt);kt=setTimeout(()=>{if(view==="checkin")kReset()},6000);
+    clearTimeout(kt);kt=setTimeout(()=>{if(view==="checkin")kReset()},3000);
   }}
 function kReset(){clearTimeout(kt);Object.assign(K,{step:"pad",q:"",done:[],conf:null});kRender()}
 P.kReset=kReset;
