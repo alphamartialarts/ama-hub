@@ -3017,6 +3017,8 @@ const aiPerDay=()=>+D.cfg.aiDay||1,aiPerMonth=()=>+D.cfg.aiMonth||20,aiLimit=aiP
 const aiCap=()=>Math.min(+aiDayKey().slice(8,10)*aiPerDay(),aiPerMonth());
 const aiLeft=()=>Math.max(0,aiCap()-Math.max(AI.mon.c||0,AI.monSum||0));
 const aiPctRaw=()=>Math.min(100,Math.max(AI.mon.c||0,AI.monSum||0)/aiPerMonth()*100),aiPct=()=>Math.round(aiPctRaw());
+/* answers saved before Dec 6 stored % of a $1 day (whole numbers) — show them as % of the month */
+const aiAnsPct=m=>m.t<Date.parse("2026-12-06T08:00:00Z")&&Number.isInteger(m.pct)?Math.max(.1,Math.round(m.pct*aiPerDay()/aiPerMonth()*10)/10):m.pct;
 const aiPctTxt=()=>{const r=aiPctRaw();return r>0&&r<10?(Math.round(r*10)/10)+"":Math.round(r)+""};
 const aiLeftPct=()=>Math.round(aiLeft()/aiPerMonth()*100);
 function aiStart(){if(AI.on||!CLOUD||!CS.staff||!aiOk())return;AI.on=true;const f=FB.fs,uidv=chMe();
@@ -3079,7 +3081,7 @@ function aiFeedHTML(){const all=AI.msgs.map(m=>({t:m.t,m})).concat(AI.items.map(
   all.forEach(x=>{const d=chDay(x.t);if(d!==pd){h+=`<div class="chday"><span>${d}</span></div>`;pd=d}
     if(x.q){const r=x.q;h+=`<div class="chm"><span class="chav qkav">⚡</span><div class="chb"><div class="chhd"><b>Kickly</b><span>${chTime(x.t)} · instant</span></div><div class="qlcard">${`<div class="h">${r.title}<small>⚡ Free · no AI</small></div>`}${r.h}</div></div></div>`;return}
     const m=x.m;if(m.r==="u")h+=`<div class="chm"><span class="chav" style="background:${chCol(chMe())}">${esc((chNm(chMe()).replace(/^(Master|Mr\.?|Ms\.?|Mrs\.?)\s+/i,"")[0]||"?").toUpperCase())}</span><div class="chb"><div class="chhd"><b>${esc(chNm(chMe()))}</b><span>${chTime(m.t)}</span></div><p>${esc(m.x).replace(/\n/g,"<br>")}</p></div></div>`;
-    else h+=`<div class="chm"><span class="chav aiav">✦</span><div class="chb"><div class="chhd"><b>AMA AI</b><span>${chTime(m.t)}</span></div><div class="aimsg">${aiMd(m.x)}</div>${m.task?chTaskChip({task:m.task}):""}${m.pct?`<div class="aibar">This answer <i><em style="width:${Math.min(100,m.pct*4)}%"></em></i> ${m.pct}% of ${new Date(m.t).toLocaleDateString("en-CA").slice(0,7)===aiDayKey().slice(0,7)?"the month":new Date(m.t).toLocaleDateString("en-US",{month:"short"})+"’s budget"}</div>`:""}</div></div>`});
+    else h+=`<div class="chm"><span class="chav aiav">✦</span><div class="chb"><div class="chhd"><b>AMA AI</b><span>${chTime(m.t)}</span></div><div class="aimsg">${aiMd(m.x)}</div>${m.task?chTaskChip({task:m.task}):""}${m.pct?`<div class="aibar">This answer <i><em style="width:${Math.min(100,aiAnsPct(m)*4)}%"></em></i> ${aiAnsPct(m)}% of ${new Date(m.t).toLocaleDateString("en-CA").slice(0,7)===aiDayKey().slice(0,7)?"the month":new Date(m.t).toLocaleDateString("en-US",{month:"short"})+"’s budget"}</div>`:""}</div></div>`});
   if(AI.busy)h+=`<div class="chm"><span class="chav aiav">✦</span><div class="chb"><div class="chhd"><b>AMA AI</b></div><div class="aimsg aityping"><i></i><i></i><i></i></div></div></div>`;
   if(AI.err)h+=`<p class="aierr">${esc(AI.err)}</p>`;return h}
 function aiMainHTML(){aiStart();const back=`<button class="chback" data-a="chBack" aria-label="Back">‹</button>`;
