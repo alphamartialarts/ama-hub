@@ -83,6 +83,31 @@ exports.aiAsk = onCall({ region: REGION, secrets: [KEY], timeoutSeconds: 120, me
   return { content: out.content, stop_reason: out.stop_reason, cost, day: { c: (used.c || 0) + cost, n: (used.n || 0) + 1 }, month: { c: (mused.c || 0) + cost, n: (mused.n || 0) + 1 }, perDay, perMonth };
 });
 
+/* ---------- Team Chat translation (any active staff — translation only, no other AI) ---------- */
+exports.chTrans = onCall({ region: REGION, secrets: [KEY], timeoutSeconds: 60 }, async (req) => {
+  if (!req.auth) throw new HttpsError("unauthenticated", "Sign in first.");
+  const sd = await db.doc(`staff/${req.auth.uid}`).get();
+  if (!sd.exists || sd.data().status !== "active") throw new HttpsError("permission-denied", "No staff account.");
+  const text = String((req.data && req.data.text) || "").slice(0, 4000), to = req.data && req.data.to === "ko" ? "ko" : "en";
+  if (!text.trim()) throw new HttpsError("invalid-argument", "Nothing to translate.");
+  let perMonth = 20;
+  try { const c = await db.doc("config/main").get(); if (c.exists) { const j = JSON.parse(c.data().j || "{}"); if (+j.aiMonth > 0) perMonth = +j.aiMonth; } } catch (e) {}
+  const mref = db.doc(`aiuse/${monthKey()}`), ms = await mref.get();
+  if (((ms.data() || {}).c || 0) >= perMonth) throw new HttpsError("resource-exhausted", "Monthly AI limit reached.");
+  const r = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "x-api-key": KEY.value(), "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    body: JSON.stringify({ model: "claude-haiku-5-5", max_tokens: 1500,
+      system: `Translate the staff chat message of a taekwondo school into natural ${to === "ko" ? "Korean (polite, as coworkers talk)" : "American English"}. Keep names, @mentions, numbers, links, emoji and taekwondo terms (Poomsae, Kibon, Beast, H.T) as they are. Reply with ONLY the translation.`,
+      messages: [{ role: "user", content: text }] }),
+  });
+  const out = await r.json();
+  if (!r.ok) { console.error("anthropic", r.status, JSON.stringify(out).slice(0, 300)); throw new HttpsError("internal", "Translation error."); }
+  const u = out.usage || {}, cost = ((u.input_tokens || 0) * 1 + (u.output_tokens || 0) * 5) / 1e6, inc = admin.firestore.FieldValue.increment;
+  await Promise.all([db.doc(`aiuse/${dayKey()}`).set({ c: inc(cost), n: inc(1) }, { merge: true }), mref.set({ c: inc(cost), n: inc(1) }, { merge: true }), db.doc("aiuse/total").set({ c: inc(cost), n: inc(1) }, { merge: true })]);
+  return { text: (out.content || []).filter((b) => b.type === "text").map((b) => b.text).join("").trim() };
+});
+
 /* ---------- phone notifications for Team Chat ---------- */
 async function pushTo(uids, data) {
   const toks = [];

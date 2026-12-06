@@ -2465,15 +2465,17 @@ document.addEventListener("dragend",()=>{CH.drag=null;document.querySelectorAll(
 document.addEventListener("drop",e=>{const r=e.target.closest&&e.target.closest(".chsr[data-drag]");if(!r||!CH.drag)return;e.preventDefault();const from=chI(CH.drag),to=chI(r.dataset.k),after=r.classList.contains("dropa");CH.drag=null;if(from===to)return;
   const L=chOrd(CHC().filter(x=>!x.arch)).map(x=>x.id).filter(id=>id!==from);let i=L.indexOf(to);if(after)i++;L.splice(i,0,from);chReorder(L)});
 function chConvs(){const me=chMe();
-  const c=chOrd(CHC().filter(x=>!x.arch&&chIn(x))).map(x=>({k:chKey("c",x.id),t:"c",id:x.id,name:x.name,desc:x.desc||"",priv:!!(x.mem&&x.mem.length)}));
+  const c=chOrd(CHC().filter(x=>!x.arch&&chIn(x))).map(x=>({k:chKey("c",x.id),t:"c",id:x.id,name:x.name,desc:x.desc||"",priv:!!(x.mem&&x.mem.length),ann:!!x.ann}));
   const d=Object.entries(CH.dms).filter(([id,x])=>x.mm&&x.mm[me]).map(([id,x])=>{const o=(x.ids||Object.keys(x.mm)).filter(u=>u!==me);return {k:chKey("d",id),t:"d",id,ids:o,self:!o.length,name:x.name||o.map(u=>chNm(u)).join(", ")||"📝 "+chNm(me)+" (you)",last:Math.max(x.last||0,x.at||0,chLast(chKey("d",id))?.t||0)}}).sort((a,b)=>(b.self-a.self)||b.last-a.last);
   return c.concat(d)}
 const chConv=k=>chConvs().find(c=>c.k===k);
-const chLabel=c=>c?(c.t==="c"?(c.priv?"🔒 ":"")+c.name:c.name):"";
+const chLabel=c=>c?(c.t==="c"?(c.ann?"📣 ":"")+(c.priv?"🔒 ":"")+c.name:c.name):"";
 function chList(k){const m=CH.msgs[k];return m?[...m.values()].sort((a,b)=>a.t-b.t):[]}
 function chLast(k){const L=chList(k);for(let i=L.length-1;i>=0;i--)if(!L[i].del)return L[i];return null}
 const chRd=k=>CH.rd[k]||CH.since||0;
 const chMine=m=>m.u===chMe();
+const chCanPost=c=>!c||!c.ann||!CLOUD||isBoss();
+const chAnnPick=c=>isBoss()||!CLOUD?`<label class="chr chann"><input type="checkbox" name="ann" ${c&&c.ann?"checked":""}> <span><b>📣 Announcements only</b><small>Only owner &amp; managers post. Everyone reads and can react 👍.</small></span></label>`:"";
 const chForMe=m=>!chMine(m)&&((m.mt||[]).includes(chMe())||(m.q&&m.q.u===chMe()));
 function chUnread(k){if(!CH.rdOk)return 0;const r=chRd(k);return chList(k).filter(m=>m.t>r&&!chMine(m)&&!m.del).length}
 function chUnMent(k){if(!CH.rdOk)return 0;const r=chRd(k);return chList(k).filter(m=>m.t>r&&!m.del&&(chForMe(m)||(chT(k)==="d"&&!chMine(m)))).length}
@@ -2534,7 +2536,7 @@ function chStart(){if(CH.on)return;if(CLOUD&&!CS.staff)return;if(!CLOUD&&hasAcco
   if(!CHC().length&&(isBoss()||!CLOUD))setTimeout(chSeed,CLOUD?2500:0);
   chSync();chFab()}
 function chSeed(){if(CLOUD&&!CS.loaded.has("chatch"))return setTimeout(chSeed,1500);if(CHC().length||!(isBoss()||!CLOUD))return;CHDEF.forEach(([n,d],i)=>CHC().push({id:n,name:n,desc:d,o:i,by:chMe(),at:nowTs()}));save();chSync();chUI()}
-function chStop(){try{aiStop()}catch(e){}Object.values(CH.unsub).forEach(u=>{try{u()}catch(e){}});CH.base.forEach(u=>{try{u()}catch(e){}});Object.assign(CH,{on:false,unsub:{},base:[],dms:{},msgs:{},init:{},more:{},full:{},rd:{},rdOk:false,cur:null,sec:null,peek:null,usage:{b:0,n:0,al:0}});chFab()}
+function chStop(){try{aiStop()}catch(e){}Object.values(CH.seenU||{}).forEach(u=>{try{u()}catch(e){}});CH.seenU={};CH.seen={};Object.values(CH.unsub).forEach(u=>{try{u()}catch(e){}});CH.base.forEach(u=>{try{u()}catch(e){}});Object.assign(CH,{on:false,unsub:{},base:[],dms:{},msgs:{},init:{},more:{},full:{},rd:{},rdOk:false,cur:null,sec:null,peek:null,usage:{b:0,n:0,al:0}});chFab()}
 function chSync(){if(!CH.on)return;const want=new Set(chConvs().map(c=>c.k));
   for(const k of want)if(!CH.unsub[k]){CH.msgs[k]=CH.msgs[k]||new Map();CH.unsub[k]=CHB().listen(k,ch=>chOnMsgs(k,ch))}
   for(const k of Object.keys(CH.unsub))if(!want.has(k)){try{CH.unsub[k]()}catch(e){}delete CH.unsub[k]}}
@@ -2551,7 +2553,7 @@ let chAC=null;function chBeep(){try{chAC=chAC||new (window.AudioContext||window.
 
 /* ---------- read state ---------- */
 let chRT=0;
-function chMarkRead(k){if(!k||!CH.rdOk||!chViewing(k)||!CH.stick)return;const L=chList(k);const t=L.length?L[L.length-1].t:0;if(t&&t>chRd(k)){CH.rd[k]=t;clearTimeout(chRT);chRT=setTimeout(()=>{const m={};chConvs().forEach(c=>{if(CH.rd[c.k])m[c.k]=CH.rd[c.k]});CHB().setRead({m}).catch(()=>{})},600);chFab();chSideRefresh()}}
+function chMarkRead(k){if(!k||!CH.rdOk||!chViewing(k)||!CH.stick)return;const L=chList(k);const t=L.length?L[L.length-1].t:0;chSeenSet(k,t);if(t&&t>chRd(k)){CH.rd[k]=t;clearTimeout(chRT);chRT=setTimeout(()=>{const m={};chConvs().forEach(c=>{if(CH.rd[c.k])m[c.k]=CH.rd[c.k]});CHB().setRead({m}).catch(()=>{})},600);chFab();chSideRefresh()}}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&CH.on){chMarkRead(view==="chat"?CH.cur:CH.mini.k);chFab()}});
 
 /* ---------- message text ---------- */
@@ -2569,28 +2571,61 @@ function chAttHTML(m,k){const a=m.a||[];if(!a.length)return "";const im=a.filter
   ${ot.map(f=>{const ext=(f.n.split(".").pop()||"file").slice(0,4).toUpperCase();return `<a class="chfile" href="${esc(f.u)}" target="_blank" rel="noopener" download="${esc(f.n)}"><i class="${ext==="PDF"?"pdf":""}">${esc(ext)}</i><span><b>${esc(f.n)}</b><small>${chSize(f.s)} · Download</small></span></a>`}).join("")}</div>`}
 function chTaskChip(m){if(!m.task)return "";const t=STK().find(x=>x.id===m.task);if(!t)return `<div class="chtask gone">✓ Task was removed</div>`;
   const done=t.to==="all"?false:!!t.done?.[t.to];return `<a class="chtask${done?" done":""}" href="#aone">✓ <b>${done?"Done":"Task"}</b><span>${esc(t.t)}</span><small>→ ${t.to==="all"?"Everyone":esc(tcName(t.to))}${t.due?" · due "+esc(t.due===today()?"today":fmtD(t.due,{weekday:"short",month:"short",day:"numeric"})):""}</small></a>`}
-function chMsgHTML(m,prev,k,o={}){const me=chMe(),grp=prev&&!prev.del&&prev.u===m.u&&m.t-prev.t<5*6e4&&!m.q&&chDay(prev.t)===chDay(m.t)&&!o.solo;
-  if(m.del)return `<div class="chm del${grp?" grp":""}" id="m-${m.id}">${grp?'<span class="chgut"></span>':chAv(m.u)}<div class="chb">${grp?"":`<div class="chhd"><b>${esc(chNm(m.u))}</b><span>${chTime(m.t)}</span></div>`}<p class="mut"><i>Message deleted</i></p></div></div>`;
+function chMsgHTML(m,prev,k,o={}){const me=chMe(),same=(a,b)=>a&&b&&!a.del&&!b.del&&a.u===b.u&&Math.abs(b.t-a.t)<5*6e4&&chDay(a.t)===chDay(b.t);
+  const grp=!o.solo&&same(prev,m)&&!m.q,mine=chMine(m)&&!o.solo,last=o.solo||!same(m,o.next)||!!(o.next&&o.next.q);
+  const av=mine?"":grp?'<span class="chgut"></span>':chAv(m.u);
+  const hd=mine||grp?"":`<div class="chhd"><b>${esc(chNm(m.u))}</b>${o.where?`<span>${esc(o.where)} · ${chShort(m.t)}</span>`:""}</div>`;
+  if(m.del)return `<div class="chm del${grp?" grp":""}${mine?" mine":""}" id="m-${m.id}">${av}<div class="chb">${hd}<div class="chbw"><div class="chbub"><p><i>Message deleted</i></p></div>${last&&!o.where?`<div class="chmeta"><time>${chTime(m.t)}</time></div>`:""}</div></div></div>`;
   const r=m.r||{},reac=CHE.map((e,i)=>{const L=r["e"+i]||[];return L.length?`<button class="chre${L.includes(me)?" on":""}" data-a="chReact" data-k="${k}" data-id="${m.id}" data-e="${i}" title="${esc(L.map(chNm).join(", "))}">${e} ${L.length}</button>`:""}).join("");
   const q=m.q?`<button class="chq" data-a="chJump" data-k="${k}" data-id="${m.q.id}"><b>${esc(chNm(m.q.u))}</b><span>${esc(m.q.x||"📎 Attachment")}</span></button>`:"";
-  const ment=!chMine(m)&&chForMe(m);
-  return `<div class="chm${grp?" grp":""}${ment?" ment":""}${m.pin?" pinned":""}" id="m-${m.id}" data-k="${k}" data-id="${m.id}">
-    ${grp?`<span class="chgut">${chTime(m.t).replace(/\s?[AP]M/,"")}</span>`:chAv(m.u)}
-    <div class="chb">${m.pin?'<div class="chpinl">📌 Pinned</div>':""}${grp?"":`<div class="chhd"><b>${esc(chNm(m.u))}</b><span>${o.where?esc(o.where)+" · ":""}${o.where?chShort(m.t):chTime(m.t)}</span></div>`}
-      ${q}${m.x?`<p>${chText(m)}${m.e?' <small class="mut">(edited)</small>':""}</p>`:""}${chAttHTML(m,k)}${chTaskChip(m)}
+  const ment=!chMine(m)&&chForMe(m),wide=o.ann||(m.x||"").length>220||(m.a||[]).some(f=>!/^image\//.test(f.ty))||!!m.task;
+  const un=o.noAct?null:chUnseen(k,m,o.ppl),ko=/[가-힣]/.test(m.x||""),tw=CH.trShow[m.id],tv=tw&&CH.tr[m.id+":"+tw];
+  const tr=tw?`<div class="chtr"><small>🌐 ${tw==="en"?"English":"한국어"}<button data-a="chTrX" data-k="${k}" data-id="${m.id}">Hide</button></small>${tv==="…"?'<span class="mut">Translating…</span>':tv==="!"?'<span class="mut">Couldn’t translate right now.</span>':chText({x:tv||""})}</div>`:"";
+  const meta=o.where?"":`<div class="chmeta"><button class="chrc" data-a="chSeenWho" data-k="${k}" data-id="${m.id}" title="Haven’t read yet" ${un&&un.length?"":"hidden"}>${un&&un.length?un.length:""}</button>${last?`<time>${chTime(m.t)}</time>`:""}</div>`;
+  return `<div class="chm${grp?" grp":""}${mine?" mine":""}${wide?" wide":""}${ment?" ment":""}${m.pin?" pinned":""}" id="m-${m.id}" data-k="${k}" data-id="${m.id}">${av}
+    <div class="chb">${m.pin?'<div class="chpinl">📌 Pinned</div>':""}${hd}
+      <div class="chbw"><div class="chbub">${q}${m.x?`<p>${chText(m)}${m.e?' <small class="chedt">(edited)</small>':""}</p>`:""}${chAttHTML(m,k)}${chTaskChip(m)}${tr}</div>${meta}</div>
+      ${ko&&!tw&&!mine&&!o.noAct?`<button class="chtrl" data-a="chTr" data-k="${k}" data-id="${m.id}">🌐 See in English</button>`:""}
       ${reac?`<div class="chres">${reac}<button class="chre add" data-a="chEmo" data-k="${k}" data-id="${m.id}" aria-label="Add reaction">☺+</button></div>`:""}</div>
-    ${o.noAct?"":`<div class="chact" role="toolbar" aria-label="Message actions"><button data-a="chReact" data-k="${k}" data-id="${m.id}" data-e="0" title="Thumbs up">👍</button><button data-a="chEmo" data-k="${k}" data-id="${m.id}" title="React">☺</button><button data-a="chReply" data-k="${k}" data-id="${m.id}" title="Reply">↩ Reply</button><button class="tk" data-a="chTask" data-k="${k}" data-id="${m.id}" title="Make a task">→ Task</button><button data-a="chMore" data-k="${k}" data-id="${m.id}" title="More" aria-label="More">⋯</button></div>`}
+    ${o.noAct?"":`<div class="chact" role="toolbar" aria-label="Message actions"><button data-a="chReact" data-k="${k}" data-id="${m.id}" data-e="0" title="Thumbs up">👍</button><button data-a="chEmo" data-k="${k}" data-id="${m.id}" title="React">☺</button><button data-a="chReply" data-k="${k}" data-id="${m.id}" title="Reply">↩ Reply</button>${m.x?`<button data-a="chTr" data-k="${k}" data-id="${m.id}" title="Translate">🌐</button>`:""}<button class="tk" data-a="chTask" data-k="${k}" data-id="${m.id}" title="Make a task">→ Task</button><button data-a="chMore" data-k="${k}" data-id="${m.id}" title="More" aria-label="More">⋯</button></div>`}
   </div>`}
-function chFeedHTML(k){const L=chList(k),r=chRd(k);if(!CH.init[k])return '<p class="chempty mut">Loading…</p>';
-  if(!L.length){const c=chConv(k);return `<div class="chempty"><div class="chbig">${c&&c.t==="c"?"#":"💬"}</div><b>${c?esc(chLabel(c)):""}</b><p class="mut">${c&&c.t==="d"?"This conversation is private — only the people in it can see it.":"This is the start of the channel. Say hello!"}</p></div>`}
-  let h=CH.more[k]?`<div class="chtopload"><button class="btn sm ghost" data-a="chOlder" data-k="${k}">Load earlier messages</button></div>`:`<div class="chstart mut">${chT(k)==="d"?(chConv(k)?.self?"📝 Your notes — only you can see these. Jot down to-dos, links or photos for later.":"🔒 Private conversation — only the people in it can see these messages."):"Beginning of "+esc(chLabel(chConv(k)))}</div>`;
+function chFeedHTML(k){const L=chList(k),r=chRd(k);if(!CH.init[k])return '<p class="chempty mut">Loading…</p>';chSeenWatch(k);
+  if(!L.length){const c=chConv(k);return `<div class="chempty"><div class="chbig">${c&&c.t==="c"?(c.ann?"📣":"#"):"💬"}</div><b>${c?esc(chLabel(c)):""}</b><p class="mut">${c&&c.t==="d"?"This conversation is private — only the people in it can see it.":c&&c.ann?"Announcements room — only managers post here. Everyone can read and react.":"This is the start of the channel. Say hello!"}</p></div>`}
+  const cv=chConv(k),ctx={ann:!!(cv&&cv.ann),ppl:chPeople(k)};
+  let h=CH.more[k]?`<div class="chtopload"><button class="btn sm ghost" data-a="chOlder" data-k="${k}">Load earlier messages</button></div>`:`<div class="chstart mut">${chT(k)==="d"?(cv?.self?"📝 Your notes — only you can see these. Jot down to-dos, links or photos for later.":"🔒 Private conversation — only the people in it can see these messages."):ctx.ann?"📣 Announcements — only managers post here":"Beginning of "+esc(chLabel(cv))}</div>`;
   let pd="",nw=false;L.forEach((m,i)=>{const d=chDay(m.t);if(d!==pd){h+=`<div class="chday"><span>${d}</span></div>`;pd=d}
     if(!nw&&CH.rdOk&&m.t>r&&!chMine(m)&&k===CH.openedK&&CH.openedR!==undefined&&m.t>CH.openedR){nw=true;h+=`<div class="chnew"><span>New</span></div>`}
-    h+=chMsgHTML(m,i&&chDay(L[i-1].t)===d?L[i-1]:null,k)});
+    h+=chMsgHTML(m,i&&chDay(L[i-1].t)===d?L[i-1]:null,k,{next:L[i+1],ann:ctx.ann,ppl:ctx.ppl})});
   return h}
 
+/* ---------- read receipts (KakaoTalk-style "how many haven't read") ---------- */
+const CHSEEN0=Date.parse("2026-12-06T06:00:00Z");/* counts start when this shipped, so old messages don't show everyone as unread */
+CH.seen={};CH.seenU={};CH.tr={};CH.trShow={};
+const chSeenCol=k=>chT(k)==="c"?"chseenc":"chseend";
+function chPeople(k){const c=chConv(k);if(!c||c.self)return [];if(c.t==="d")return [chMe(),...c.ids];const x=CHC().find(y=>y.id===c.id),act=chTeam().map(t=>t.id);
+  const L=x&&x.mem&&x.mem.length?x.mem.filter(u=>act.includes(u)):act,own=TEAM().find(m=>m.role==="owner"&&m.status==="active");return [...new Set(own?[...L,own.id]:L)]}
+function chUnseen(k,m,ppl){if(m.t<CHSEEN0||m.del||m.u==="kickly")return null;const s=CH.seen[k];if(!s)return null;return (ppl||chPeople(k)).filter(u=>u!==m.u&&(s[u]||0)<m.t)}
+function chSeenWatch(k){if(!k||CH.seenU[k]||!CH.on)return;const c=chConv(k);if(!c||c.self)return;
+  if(CLOUD){const f=FB.fs;CH.seenU[k]=f.onSnapshot(f.doc(FB.db,chSeenCol(k),chI(k)),s=>{CH.seen[k]=Object.assign(CH.seen[k]||{},s.exists()?s.data():{});chSeenPaint(k)},()=>{})}
+  else{const key="amaHub.chseen."+k,rd=()=>{try{CH.seen[k]=JSON.parse(localStorage.getItem(key))||{}}catch(e){CH.seen[k]={}}chSeenPaint(k)};CH.seenU[k]=()=>{};setTimeout(rd,0);addEventListener("storage",e=>{if(e.key===key)rd()})}}
+function chSeenSet(k,t){const c=chConv(k);if(!c||c.self||!t)return;const s=CH.seen[k]||(CH.seen[k]={});if((s[chMe()]||0)>=t)return;s[chMe()]=t;chSeenPaint(k);
+  if(CLOUD)FB.fs.setDoc(FB.fs.doc(FB.db,chSeenCol(k),chI(k)),{[chMe()]:t},{merge:true}).catch(()=>{});
+  else{const key="amaHub.chseen."+k;let x={};try{x=JSON.parse(localStorage.getItem(key))||{}}catch(e){}x[chMe()]=t;try{localStorage.setItem(key,JSON.stringify(x))}catch(e){}}}
+function chSeenPaint(k){const ppl=chPeople(k);document.querySelectorAll(`.chfeed[data-k="${k}"] .chrc`).forEach(el=>{const m=chMsg(k,el.dataset.id),L=m&&chUnseen(k,m,ppl),n=L?L.length:0;el.textContent=n||"";el.hidden=!n})}
+P.chSeenWho=d=>{const m=chMsg(d.k,d.id);if(!m)return;const s=CH.seen[d.k]||{},L=chPeople(d.k).filter(u=>u!==m.u),no=L.filter(u=>(s[u]||0)<m.t),yes=L.filter(u=>(s[u]||0)>=m.t);
+  const row=u=>`<div class="chswr">${chAv(u)}<b>${esc(chNm(u))}</b></div>`;
+  sheet(`<h3 style="font-size:20px">Who’s read it</h3><p class="mut sm" style="margin:2px 0 10px">${esc((m.x||"📎 Attachment").slice(0,80))}</p><h4 class="chswh">Not yet · ${no.length}</h4>${no.map(row).join("")||'<p class="mut sm">Everyone has read it 🎉</p>'}<h4 class="chswh">Read · ${yes.length}</h4>${yes.map(row).join("")||'<p class="mut sm">No one yet.</p>'}`)};
+
+/* ---------- translate (Korean ↔ English) ---------- */
+async function chTransCall(text,to){if(!CLOUD)return (to==="ko"?"[한국어] ":"[English] ")+text;const base=window.AMA_FB_BASE||`https://www.gstatic.com/firebasejs/${FBV}/`;const fn=await import(base+"firebase-functions.js");const F=fn.getFunctions(FB.app,"us-central1");if(window.AMA_FB_EMU&&!F.__emu){try{fn.connectFunctionsEmulator(F,"127.0.0.1",5001)}catch(e){}F.__emu=1}
+  const r=await fn.httpsCallable(F,"chTrans")({text,to});return (r.data&&r.data.text)||""}
+P.chTr=async d=>{closeSheet();const m=chMsg(d.k,d.id);if(!m||!m.x)return;const to=/[가-힣]/.test(m.x)?"en":"ko",key=m.id+":"+to;CH.trShow[m.id]=to;
+  if(!CH.tr[key]||CH.tr[key]==="!"){CH.tr[key]="…";chUI(d.k);try{CH.tr[key]=(await chTransCall(m.x,to))||"!"}catch(e){CH.tr[key]="!";if(/limit/i.test(e.message||""))toast("This month’s AI limit is reached.")}}
+  chUI(d.k)};
+P.chTrX=d=>{delete CH.trShow[d.id];chUI(d.k)};
+
 /* ---------- composer ---------- */
-function chCompHTML(k){const c=chConv(k);if(!c)return "";const rp=CH.reply[k],pend=CH.pend[k]||[];
+function chCompHTML(k){const c=chConv(k);if(!c)return "";if(c.ann&&!chCanPost(c))return `<div class="chcomp chro1">📣 Only managers post here. Tap 👍 on a message to show you’ve seen it.</div>`;const rp=CH.reply[k],pend=CH.pend[k]||[];
   return `<div class="chcomp" data-k="${k}">${rp?`<div class="chrbar"><span>↩ Replying to <b>${esc(chNm(rp.u))}</b><small>${esc(rp.x||"📎 Attachment")}</small></span><button data-a="chReplyX" data-k="${k}" aria-label="Cancel reply">✕</button></div>`:""}
     ${pend.length?`<div class="chpend">${pend.map(p=>`<span class="chpf${p.st==="err"?" err":""}" data-id="${p.id}">${/^image\//.test(p.ty)&&p.pv?`<img src="${p.pv}" alt="">`:`<i>${/^video\//.test(p.ty)?"🎬":"📄"}</i>`}<span><b>${esc(p.n)}</b><small>${p.st==="up"?Math.round(p.prog*100)+"%":p.st==="err"?"Didn’t upload":chSize(p.s)}</small></span>${p.st==="up"?`<em style="width:${Math.round(p.prog*100)}%"></em>`:""}<button data-a="chPendX" data-k="${k}" data-id="${p.id}" aria-label="Remove">✕</button></span>`).join("")}</div>`:""}
     <div class="chbox"><div class="chatpop" id="chAt" hidden></div><div class="chemopop" id="chEmoPop" hidden>${CHX.map(e=>`<button data-a="chIns" data-e="${e}">${e}</button>`).join("")}</div>
@@ -2757,7 +2792,7 @@ P.chReplyX=d=>{delete CH.reply[d.k];chCompRefresh(d.k)};
 function chCompRefresh(k){const c=document.querySelector(`.chcomp[data-k="${k}"]`);if(!c)return;const tx=$("#chTx"),pos=tx?tx.selectionStart:0,foc=document.activeElement===tx;c.outerHTML=chCompHTML(k);const n=$("#chTx");if(n){chGrow(n);if(foc){n.focus();n.setSelectionRange(pos,pos)}}}
 P.chMore=d=>{const m=chMsg(d.k,d.id);if(!m)return;const mine=chMine(m),mod=chT(d.k)==="c"&&isBoss();
   sheet(`<div class="chemorow">${CHE.map((e,i)=>`<button data-a="chReact" data-k="${d.k}" data-id="${d.id}" data-e="${i}">${e}</button>`).join("")}</div>
-  <div class="chmenu"><button data-a="chReply" data-k="${d.k}" data-id="${d.id}">↩ Reply</button><button data-a="chTask" data-k="${d.k}" data-id="${d.id}">✓ Make a task</button><button data-a="chPin" data-k="${d.k}" data-id="${d.id}">📌 ${m.pin?"Unpin":"Pin"}</button>${m.x?`<button data-a="chCopy" data-k="${d.k}" data-id="${d.id}">⧉ Copy text</button>`:""}${mine&&m.x?`<button data-a="chEdit" data-k="${d.k}" data-id="${d.id}">✎ Edit</button>`:""}${mine||mod?`<button class="dang" data-a="chDel" data-k="${d.k}" data-id="${d.id}">🗑 Delete</button>`:""}</div>`)};
+  <div class="chmenu"><button data-a="chReply" data-k="${d.k}" data-id="${d.id}">↩ Reply</button><button data-a="chTask" data-k="${d.k}" data-id="${d.id}">✓ Make a task</button>${m.x?`<button data-a="chTr" data-k="${d.k}" data-id="${d.id}">🌐 Translate</button>`:""}<button data-a="chPin" data-k="${d.k}" data-id="${d.id}">📌 ${m.pin?"Unpin":"Pin"}</button>${m.x?`<button data-a="chCopy" data-k="${d.k}" data-id="${d.id}">⧉ Copy text</button>`:""}${mine&&m.x?`<button data-a="chEdit" data-k="${d.k}" data-id="${d.id}">✎ Edit</button>`:""}${mine||mod?`<button class="dang" data-a="chDel" data-k="${d.k}" data-id="${d.id}">🗑 Delete</button>`:""}</div>`)};
 P.chPin=async d=>{const m=chMsg(d.k,d.id);closeSheet();if(!m)return;const v=m.pin?0:1;m.pin=v;chUI(d.k);try{await CHB().upd(d.k,d.id,{pin:v});toast(v?"Pinned.":"Unpinned.")}catch(e){toast("Couldn’t pin that.")}};
 P.chCopy=d=>{const m=chMsg(d.k,d.id);closeSheet();try{navigator.clipboard.writeText(m.x||"");toast("Copied.")}catch(e){}};
 P.chEdit=d=>{const m=chMsg(d.k,d.id);if(!m)return;sheet(`<h3 style="font-size:20px">Edit message</h3><form class="form" data-form="chEditGo" data-k="${d.k}" data-id="${d.id}"><textarea name="x" rows="4" required>${esc(m.x)}</textarea><button class="btn pri" style="width:100%">Save</button></form>`)};
@@ -2835,7 +2870,7 @@ function chTaskParse(x,c,mt){const body=x.replace(CHT_RE,"");let due="",txt=body
   return {t:txt.replace(/\s+/g," ").trim(),to,due,msg:body}}
 P.chSend=async d=>{const k=d.k,t=$("#chTx"),x=(t?t.value:CH.draft[k]||"").trim(),pend=CH.pend[k]||[];if(pend.some(p=>p.st==="up"))return toast("Wait for the upload to finish.");
   const a=pend.filter(p=>p.st==="ok").map(p=>({n:p.n,s:p.s,ty:p.ty,u:p.u,th:p.th||"",w:p.w||0,h:p.h||0}));if(!x&&!a.length)return;
-  const c=chConv(k);if(!c)return;const id=uid("m"),rp=CH.reply[k];let mt=chMentions(x),tq=null,xs=x;
+  const c=chConv(k);if(!c)return;if(!chCanPost(c))return toast("Only managers post in this room.");const id=uid("m"),rp=CH.reply[k];let mt=chMentions(x),tq=null,xs=x;
   if(CHT_RE.test(x)){tq=chTaskParse(x,c,mt);if(!tq.t)return toast("Type the task after /t — e.g. /t Make payroll tomorrow");xs=tq.msg}
   const m={u:chMe(),t:Date.now(),x:xs,a,mt,r:{},pin:0,task:"",e:0,del:0,q:rp?{id:rp.id,u:rp.u,x:rp.x}:null};
   let tk=null;if(tq){tk={id:uid("tk"),t:tq.t,to:tq.to,due:tq.due,note:"From Team Chat",by:who(),at:nowTs(),done:{},src:{k,m:id},priv:tq.to===chMe()};m.task=tk.id}
@@ -2860,11 +2895,11 @@ P.chNewDMGo=async f=>{const me=chMe(),ids=[...f.querySelectorAll("[name=u]:check
   try{await CHB().newDM(id,d)}catch(e){id=uid("g");try{await CHB().newDM(id,d)}catch(z){return toast("Couldn’t start the conversation.")}}
   CH.dms[id]=d;chSync();chGo2(chKey("d",id))};
 function chGo2(k){if(view==="chat")P.chOpen({k});else if(innerWidth>900)chMiniOpen(k);else{CH.cur=k;CH.sec=null;CH.mob="conv";location.hash="#chat"}}
-P.chNewCh=()=>sheet(`<h3 style="font-size:22px">New channel</h3><form class="form" data-form="chNewChGo"><label>Name<input name="n" placeholder="e.g. summer-camp" required maxlength="30"></label><label>What it’s for (optional)<input name="d" maxlength="80"></label>${chMemPick(null)}<button class="btn pri" style="width:100%">Create</button></form>`);
+P.chNewCh=()=>sheet(`<h3 style="font-size:22px">New channel</h3><form class="form" data-form="chNewChGo"><label>Name<input name="n" placeholder="e.g. summer-camp" required maxlength="30"></label><label>What it’s for (optional)<input name="d" maxlength="80"></label>${chAnnPick(null)}${chMemPick(null)}<button class="btn pri" style="width:100%">Create</button></form>`);
 P.chNewChGo=f=>{const n=f.n.value.trim().replace(/^#\s*/,"").replace(/\s+/g," ").slice(0,60);if(!n)return;if(CHC().some(c=>c.name.toLowerCase()===n.toLowerCase()&&!c.arch))return toast("That channel already exists.");
-  const id=uid("c"),c={id,name:n,desc:f.d.value.trim(),o:CHC().length,by:chMe(),at:nowTs()};chMemRead(f,c);CHC().push(c);save();closeSheet();chSync();P.chOpen({k:chKey("c",id)})};
-P.chChEdit=d=>{const c=CHC().find(x=>x.id===chI(d.k));if(!c)return;sheet(`<h3 style="font-size:22px">#${esc(c.name)}</h3><form class="form" data-form="chChEditGo" data-id="${c.id}"><label>Name<input name="n" value="${esc(c.name)}" required maxlength="30"></label><label>What it’s for<input name="d" value="${esc(c.desc||"")}" maxlength="80"></label>${chMemPick(c)}<button class="btn pri" style="width:100%">Save</button></form><button class="btn ghost" style="width:100%;margin-top:8px" data-a="chChArch" data-id="${c.id}">Archive channel</button><p class="mut sm">Archiving hides it from the list. Messages are kept.</p>`)};
-P.chChEditGo=f=>{const c=CHC().find(x=>x.id===f.dataset.id);c.name=f.n.value.trim().replace(/^#\s*/,"").replace(/\s+/g," ").slice(0,60)||c.name;c.desc=f.d.value.trim();if(isBoss()||!CLOUD)chMemRead(f,c);save();closeSheet();chSync();chUI();if(view==="chat")render()};
+  const id=uid("c"),c={id,name:n,desc:f.d.value.trim(),o:CHC().length,by:chMe(),at:nowTs()};chMemRead(f,c);if(f.ann)c.ann=f.ann.checked;CHC().push(c);save();closeSheet();chSync();P.chOpen({k:chKey("c",id)})};
+P.chChEdit=d=>{const c=CHC().find(x=>x.id===chI(d.k));if(!c)return;sheet(`<h3 style="font-size:22px">#${esc(c.name)}</h3><form class="form" data-form="chChEditGo" data-id="${c.id}"><label>Name<input name="n" value="${esc(c.name)}" required maxlength="30"></label><label>What it’s for<input name="d" value="${esc(c.desc||"")}" maxlength="80"></label>${chAnnPick(c)}${chMemPick(c)}<button class="btn pri" style="width:100%">Save</button></form><button class="btn ghost" style="width:100%;margin-top:8px" data-a="chChArch" data-id="${c.id}">Archive channel</button><p class="mut sm">Archiving hides it from the list. Messages are kept.</p>`)};
+P.chChEditGo=f=>{const c=CHC().find(x=>x.id===f.dataset.id);c.name=f.n.value.trim().replace(/^#\s*/,"").replace(/\s+/g," ").slice(0,60)||c.name;c.desc=f.d.value.trim();if(isBoss()||!CLOUD){chMemRead(f,c);if(f.ann)c.ann=f.ann.checked}save();closeSheet();chSync();chUI();if(view==="chat")render()};
 P.chChArch=d=>{const c=CHC().find(x=>x.id===d.id);c.arch=1;save();closeSheet();chSync();CH.cur=null;render();toast(`#${c.name} archived.`,()=>{c.arch=0;chSync()})};
 
 /* ---------- ⚡ Quick lists: instant lists computed by Kickly (no AI, free) ---------- */
@@ -4154,7 +4189,7 @@ async function cloudPush(){if(!FB)return;const pubOnly=!CS.staff;const ops=[];
   if(!pubOnly&&isBossRole()&&CS.loaded.has("config")){const j=JSON.stringify(D.cfg);if(CS.base.cfg!==j)ops.push({c:"config",id:"main",j})}
   if(!ops.length)return;
   for(let i=0;i<ops.length;i+=400){const b=FB.fs.writeBatch(FB.db);const part=ops.slice(i,i+400);
-    part.forEach(o=>{if(o.del)b.delete(fdoc(o.c,o.id));else{if(o.j.length>900000)return toast("A record is too big to save (try a smaller picture).");const doc={j:o.j,by:CS.user?.uid||"public",at:Date.now()};if(o.c==="chatch"){try{const m=JSON.parse(o.j).mem;doc.mem=Array.isArray(m)?m:[]}catch(e){doc.mem=[]}}b.set(fdoc(o.c,o.id),doc)}});
+    part.forEach(o=>{if(o.del)b.delete(fdoc(o.c,o.id));else{if(o.j.length>900000)return toast("A record is too big to save (try a smaller picture).");const doc={j:o.j,by:CS.user?.uid||"public",at:Date.now()};if(o.c==="chatch"){try{const J=JSON.parse(o.j),m=J.mem;doc.mem=Array.isArray(m)?m:[];doc.ann=J.ann===true}catch(e){doc.mem=[];doc.ann=false}}b.set(fdoc(o.c,o.id),doc)}});
     part.forEach(o=>{if(o.c==="config")CS.base.cfg=o.j;else{const bs=CS.base[o.c]||(CS.base[o.c]={});if(o.del)delete bs[o.id];else bs[o.id]=o.j}});
     try{await b.commit()}catch(e){console.error(e);part.forEach(o=>{if(o.c==="config")CS.base.cfg=null;else if(!o.del)delete (CS.base[o.c]||{})[o.id]});toast(/permission/i.test(e.code||e.message)?"You don’t have permission to change that.":"Couldn’t save to the cloud. Check the internet and try again.")}}}
 /* listen to remote changes */

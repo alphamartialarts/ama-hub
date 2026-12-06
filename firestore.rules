@@ -267,17 +267,38 @@ service cloud.firestore {
       let p = /databases/$(database)/documents/chatch/$(c);
       return isOwner() || !exists(p) || !("mem" in get(p).data) || get(p).data.mem.size() == 0 || request.auth.uid in get(p).data.mem;
     }
+    // Announcement rooms: only owner/managers post (everyone can still react)
+    function chAnn(c) {
+      let p = /databases/$(database)/documents/chatch/$(c);
+      return exists(p) && get(p).data.get("ann", false) == true;
+    }
+    // Read receipts: each person writes only their own "seen up to" time; only people in the room can read
+    function seenOwn() {
+      return request.resource.data.diff(resource == null ? {} : resource.data).affectedKeys().hasOnly([request.auth.uid])
+        && request.resource.data[request.auth.uid] is int;
+    }
+    match /chseenc/{c} {
+      allow read: if isStaff() && chMember(c);
+      allow create, update: if isStaff() && chMember(c) && seenOwn();
+      allow delete: if false;
+    }
+    match /chseend/{c} {
+      allow read: if isStaff() && dmMember(c);
+      allow create, update: if isStaff() && dmMember(c) && seenOwn();
+      allow delete: if false;
+    }
     match /chatch/{c} {
       allow read, delete: if isStaff();
       allow create, update: if isStaff()
-        && request.resource.data.keys().hasOnly(["j", "by", "at", "mem"])
+        && request.resource.data.keys().hasOnly(["j", "by", "at", "mem", "ann"])
         && request.resource.data.j is string && request.resource.data.j.size() < 1000000
         && (!("mem" in request.resource.data) || request.resource.data.mem is list)
-        && (isBoss() || request.resource.data.get("mem", []) == (resource == null ? [] : resource.data.get("mem", [])));
+        && (isBoss() || (request.resource.data.get("mem", []) == (resource == null ? [] : resource.data.get("mem", []))
+          && request.resource.data.get("ann", false) == (resource == null ? false : resource.data.get("ann", false))));
     }
     match /chatch/{c}/msgs/{m} {
       allow read: if isStaff() && chMember(c);
-      allow create: if isStaff() && chMember(c) && chatMsgOk();
+      allow create: if isStaff() && chMember(c) && chatMsgOk() && (isBoss() || !chAnn(c));
       allow update: if isStaff() && chMember(c) && (chatEditOk()
         || (isBoss() && request.resource.data.del == 1
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["del", "x", "a", "pin"])));
