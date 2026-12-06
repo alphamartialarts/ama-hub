@@ -2684,7 +2684,13 @@ P.chPeekGo=()=>{const p=CH.peek;chPeekHide();if(p)chGo(p.k,p.id)};
 P.chPeekLike=()=>{const p=CH.peek;chPeekHide();if(p)P.chReact({k:p.k,id:p.id,e:"0"})};
 P.chPeekTask=()=>{const p=CH.peek;chPeekHide();if(p)P.chTask({k:p.k,id:p.id})};
 function chGo(k,id){if(innerWidth<=900||!CH.on){CH.cur=k;CH.sec=null;CH.mob="conv";if(id)CH.jump=id;location.hash="#chat";if(view==="chat")render();return}chMiniOpen(k,id)}
-P.chFab=()=>{if(innerWidth<=900){location.hash="#chat";return}if(CH.mini.open)chMiniClose();else chMiniOpen(null)};
+P.chFab=()=>{if(innerWidth<=900){location.hash="#chat";return}if(CH.mini.open){if(history.state&&history.state.chm){history.back();return}chMiniClose()}else{chMiniOpen(null);try{history.pushState({chm:1},"")}catch(e){}}};
+/* Kickly opens with Team Chat first; Back or ✕ goes to the dashboard */
+let CHAUTO=false;
+function chAutoOpen(){if(CHAUTO)return;CHAUTO=true;try{if(isKiosk()||!can("chat")||!can("home"))return;const h=location.hash.slice(1);if(h&&h!=="home")return;if(localStorage.getItem("kickly.chatFirst")==="0")return}catch(e){return}
+  if(innerWidth<=900){CH.mob="list";CH.backHome=true;location.hash="#chat"}else{chMiniOpen(null);try{history.pushState({chm:1},"")}catch(e){}}}
+window.addEventListener("popstate",()=>{if(CH.mini.open&&!(history.state&&history.state.chm))chMiniClose()});
+
 function chMiniOpen(k,id){chPeekHide();CH.mini.open=true;CH.mini.k=k||null;let w=$("#chMini");if(!w){w=document.createElement("div");w.id="chMini";w.className="chmini";w.setAttribute("role","dialog");w.setAttribute("aria-label","Team Chat");document.body.appendChild(w)}
   CH.stick=true;CH.newBelow=0;if(k){CH.openedK=k;CH.openedR=chRd(k)}w.innerHTML=chMiniHTML();chMount();if(id)setTimeout(async()=>{if(await chFind(k,id)){chMiniRefresh(k);chFlash(k,id)}},20);chFab()}
 function chMiniClose(quiet){const w=$("#chMini");if(w)w.remove();CH.mini.open=false;CH.mini.k=null;if(!quiet)chFab()}
@@ -2717,7 +2723,7 @@ document.addEventListener("click",e=>{if(!CH.mini.open)return;const t=e.target;i
 /* ---------- actions ---------- */
 P.chOpen=d=>{CH.sec=null;CH.cur=d.k;CH.mob="conv";if(view==="chat")chPush();CH.openedK=d.k;CH.openedR=chRd(d.k);CH.stick=true;CH.newBelow=0;if(view==="chat"&&$("#chW")){$("#chW").className="chw"+(innerWidth<=900?" mconv":"");chSideRefresh();$("#chMain").innerHTML=chMainHTML();chMount()}else{location.hash="#chat"}};
 P.moreClose=()=>$("#more").classList.remove("on");
-P.chClose=()=>{location.hash="#"+((window.__lastV&&window.__lastV!=="chat")?window.__lastV:"home")};
+P.chClose=()=>{if(CH.backHome&&location.hash==="#chat"){CH.backHome=false;history.back();return}location.hash="#"+((window.__lastV&&window.__lastV!=="chat")?window.__lastV:"home")};
 P.chBack=()=>{if(history.state&&history.state.chc)return history.back();CH.mob="list";CH.sec=null;$("#chW").className="chw mlist"};
 P.chSec=d=>{CH.sec=d.s;CH.mob="conv";if(view==="chat")chPush();if(innerWidth<=900)$("#chW").className="chw mconv";chSideRefresh();$("#chMain").innerHTML=chMainHTML();chMount()};
 P.chPins=d=>{P.chSec({s:"pins"})};
@@ -4158,7 +4164,7 @@ function teamMirror(){D.team=[...Object.entries(CS.staffDocs).map(([id,x])=>Obje
 function autoLeads(){if(!CS.staff)return;let n=0;(D.subs||[]).forEach(s=>{const f=formOf(s.formId);if(f&&f.toLead&&!s.leadId&&!s.leadDone){toLead(s);s.leadDone=1;n++}
     if(f&&f.alert&&!s.notified&&isBossRole()&&s.at>=addDays(today(),-3)){s.notified=1;n++;const nm=(s.vals.n||"").trim()||"A family";staffMail(ownerMails(),`${f.title} · ${nm}`,`<p><b>${esc(nm)}</b> sent a <b>${esc(f.title)}</b>.</p><p>${f.fields.filter(q=>q.id!=="n"&&s.vals[q.id]&&q.type!=="sig"&&q.type!=="file").map(q=>`${esc(q.label)}: <b>${esc(s.vals[q.id])}</b>`).join("<br>")}</p><p>Open Lead Capture → Forms → ${esc(f.title)} to see the signature and files.</p>`,"#forms")}});if(n)save()}
 function cloudStep(){if(CS.ready||!CS.staff)return;if(!CS.loaded.has("config")||!CS.loaded.has("students")||!CS.loaded.has("staff"))return;
-  CS.ready=true;migrate();setTimeout(()=>{try{chStart()}catch(e){console.warn(e)}try{bkStart()}catch(e){console.warn(e)}try{pcStart()}catch(e){console.warn(e)}},0);setTimeout(()=>{try{mailDue()}catch(e){}},3000);setTimeout(pushInit,2000);setTimeout(()=>{try{ptSync()}catch(e){}},8000);if(isBossRole())save();if(CS.pw){const m=me(),p=CS.pw;CS.pw=null;if(m)unlockKey(m,p).catch(()=>{})}route()}
+  CS.ready=true;migrate();setTimeout(()=>{try{chStart()}catch(e){console.warn(e)}setTimeout(()=>{try{if(me())chAutoOpen()}catch(e){}},600);try{bkStart()}catch(e){console.warn(e)}try{pcStart()}catch(e){console.warn(e)}},0);setTimeout(()=>{try{mailDue()}catch(e){}},3000);setTimeout(pushInit,2000);setTimeout(()=>{try{ptSync()}catch(e){}},8000);if(isBossRole())save();if(CS.pw){const m=me(),p=CS.pw;CS.pw=null;if(m)unlockKey(m,p).catch(()=>{})}route()}
 function stopListen(){try{chStop()}catch(e){}try{bkStop()}catch(e){}CS.unsub.forEach(u=>{try{u()}catch(e){}});CS.unsub=[];CS.base={};CS.loaded=new Set();CS.staffDocs={};CS.invites={}}
 async function loadUser(user){stopListen();D=emptyD();CS.ready=false;pubReset();if(isPubH(location.hash.slice(1)))loadPublic();
   let snap;try{snap=await FB.fs.getDoc(fdoc("staff",user.uid))}catch(e){snap=null}
@@ -4222,7 +4228,7 @@ if(CLOUD){
 }
 
 if(CLOUD)cloudBoot();
-route();
+route();if(!CLOUD)setTimeout(()=>{try{chStart();chAutoOpen()}catch(e){}},800);
 }
 
 /* ---- new version check: when we publish an update, open apps offer a one-tap refresh ---- */
