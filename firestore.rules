@@ -290,6 +290,20 @@ service cloud.firestore {
       allow create: if isStaff() && schedOk();
       allow update: if isStaff() && resource.data.by == request.auth.uid && schedOk();
     }
+    // Texts (SMS): only the server writes messages; owner + staff with Inbox access read them and can mark a thread read
+    function canInboxR() {
+      let st = get(staffPath()).data;
+      return isStaff() && (role() == "owner" || (st.get("acc", {}).get("role", "") == role() && st.get("acc", {}).get("p", {}).get("inbox", false) == true));
+    }
+    match /sms/{p} {
+      allow read: if canInboxR();
+      allow update: if canInboxR() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["unread"]);
+      allow create, delete: if false;
+      match /msgs/{m} {
+        allow read: if canInboxR();
+        allow write: if false;
+      }
+    }
     match /chseenc/{c} {
       allow read: if isStaff() && chMember(c);
       allow create, update: if isStaff() && chMember(c) && seenOwn();

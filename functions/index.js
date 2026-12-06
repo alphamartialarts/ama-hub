@@ -770,3 +770,73 @@ exports.chSched = onSchedule({ schedule: "every 1 minutes", timeZone: "America/L
     } catch (e) { console.error("chSched", d.id, e.message); }
   }
 });
+
+/* ================= Texting (SMS) through Twilio — two-way =================
+   Secrets (set once in Cloud Shell): TWILIO_SID (AC…), TWILIO_TOKEN. The sending number is in Setup (cfg.sms.from).
+   Messages live in sms/{digits}/msgs — only the server writes them; staff with Inbox access read them. */
+const TW_SID = defineSecret("TWILIO_SID"), TW_TOKEN = defineSecret("TWILIO_TOKEN");
+const e164 = (p) => { const d = String(p || "").replace(/\D/g, ""); return d.length === 10 ? "+1" + d : d.length === 11 && d[0] === "1" ? "+" + d : ""; };
+const SMS_TRIAL_DEF = "Hi {parent_name}! Reminder: {first_name}'s free trial class at Alpha Martial Arts is {day} at {time}. Comfy clothes and a water bottle are all you need. Questions? Just reply to this text!";
+async function smsCfg() { const c = await cfgOf(); const s = c.sms || {}; return { from: e164(s.from), trial: Object.assign({ on: false, hours: [24, 2], body: SMS_TRIAL_DEF }, s.trial || {}) }; }
+const twReady = () => { try { return /^AC\w{32}$/.test(TW_SID.value()) && TW_TOKEN.value().length > 20; } catch (e) { return false; } };
+async function smsOut(to, x, extra) {
+  const c = await smsCfg(); if (!c.from || !twReady()) throw new Error("setup");
+  const ref = db.doc(`sms/${to.replace(/\D/g, "")}`), th = await ref.get();
+  if (th.exists && th.data().opt === "out") throw new Error("optout");
+  const body = th.exists && th.data().last ? x : x + "\n\nReply STOP to opt out.";
+  const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${TW_SID.value()}/Messages.json`, {
+    method: "POST", headers: { Authorization: "Basic " + Buffer.from(TW_SID.value() + ":" + TW_TOKEN.value()).toString("base64"), "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ To: to, From: c.from, Body: body }) });
+  const j = await r.json().catch(() => ({})); if (!r.ok) { console.error("twilio", r.status, j.code, j.message); throw new Error(j.message || "Twilio error " + r.status); }
+  const t = Date.now(); await ref.collection("msgs").add(Object.assign({ d: "out", x: body, t, sid: j.sid || "" }, extra || {}));
+  await ref.set({ p: to, last: t, lastX: body.slice(0, 140), lastD: "out" }, { merge: true });
+}
+exports.smsSend = onCall({ region: REGION, secrets: [TW_SID, TW_TOKEN] }, async (req) => {
+  if (!(await canInbox(req.auth && req.auth.uid))) throw new HttpsError("permission-denied", "No texting access.");
+  const to = e164((req.data || {}).to), x = String((req.data || {}).x || "").trim().slice(0, 1200);
+  if (!to) throw new HttpsError("invalid-argument", "That phone number doesn’t look right."); if (!x) throw new HttpsError("invalid-argument", "Type a message.");
+  try { await smsOut(to, x, { by: req.auth.uid }); } catch (e) {
+    if (e.message === "setup") throw new HttpsError("failed-precondition", "Texting isn’t set up yet.");
+    if (e.message === "optout") throw new HttpsError("failed-precondition", "This number replied STOP, so we can’t text it. They can text START to turn texts back on.");
+    throw new HttpsError("internal", e.message); }
+  return { ok: true };
+});
+exports.smsStatus = onCall({ region: REGION, secrets: [TW_SID, TW_TOKEN] }, async (req) => {
+  if (!(await canInbox(req.auth && req.auth.uid))) throw new HttpsError("permission-denied", "No texting access.");
+  const c = await smsCfg(); return { keys: twReady(), from: c.from };
+});
+/* Twilio posts incoming texts here (Twilio console → phone number → "A message comes in" → this URL, HTTP POST) */
+exports.smsHook = onRequest({ region: REGION, secrets: [TW_TOKEN] }, async (req, res) => {
+  const p = req.body || {}, url = FN + "smsHook", data = url + Object.keys(p).sort().map((k) => k + p[k]).join("");
+  const sig = require("crypto").createHmac("sha1", TW_TOKEN.value()).update(Buffer.from(data, "utf-8")).digest("base64"), got = String(req.get("X-Twilio-Signature") || "");
+  if (got.length !== sig.length || !require("crypto").timingSafeEqual(Buffer.from(got), Buffer.from(sig))) { res.status(403).send("Forbidden"); return; }
+  const from = e164(p.From), x = String(p.Body || "").slice(0, 2000), nm = +p.NumMedia || 0;
+  if (from) {
+    const ref = db.doc(`sms/${from.replace(/\D/g, "")}`), t = Date.now(), kw = x.trim().toUpperCase(), txt = x || (nm ? "📷 Picture (open it in Twilio)" : "");
+    await ref.collection("msgs").add({ d: "in", x: txt, t, sid: String(p.MessageSid || "") });
+    const up = { p: from, last: t, lastX: txt.slice(0, 140), lastD: "in", unread: true };
+    if (/^(STOP|STOPALL|UNSUBSCRIBE|CANCEL|END|QUIT|OPTOUT|REVOKE)$/.test(kw)) up.opt = "out";
+    if (/^(START|UNSTOP|YES)$/.test(kw)) up.opt = "";
+    await ref.set(up, { merge: true });
+    try { const S = await db.collection("staff").where("status", "==", "active").get(), ids = [];
+      S.forEach((d) => { const v = d.data(); if (v.role === "owner" || (v.acc && v.acc.role === v.role && v.acc.p && v.acc.p.inbox)) ids.push(d.id); });
+      await pushTo(ids, { title: "New text 💬", body: txt.slice(0, 140), k: "h:messages" }); } catch (e) {}
+  }
+  res.type("text/xml").send("<Response></Response>");
+});
+/* Trial class reminders by text (Setup → Texting). Never between 8 PM and 8 AM. */
+exports.smsTrial = onSchedule({ schedule: "every 15 minutes", timeZone: "America/Los_Angeles", region: REGION, timeoutSeconds: 120, secrets: [TW_SID, TW_TOKEN] }, async () => {
+  const c = await smsCfg(); if (!c.from || !c.trial.on || !twReady()) return;
+  const now = laNow(), hr = now.getHours(); if (hr < 8 || hr >= 20) return;
+  const H = (c.trial.hours || []).map(Number).filter((h) => h > 0).sort((a, b) => a - b), today = ymdOf(now);
+  for (const l of await readCol("leads")) {
+    if (!l || l.status !== "Trial Booked" || !l.trial || !l.trialTime || !e164(l.phone)) continue;
+    const d = l.trial.slice(0, 10), st = new Date(d + "T" + l.trialTime + ":00"), to = (st - now) / 36e5; if (to <= 0) continue;
+    for (let i = 0; i < H.length; i++) { if (to > H[i]) continue; if (to <= (H[i - 1] || 0) + 1) break;
+      const key = `smstr_${l.id}_${d}_${H[i]}`; if (await once(key)) {
+        const v = { parent_name: firstName(l.parent) || firstName(l.first) || "there", first_name: l.first || "your child", time: t12(l.trialTime),
+          day: d === today ? "today" : d === addD(today, 1) ? "tomorrow" : new Date(d + "T12:00:00").toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" }) };
+        try { await smsOut(e164(l.phone), String(c.trial.body || SMS_TRIAL_DEF).replace(/\{(\w+)\}/g, (m, k) => (v[k] != null ? v[k] : m)), { auto: "trial", lid: l.id }); } catch (e) { console.warn("smsTrial", l.id, e.message); } }
+      break; }
+  }
+});
