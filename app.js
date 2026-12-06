@@ -3701,7 +3701,7 @@ function bkProcAll(){if(CLOUD&&!CS.staff)return;let ch=false;BKS().forEach(b=>{i
 /* ---- public pages ---- */
 const BKP={};
 function bkPubRender(h,qs){const pq=new URLSearchParams(qs||"");document.body.classList.add("pub");const back=CLOUD&&!me()?"":`<a class="pubback" href="#booking">‹ Back to Kickly</a>`;
-  const wrap=x=>`${back}<div class="ppage"><div class="phero"><div class="pband"><img src="logo.png" alt="Alpha Martial Arts"></div></div><div class="pin">${x}</div></div>`;
+  const wrap=x=>`${back}<div class="ppage"><div class="phero"><div class="pband"><img src="logo.png" alt="Alpha Martial Arts"></div></div><div class="pin">${x}<p class="bklegal">Alpha Martial Arts · <a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a> · <a href="terms.html" target="_blank" rel="noopener">Terms &amp; Conditions</a> · <a href="sms.html" target="_blank" rel="noopener">Text messages</a></p></div></div>`;
   if(h.startsWith("bm-"))return bkManage(h.slice(3),wrap);
   const c=bcfg();if(h==="bk"){const L=c.types.filter(t=>t.on&&!t.members);$("#page").innerHTML=wrap(`<h1>Book a time</h1><p>Pick what you’d like to book.</p><div class="bkl">${L.map(t=>`<a class="bkt" href="#bk-${t.id}"><span class="bki">${t.ic}</span><span><b>${esc(t.name)}</b><small>${t.min} min</small></span><span>›</span></a>`).join("")||'<p class="mut">Nothing to book right now.</p>'}</div>`);return}
   const t=bkType(h.slice(3));if(!t||!t.on){$("#page").innerHTML=wrap('<h1>Not available</h1><p>This booking link isn’t open right now. Please call Alpha Martial Arts at (925) 895-9337.</p>');return}
