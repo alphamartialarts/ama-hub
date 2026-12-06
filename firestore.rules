@@ -67,6 +67,16 @@ service cloud.firestore {
       allow delete: if isBoss() || (signedIn() && resource.data.email == request.auth.token.email);
     }
 
+    // Public school profile (name, phone, address, logo) for booking pages, sign forms and the Family Portal.
+    // Copied from Setup → School profile. Anyone can read it; only the owner or a manager can change it.
+    match /site/{d} {
+      allow read: if true;
+      allow create, update: if isBoss() && d == "school"
+        && request.resource.data.keys().hasOnly(["name", "short", "phone", "email", "street", "city", "state", "zip", "web", "tag", "logo", "at"])
+        && request.resource.data.logo is string && request.resource.data.logo.size() < 1000;
+      allow delete: if false;
+    }
+
     // Settings (belts, programs, memberships, schedule)
     // Per-dojang staff permissions (Setup → Staff permissions)
     function permOn(k) {

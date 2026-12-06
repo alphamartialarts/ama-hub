@@ -1394,3 +1394,4 @@ button.mbt-d[aria-pressed=true]{box-shadow:inset 0 -3px 0 #1a73e8}
 .bksms{display:flex!important;gap:8px;align-items:flex-start;font-weight:400!important;font-size:13px;line-height:1.4;margin-top:8px;color:#555}.bksms input{width:18px;height:18px;flex:none;margin-top:1px}
 .bklegal{margin:28px 0 0;text-align:center;font-size:12.5px;color:#666}.bklegal a{color:#555}
 .lnk2{border:0;background:none;color:var(--blue);font:inherit;font-weight:600;padding:0 2px;cursor:pointer;min-height:0}
+.schlogo{display:flex;gap:12px;align-items:center;margin:0 0 12px}.schlogo>img{width:64px;height:64px;object-fit:contain;border-radius:12px;background:#fff;border:1px solid var(--line,#e5e5e5);padding:4px;flex-shrink:0}.schlogo small{display:block}

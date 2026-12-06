@@ -9,6 +9,14 @@ service firebase.storage {
     function dmMember(c) {
       return firestore.get(/databases/(default)/documents/dmconv/$(c)).data.mm[request.auth.uid] == true;
     }
+    function boss() {
+      return staff() && firestore.get(/databases/(default)/documents/staff/$(request.auth.uid)).data.role in ["owner", "manager"];
+    }
+    // School logo (Setup → School profile). Shown on public pages and emails, so anyone can view it.
+    match /site/{f} {
+      allow read: if true;
+      allow create: if boss() && request.resource.size < 5 * 1024 * 1024 && request.resource.contentType.matches('image/.*');
+    }
     // Email attachments (Communication)
     match /mail/{id}/{f} {
       allow read: if staff();
