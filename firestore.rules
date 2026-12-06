@@ -47,11 +47,13 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["name", "vault", "vsalt"]))
         || (isOwner() && request.auth.uid != uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["role", "status", "ai", "acc"]))
+        // Managers can manage regular staff, but only the owner can make someone a manager or change a manager
         || (isBoss() && request.auth.uid != uid
           && resource.data.role != "owner" && request.resource.data.role != "owner"
+          && resource.data.role != "manager" && request.resource.data.role != "manager"
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["role", "status"]));
       allow delete: if request.auth.uid != uid
-        && (isOwner() || (isBoss() && resource.data.role != "owner"));
+        && (isOwner() || (isBoss() && resource.data.role != "owner" && resource.data.role != "manager"));
     }
 
     // Invites: opened by link (long random code), managed by owner/manager
@@ -60,7 +62,7 @@ service cloud.firestore {
       allow list: if isBoss();
       allow create: if isBoss()
         && request.resource.data.email is string
-        && (request.resource.data.role != "owner" || isOwner());
+        && ((request.resource.data.role != "owner" && request.resource.data.role != "manager") || isOwner());
       allow update: if isBoss() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["sentAt"]);
       allow delete: if isBoss() || (signedIn() && resource.data.email == request.auth.token.email);
     }

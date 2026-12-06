@@ -321,7 +321,8 @@ const isBoss=()=>!hasAccounts()||["owner","manager"].includes(me()?.role);
 const tok=()=>{const a=new Uint8Array(16);crypto.getRandomValues(a);return Array.from(a,b=>b.toString(16).padStart(2,"0")).join("")};
 async function hashPw(pw,salt){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(salt+"|"+pw));return Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,"0")).join("")}
 const joinLink=m=>location.href.split("#")[0]+"#join-"+m.token;
-const roleOpts=(sel,owner)=>Object.entries(ROLES).filter(([k])=>owner||k!=="owner").map(([k,r])=>`<option value="${k}" ${k===sel?"selected":""}>${r.l}</option>`).join("");
+/* only the owner can make someone a manager (also checked by the database) */
+const roleOpts=(sel,owner)=>Object.entries(ROLES).filter(([k])=>owner||(k!=="owner"&&(k!=="manager"||sel==="manager"))).map(([k,r])=>`<option value="${k}" ${k===sel?"selected":""}>${r.l}</option>`).join("");
 function signIn(id){try{localStorage.setItem(ME,id)}catch(e){}}
 const NAVG=[["Daily",["home","checkin","calendar","booking","attendance"]],["Students",["people","belts","videos","events"]],["Team",["aone","schedule","manual","chat"]],["Engage",["messages","fams","forms","agreements"]],["Business",["memberships","programs","reports","money"]],["Admin",["team","settings"]]];
 const NPK=()=>"amaHub.nav."+(meId()||"local");
