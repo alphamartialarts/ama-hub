@@ -2817,7 +2817,7 @@ P.chTaskGo=async f=>{const t=f.t.value.trim();if(!t)return;const k=f.dataset.k,i
 function chGrow(t){t.style.height="auto";t.style.height=Math.min(t.scrollHeight,180)+"px"}
 IN.chTx=(t)=>{CH.draft[t.dataset.k]=t.value;chGrow(t);chAtUpdate(t);const h=t.closest(".chbox")&&t.closest(".chbox").querySelector(".chhint");if(h){const on=CHT_RE.test(t.value)||/^\/(t|task|할일|ㅅ)?$/i.test(t.value);h.classList.toggle("tkon",on);const r=CHR_RE.test(t.value),l=CHL_RE.test(t.value);h.classList.toggle("tkon",on||r||l);h.innerHTML=on?"✓ Task: <b>/t</b> what to do <b>@name</b> <b>내일</b> / <b>금요일</b> / <b>12/10</b>":r?"⏰ Reminder: <b>/r</b> <b>3pm</b> / <b>내일 9시</b> / <b>30분 후</b> what · <b>@name</b> for someone else":l?"🌐 Translates, then sends":"Enter to send · type <b>/</b> for shortcuts"}};
 function chAtUpdate(t){const pop=$("#chAt");if(!pop)return;const sm=t.value.match(/^\/([^\s]*)$/);
-  if(sm){const q=sm[1].toLowerCase(),L=CHCMD.filter(c=>c[0].slice(1).startsWith(q));CH.at=null;if(L.length){pop.innerHTML=L.map(c=>`<button data-a="chCmdPick" data-c="${c[0]}"><b class="chcmd">${c[0]}</b><span><b>${c[1]}</b><small>${esc(c[2])}</small></span></button>`).join("");pop.hidden=false}else pop.hidden=true;return}const v=t.value.slice(0,t.selectionStart),m=v.match(/(^|\s)@([^\s@]{0,20}(?: [^\s@]{0,20})?)$/);
+  if(sm){const q=sm[1].toLowerCase(),L=CHCMD.filter(c=>[c[0],...c[3]].some(z=>z.slice(1).toLowerCase().startsWith(q)));CH.at=null;if(L.length){pop.innerHTML=L.map(c=>{const al=q&&!c[0].slice(1).startsWith(q)?c[3].find(z=>z.slice(1).toLowerCase().startsWith(q)):"";return `<button data-a="chCmdPick" data-c="${al||c[0]}"><b class="chcmd">${al||c[0]}</b><span><b>${c[1]}</b><small>${esc(c[2])}</small></span></button>`}).join("");pop.hidden=false}else pop.hidden=true;return}const v=t.value.slice(0,t.selectionStart),m=v.match(/(^|\s)@([^\s@]{0,20}(?: [^\s@]{0,20})?)$/);
   if(!m){pop.hidden=true;CH.at=null;return}const q=m[2].toLowerCase();
   const L=chTeam().filter(x=>x.id!==chMe()&&x.name&&(x.name.toLowerCase().startsWith(q)||(!q.includes(" ")&&x.name.toLowerCase().split(/\s+/).some(w=>w.startsWith(q))))).slice(0,6);
   if(!L.length){pop.hidden=true;CH.at=null;return}CH.at={L,i:Math.min(CH.at?.i||0,L.length-1),s:v.length-m[2].length-1};
@@ -2871,8 +2871,9 @@ function chTaskParse(x,c,mt){const body=x.replace(CHT_RE,"");let due="",txt=body
   chTeam().forEach(m=>{if(m.name)txt=txt.replace(new RegExp("@"+m.name.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),"ig")," ")});
   return {t:txt.replace(/\s+/g," ").trim(),to,due,msg:body}}
 /* ---------- slash commands: /r reminder, /poll vote, /en /ko translate-then-send · scheduled messages ---------- */
-const CHCMD=[["/t","Make a task","/t 매트 정리 내일 @Yul"],["/r","Remind me (or someone) later","/r 3pm Beast 매트 깔기"],["/poll","Quick vote","/poll 송년회 날짜? 12/19, 12/20"],["/en","Translate to English, then send","/en 내일 수업 커버 가능하신 분?"],["/ko","Translate to Korean, then send","/ko Can you open tomorrow?"]];
-const CHR_RE=/^\/(r|remind|리마인드|알림)\s+/i,CHP_RE=/^\/(poll|투표)(\s+|$)/i,CHL_RE=/^\/(en|ko)\s+/i;
+const CHCMD=[["/t","Make a task · /할일","/할일 매트 정리 내일 @Yul",["/할일","/task"]],["/r","Remind me (or someone) later · /알림","/알림 내일 3시 Beast 매트 깔기",["/알림","/리마인드","/remind"]],["/poll","Quick vote · /투표","/투표 송년회 날짜? 12/19, 12/20",["/투표"]],["/en","Translate to English, then send · /영어","/영어 내일 수업 커버 가능하신 분?",["/영어","/english"]],["/ko","Translate to Korean, then send · /한국어","/한국어 Can you open tomorrow?",["/한국어","/한글","/korean"]],["/later","Schedule a message · /예약","Pick a time, it posts as you",["/예약","/schedule"]]];
+const CHR_RE=/^\/(r|remind|리마인드|알림)\s+/i,CHP_RE=/^\/(poll|투표)(\s+|$)/i,CHL_RE=/^\/(en|ko|영어|english|한국어|한글|korean)\s+/i,CHS_RE=/^\/(later|예약|schedule)(\s+|$)/i;
+const chLangOf=w=>/^(en|영어|english)$/i.test(w)?"en":"ko";
 CH.sched=[];
 function chWhen(s0){let txt=" "+s0+" ",day="",h=null,mi=0,ap="",rel=0;const t0=today(),dw=["일","월","화","수","목","금","토"],ew=["sun","mon","tue","wed","thu","fri","sat"];
   const take=(re,fn)=>{const m=txt.match(re);if(!m)return false;fn(m);txt=txt.replace(re," ");return true};
@@ -2929,14 +2930,15 @@ function chPollHTML(m,k){const pv=m.pv||{},n=Object.values(pv).filter(v=>v>=0).l
   return `<div class="chpoll">${m.poll.o.map((o,i)=>`<button class="chpo${me===i?" on":""}" data-a="chVote" data-k="${k}" data-id="${m.id}" data-i="${i}"><em style="width:${n?Math.round(c[i]/mx*100):0}%"></em><span>${me===i?"✓ ":""}${esc(o)}</span><b>${c[i]||""}</b></button>`).join("")}<button class="chpvw" data-a="chVoters" data-k="${k}" data-id="${m.id}">${n} vote${n===1?"":"s"} · see who</button></div>`}
 /* send a prepared message (poll / translated) through the normal path */
 async function chSendRaw(k,extra){const t=$("#chTx"),keep=t?t.value:CH.draft[k];CH.xtra=extra;CH.draft[k]=extra.x;if(t)t.value=extra.x;try{await P.chSend({k})}finally{CH.xtra=null;if(extra.keep){CH.draft[k]=keep;if(t){t.value=keep;chGrow(t)}}}}
-async function chTransSend(k,x){const m=x.match(CHL_RE),to=m[1].toLowerCase(),src=x.replace(CHL_RE,"").trim();if(!src)return toast("Type the message after /"+to);
+async function chTransSend(k,x){const m=x.match(CHL_RE),to=chLangOf(m[1]),src=x.replace(CHL_RE,"").trim();if(!src)return toast("Type the message after "+m[0].trim());
   const t=$("#chTx");if(t)t.disabled=true;toast(to==="en"?"Translating to English…":"한국어로 번역 중…");let out="";try{out=await chTransCall(src,to)}catch(e){}if(t)t.disabled=false;
   if(!out)return toast("Couldn’t translate right now — your text is still in the box.");chSendRaw(k,{x:out,o:src})}
-P.chCmdPick=d=>{const t=$("#chTx");if(!t)return;$("#chAt").hidden=true;CH.at=null;const k=t.dataset.k;if(d.c==="/poll"&&!/\S/.test(t.value.replace(/^\/\S*/,""))){chClearComp(k);return P.chPollNew({k})}t.value=d.c+" ";CH.draft[k]=t.value;t.focus();t.setSelectionRange(t.value.length,t.value.length);IN.chTx(t)};
+P.chCmdPick=d=>{const t=$("#chTx");if(!t)return;$("#chAt").hidden=true;CH.at=null;const k=t.dataset.k;if(/^\/(poll|투표)$/i.test(d.c)&&!/\S/.test(t.value.replace(/^\/\S*/,""))){chClearComp(k);return P.chPollNew({k})}if(CHS_RE.test(d.c)){chClearComp(k);return P.chSchedNew({k})}t.value=d.c+" ";CH.draft[k]=t.value;t.focus();t.setSelectionRange(t.value.length,t.value.length);IN.chTx(t)};
 P.chSend=async d=>{const k=d.k,t=$("#chTx"),x=(t?t.value:CH.draft[k]||"").trim(),pend=CH.pend[k]||[];if(pend.some(p=>p.st==="up"))return toast("Wait for the upload to finish.");
   const a=pend.filter(p=>p.st==="ok").map(p=>({n:p.n,s:p.s,ty:p.ty,u:p.u,th:p.th||"",w:p.w||0,h:p.h||0}));if(!x&&!a.length)return;
   const c=chConv(k);if(!c)return;const X=CH.xtra;
-  if(!X&&/^\/[^\s]*$/.test(x)&&!a.length){const q=x.toLowerCase(),cm=CHCMD.find(z=>z[0]===q)||CHCMD.find(z=>z[0].startsWith(q));if(cm)return P.chCmdPick({c:cm[0]})}
+  if(!X&&/^\/[^\s]*$/.test(x)&&!a.length){const q=x.toLowerCase(),al=CHCMD.flatMap(z=>[z[0],...z[3]]),cm=al.find(z=>z.toLowerCase()===q)||al.find(z=>z.toLowerCase().startsWith(q));if(cm)return P.chCmdPick({c:cm})}
+  if(!X&&CHS_RE.test(x)){const rest=x.replace(CHS_RE,"").trim();chClearComp(k);if(rest)CH.draft[k]=rest;return P.chSchedNew({k})}
   if(!X&&CHR_RE.test(x))return chRemind(k,x);
   if(!chCanPost(c))return toast("Only managers post in this room.");
   if(!X&&CHP_RE.test(x)){const pq=chPollParse(x);if(!pq){chClearComp(k);return P.chPollNew({k})}return chSendRaw(k,{x:pq.q,poll:{o:pq.o},pv:{}})}
