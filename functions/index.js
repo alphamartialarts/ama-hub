@@ -570,8 +570,10 @@ function cutQuote(t) {
     if (/^>/.test(l)) continue; out.push(l); }
   return out.join("\n").trim();
 }
-const msgOut = (m, mine) => { const p = partsOf(m.payload); const full = p.text ? tidy(p.text) : htmlText(p.html); const body = cutQuote(full) || full.slice(0, 4000);
-  return { id: m.id, from: hdr(m, "From"), fromN: nameOfAddr(hdr(m, "From")), to: hdr(m, "To"), cc: hdr(m, "Cc"), date: +m.internalDate || 0, body: body.slice(0, 20000), quoted: full.length > body.length + 20, att: p.att, mine: addrs(hdr(m, "From")).includes(mine), mid: hdr(m, "Message-ID") || hdr(m, "Message-Id"), unread: (m.labelIds || []).includes("UNREAD") }; };
+/* original HTML for a Gmail-like view; the app shows it in a sandboxed frame where scripts can't run */
+const cleanHtml = (h) => String(h || "").replace(/<(script|iframe|object|embed|form|meta|link|base)\b[\s\S]*?(<\/\1>|>)/gi, "").replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "").replace(/(href|src)\s*=\s*(["'])\s*javascript:[^"']*\2/gi, '$1="#"');
+const msgOut = (m, mine) => { const p = partsOf(m.payload); const full = p.text ? tidy(p.text) : htmlText(p.html); const body = cutQuote(full) || full.slice(0, 4000); const html = p.html && p.html.length < 200000 ? cleanHtml(p.html) : "";
+  return { id: m.id, from: hdr(m, "From"), fromN: nameOfAddr(hdr(m, "From")), to: hdr(m, "To"), cc: hdr(m, "Cc"), date: +m.internalDate || 0, body: body.slice(0, 20000), html, quoted: full.length > body.length + 20, att: p.att, mine: addrs(hdr(m, "From")).includes(mine), mid: hdr(m, "Message-ID") || hdr(m, "Message-Id"), unread: (m.labelIds || []).includes("UNREAD") }; };
 
 exports.mailList = onCall({ region: REGION, timeoutSeconds: 60, serviceAccount: MAIL_SA, memory: "512MiB" }, async (req) => mbWrap(req, async () => {
   if (!(await canInbox(req.auth && req.auth.uid))) throw new HttpsError("permission-denied", "No inbox access.");

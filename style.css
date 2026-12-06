@@ -1294,3 +1294,10 @@ button.mbt-d[aria-pressed=true]{box-shadow:inset 0 -3px 0 #1a73e8}
  .mbr{padding:10px 2px;gap:8px}.mbr .s{font-size:14.5px}}
 @media(max-width:700px){.mbbn span{display:none}.mbbn{min-width:14px}.mbbulk.on{flex-wrap:nowrap;gap:6px}.mbba{gap:3px}.mbbb{padding:6px 7px}}
 .mbody a{color:light-dark(#1656b0,#8ab4ff);text-decoration:underline;overflow-wrap:anywhere}
+/* Gmail-like thread view */
+.mbm.hasf{padding:0;overflow:hidden;background:#fff}.mbm.hasf .mh{padding:10px 14px 0;color:#202124}.mbm.hasf .mh span{color:#5f6368}
+.mbf{display:block;width:100%;border:0;min-height:60px;background:#fff}
+.mbmc{display:block;width:100%;text-align:left;cursor:pointer;font:inherit;color:inherit;border:1px solid var(--line)}.mbmc .mbsn{font-size:13px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mbrbar{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 4px;position:sticky;bottom:0;background:var(--card);padding:10px 0}
+.mbm.hasf{max-width:100%;align-self:stretch}
+.mbm.hasf .mh b{color:#202124}.mbm.hasf .matt{padding:0 14px 12px;color:#5f6368}.mbm.hasf .matt a{color:#1a73e8}
