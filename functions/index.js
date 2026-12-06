@@ -840,3 +840,30 @@ exports.smsTrial = onSchedule({ schedule: "every 15 minutes", timeZone: "America
       break; }
   }
 });
+
+/* ================= Family portal phone notifications (free) =================
+   Parents turn them on in the portal (ppush/{uid}: tokens + fam). Staff who can use Communication send a short notice. */
+async function famPush(fids, title, body) {
+  const ids = [...new Set((fids || []).filter((x) => typeof x === "string" && x))], toks = [], owner = {}, famsHit = new Set();
+  for (let i = 0; i < ids.length; i += 30) {
+    const q = await db.collection("ppush").where("fam", "in", ids.slice(i, i + 30)).get();
+    q.forEach((d) => { const v = d.data(); (v.tokens || []).forEach((t) => { if (!owner[t]) { toks.push(t); owner[t] = d.id; famsHit.add(v.fam); } }); });
+  }
+  let sent = 0; const bad = {};
+  for (let i = 0; i < toks.length; i += 500) {
+    const part = toks.slice(i, i + 500);
+    const r = await admin.messaging().sendEachForMulticast({ tokens: part, data: { title: String(title).slice(0, 80), body: String(body).slice(0, 300), u: "portal.html", k: "fam" }, webpush: { headers: { Urgency: "high", TTL: "86400" } } });
+    r.responses.forEach((x, j) => { if (x.success) sent++; else if (/registration-token-not-registered|invalid-registration-token|invalid-argument/.test((x.error && x.error.code) || "")) (bad[owner[part[j]]] = bad[owner[part[j]]] || []).push(part[j]); });
+  }
+  await Promise.all(Object.entries(bad).map(([u, ts]) => db.doc(`ppush/${u}`).update({ tokens: admin.firestore.FieldValue.arrayRemove(...ts) }).catch(() => {})));
+  return { fams: famsHit.size, devices: sent };
+}
+exports.famNotify = onCall({ region: REGION }, async (req) => {
+  const uid = req.auth && req.auth.uid; if (!uid) throw new HttpsError("unauthenticated", "Sign in first.");
+  const sd = await db.doc(`staff/${uid}`).get(), s = sd.exists ? sd.data() : null;
+  const ok = s && s.status === "active" && (s.role === "owner" || s.role === "manager" || (s.acc && !s.acc.jr && s.acc.role === s.role && Array.isArray(s.acc.v) && s.acc.v.includes("messages")));
+  if (!ok) throw new HttpsError("permission-denied", "No access to send family notices.");
+  const d = req.data || {}, title = String(d.title || "Alpha Martial Arts").trim(), body = String(d.body || "").trim();
+  if (!body) throw new HttpsError("invalid-argument", "Type the notice.");
+  return await famPush(Array.isArray(d.fids) ? d.fids.slice(0, 2000) : [], title, body);
+});

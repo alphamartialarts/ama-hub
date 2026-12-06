@@ -375,6 +375,16 @@ service cloud.firestore {
       allow create, update: if isStaff() && request.auth.uid == uid;
       allow read, delete: if false;
     }
+    // Family portal phone notifications: each parent saves their own device, for their own family; only the server reads them
+    match /ppush/{uid} {
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && exists(/databases/$(database)/documents/plink/$(uid))
+        && request.resource.data.keys().hasOnly(["tokens", "fam", "at"])
+        && request.resource.data.fam == get(/databases/$(database)/documents/plink/$(uid)).data.fam
+        && request.resource.data.tokens is list && request.resource.data.tokens.size() <= 10;
+      allow delete: if request.auth != null && request.auth.uid == uid;
+      allow read: if false;
+    }
     // Phone notification tokens: each person writes their own; only the server reads them
     match /pushtok/{uid} {
       allow create, update, delete: if isStaff() && request.auth.uid == uid;

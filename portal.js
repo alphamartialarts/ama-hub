@@ -35,7 +35,7 @@ async function claim(u){const i=ST.inv;if(!i)return;if((u.email||"").toLowerCase
 async function signedIn(u){ST.user=u;if(ST.inv){app().innerHTML=shell('<div class="spin"></div><p class="mut" style="text-align:center">Setting up your account…</p>');try{await claim(u)}catch(e){return inviteErr(e)}}else{app().innerHTML=shell('<div class="spin"></div><p class="mut" style="text-align:center">Opening your family page…</p>')}
   let l=null;try{const s=await FB.fs.getDoc(doc("plink",u.uid));l=s.exists()?s.data():null}catch(e){}
   if(!l){app().innerHTML=shell(`<h1>Not linked to a family yet</h1><p>You’re signed in as <b>${esc(u.email||"")}</b>, but this account isn’t connected to an Alpha family. Please use the invite link Alpha emailed you, or ask the front desk.</p><button class="pbtn" data-a="out">Sign out</button>`);return}
-  ST.link=l;ST.tab="home";ST.kid=0;try{FB.fs.updateDoc(doc("plink",u.uid),{last:Date.now()})}catch(e){}
+  ST.link=l;ST.tab="home";ST.kid=0;setTimeout(pnInit,1500);try{FB.fs.updateDoc(doc("plink",u.uid),{last:Date.now()})}catch(e){}
   vStart(l.fam);if(ST.un)ST.un();ST.un=FB.fs.onSnapshot(doc("fam",l.fam),s=>{try{ST.fam=s.exists()?JSON.parse(s.data().j):null}catch(e){ST.fam=null}draw()},()=>{app().innerHTML=shell(`<h1>Can’t open your family</h1><p>Please ask Alpha to send a new invite.</p><button class="pbtn" data-a="out">Sign out</button>`)})}
 function inviteErr(e){console.warn(e);const b=document.querySelector("#sf .pbtn");if(b){b.disabled=false;b.textContent=b.dataset.l||"Create my account"}const x=$("#er");if(x)x.textContent=e.msg||errMsg(e);else{inviteView(ST.inv.tk).then(()=>{const y=$("#er");if(y)y.textContent=e.msg||errMsg(e)})}}
 /* ---------- main app ---------- */
@@ -55,8 +55,22 @@ function kidCard(k){const pct=k.req?Math.min(100,Math.round(k.cnt/k.req*100)):0,
 function weekList(F,lim){const L=[];(F.kids||[]).forEach(k=>{(k.classes||[]).forEach(c=>L.push({d:c.d,t:c.t,x:`${esc(c.n)}`,k:k.first}));(k.books||[]).forEach(b=>L.push({d:b.d,t:b.t,x:`⭐ ${esc(b.n)}`,k:k.first}))});(F.ev||[]).forEach(e=>{if(e.d<=ymd(new Date(Date.now()+7*864e5)))L.push({d:e.d,t:e.t,x:`🎉 ${esc(e.n)}`,k:""})});
   L.sort((a,b)=>(a.d+a.t).localeCompare(b.d+b.t));const multi=(F.kids||[]).length>1;
   return L.slice(0,lim||50).map(x=>`<div class="li"><span><b>${x.d===today()?"Today":fmt(x.d,{weekday:"short"})}</b> · ${x.x}${multi&&x.k?` <span class="mut">(${esc(x.k)})</span>`:""}</span><b>${t12(x.t)}</b></div>`).join("")||'<p class="mut small">Nothing this week.</p>'}
+/* ---------- phone notifications (free) ---------- */
+const pnCan=()=>"Notification" in window&&"serviceWorker" in navigator&&!!window.AMA_VAPID;
+const pnIOS=()=>/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+const pnApp=()=>matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
+const pnOn=()=>{try{return pnCan()&&Notification.permission==="granted"&&localStorage.getItem("alphaFam.push")==="1"}catch(e){return false}};
+async function pnReg(){const reg=await navigator.serviceWorker.register("firebase-messaging-sw.js");await navigator.serviceWorker.ready;const base=window.AMA_FB_BASE||`https://www.gstatic.com/firebasejs/${FBV}/`;const ms=await import(base+"firebase-messaging.js");const M=ms.getMessaging(FB.ap);
+  const tk=await ms.getToken(M,{vapidKey:window.AMA_VAPID,serviceWorkerRegistration:reg});if(!tk)throw new Error("no token");
+  await FB.fs.setDoc(doc("ppush",ST.user.uid),{tokens:FB.fs.arrayUnion(tk),fam:ST.link.fam,at:Date.now()},{merge:true});
+  if(!window.__pnFg){window.__pnFg=1;ms.onMessage(M,p=>{const d=p.data||{};reg.showNotification(d.title||"Alpha Martial Arts",{body:d.body||"",icon:"logo-192.png",badge:"badge-96.png",tag:d.k||"alpha",data:{u:d.u||"portal.html"}}).catch(()=>{})})}}
+function pnInit(){if(pnOn()&&ST.link)pnReg().catch(e=>console.warn("push",e))}
+function pnBox(){if(!pnCan()||pnOn())return "";try{if(localStorage.getItem("alphaFam.pushNo")==="1")return ""}catch(e){}
+  if(pnIOS()&&!pnApp())return `<div class="card pn"><b>🔔 Get Alpha updates on your phone — free</b><p class="mut">Class changes, reminders and news, right on your lock screen. On iPhone, first add this page to your Home Screen:</p><ol class="mut"><li>Tap <b>Share</b> (square with ↑) in Safari</li><li>Tap <b>Add to Home Screen</b></li><li>Open <b>Alpha Family</b> from the new icon and tap the bell here</li></ol><button class="lnk" data-a="pnNo">Not now</button></div>`;
+  if(Notification.permission==="denied")return "";
+  return `<div class="card pn"><b>🔔 Get Alpha updates on your phone — free</b><p class="mut">Class changes, reminders and news, right on your lock screen.</p><button class="pbtn" data-a="pnOn">Turn on notifications</button><button class="lnk" data-a="pnNo">Not now</button></div>`}
 function home(F){
-  return `${todo(F)}${newsBox(F)}${focusBox(F,1)}${(F.kids||[]).map(kidCard).join("")}<h3>This week</h3><div class="card">${weekList(F,6)}</div>`}
+  return `${pnBox()}${todo(F)}${newsBox(F)}${focusBox(F,1)}${(F.kids||[]).map(kidCard).join("")}<h3>This week</h3><div class="card">${weekList(F,6)}</div>`}
 function progress(k,K){if(!k)return "";const m={};(k.att||[]).forEach(d=>{const x=d.slice(0,7);(m[x]||(m[x]=[])).push(d)});const all=Object.keys(m).sort().reverse(),mons=ST.attAll?all:all.slice(0,3);
   const yr=new Date().getFullYear()+"",thisYr=(k.att||[]).filter(d=>d.slice(0,4)===yr).length,sinceN=k.since?(k.att||[]).filter(d=>d>=k.since).length:0;
   const mon=x=>`<div class="mon"><b>${pD(x+"-01").toLocaleDateString("en-US",{month:"long",year:x.slice(0,4)!==yr?"numeric":undefined})}</b> <span class="mut small">${m[x].length} class${m[x].length>1?"es":""}</span><div class="dots">${m[x].slice().reverse().map(d=>`<span>${+d.slice(8)}</span>`).join("")}</div></div>`;
@@ -140,6 +154,9 @@ async function practice(b){const F=ST.fam,k=(F.kids||[])[ST.kid],vid=b.dataset.i
 /* ---------- actions ---------- */
 document.addEventListener("click",async e=>{const b=e.target.closest("[data-a]");if(!b)return;const a=b.dataset.a;
   if(a==="tab"){ST.tab=b.dataset.t;ST.vid=null;draw()}
+  else if(a==="pnNo"){try{localStorage.setItem("alphaFam.pushNo","1")}catch(x){}draw()}
+  else if(a==="pnOn"){b.disabled=true;b.textContent="Turning on…";try{const p=await Notification.requestPermission();if(p!=="granted"){alert("Notifications are blocked. You can allow them for this site in your phone’s settings.");draw();return}
+    await pnReg();localStorage.setItem("alphaFam.push","1");draw();alert("Notifications are on! 🎉")}catch(x){console.warn(x);b.disabled=false;b.textContent="Turn on notifications";alert("Couldn’t turn on notifications on this device.")}}
   else if(a==="vopen"){e.preventDefault();ST.vid=b.dataset.id;draw()}
   else if(a==="vback"){e.preventDefault();ST.vid=null;draw()}
   else if(a==="prac"){e.preventDefault();practice(b)}
