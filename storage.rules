@@ -21,10 +21,19 @@ service firebase.storage {
       allow create: if request.resource.size < 10 * 1024 * 1024
         && (request.resource.contentType.matches('image/.*') || request.resource.contentType == 'application/pdf');
     }
-    // Team Chat channel files: everyone on staff. Kept forever (no delete).
+    // Team Chat channel files: same people who can see the channel's messages.
+    // Open channels: everyone on staff. 🔒 Private channels: only its members (and the owner). Kept forever (no delete).
+    function chMember(c) {
+      let p = /databases/(default)/documents/chatch/$(c);
+      return firestore.get(/databases/(default)/documents/staff/$(request.auth.uid)).data.role == "owner"
+        || !firestore.exists(p)
+        || !("mem" in firestore.get(p).data)
+        || firestore.get(p).data.mem.size() == 0
+        || request.auth.uid in firestore.get(p).data.mem;
+    }
     match /chat/c/{c}/{f} {
-      allow read: if staff();
-      allow create: if staff() && request.resource.size < 1024 * 1024 * 1024;
+      allow read: if staff() && chMember(c);
+      allow create: if staff() && chMember(c) && request.resource.size < 1024 * 1024 * 1024;
     }
     // Team Chat DM files: only the people in that conversation.
     match /chat/d/{c}/{f} {
