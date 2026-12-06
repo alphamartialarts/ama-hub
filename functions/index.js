@@ -725,3 +725,41 @@ exports.aoRemind = onSchedule({ schedule: "every 10 minutes", timeZone: "America
     await cref.update({ last: t });
   }
 });
+
+/* ---------- Team Chat: scheduled messages (/🕒) and reminders (/r) — checked every minute ---------- */
+exports.chSched = onSchedule({ schedule: "every 1 minutes", timeZone: "America/Los_Angeles", region: REGION, timeoutSeconds: 120 }, async () => {
+  const q = await db.collection("chsched").where("at", "<=", Date.now()).limit(60).get();
+  const blank = { a: [], r: {}, pin: 0, task: "", e: 0, del: 0, q: null };
+  for (const d of q.docs) {
+    let s; // claim it so a slow run can never send twice
+    try { s = await db.runTransaction(async (tx) => { const x = await tx.get(d.ref); if (!x.exists) throw new Error("gone"); tx.delete(d.ref); return x.data(); }); } catch (e) { continue; }
+    try {
+      const st = await db.doc(`staff/${s.by}`).get(); if (!st.exists || st.data().status !== "active") continue;
+      const sd = st.data(), boss = sd.role === "owner" || sd.role === "manager", text = String(s.x || "").slice(0, 20000); if (!text) continue;
+      const k = String(s.k || ""), t = Date.now(), mid = "m" + t.toString(36) + Math.random().toString(36).slice(2, 6);
+      if (s.kind === "msg") {
+        if (k.startsWith("c_")) {
+          const cref = db.doc(`chatch/${k.slice(2)}`), c = await cref.get(); if (!c.exists) continue;
+          const cd = c.data(), mem = Array.isArray(cd.mem) ? cd.mem : [];
+          if (mem.length && !mem.includes(s.by) && sd.role !== "owner") continue;
+          if (cd.ann === true && !boss) continue;
+          await cref.collection("msgs").doc(mid).set({ u: s.by, t, x: text, mt: Array.isArray(s.mt) ? s.mt : [], ...blank });
+        } else if (k.startsWith("d_")) {
+          const cref = db.doc(`dmconv/${k.slice(2)}`), c = await cref.get(); if (!c.exists || !(c.data().mm || {})[s.by]) continue;
+          await cref.collection("msgs").doc(mid).set({ u: s.by, t, x: text, mt: Array.isArray(s.mt) ? s.mt : [], ...blank });
+          await cref.update({ last: t });
+        }
+      } else if (s.kind === "rem") {
+        const from = String(sd.name || "Someone");
+        for (const u of (Array.isArray(s.to) ? s.to : []).slice(0, 40)) {
+          const us = await db.doc(`staff/${u}`).get(); if (!us.exists || us.data().status !== "active") continue;
+          const cid = "ao_" + u, cref = db.doc(`dmconv/${cid}`);
+          if (!(await cref.get()).exists) await cref.set({ mm: { [u]: true, kickly: true }, ids: [u, "kickly"], by: "kickly", at: t, last: 0, name: "" });
+          const msg = u === s.by ? `⏰ Reminder: ${text}` : `⏰ Reminder from ${from}: ${text}`, t2 = Date.now();
+          await cref.collection("msgs").doc("m" + t2.toString(36) + u.slice(0, 4)).set({ u: "kickly", t: t2, x: msg, mt: [u], ...blank });
+          await cref.update({ last: t2 });
+        }
+      }
+    } catch (e) { console.error("chSched", d.id, e.message); }
+  }
+});

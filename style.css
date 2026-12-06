@@ -1359,3 +1359,15 @@ button.mbt-d[aria-pressed=true]{box-shadow:inset 0 -3px 0 #1a73e8}
 /* my bubbles: soft blue gradient with a light violet-pink hint (Alpha red + blue, kept gentle) */
 .chm.mine .chbub{background:linear-gradient(135deg,light-dark(#4f8ef5,#3f7be0) 0%,light-dark(#6b8cf2,#5a78dc) 55%,light-dark(#a48ae6,#8c74d0) 100%);box-shadow:0 1px 2px #3b5bdb22}
 .chside>*{flex-shrink:0}.chchips{flex:none;min-height:40px;align-items:center}
+/* slash menu, scheduled, polls */
+.chatpop .chcmd{display:inline-flex;align-items:center;justify-content:center;min-width:46px;height:30px;border-radius:8px;background:var(--blbg);color:var(--blue);font:800 13px Inter,sans-serif}
+.chatpop button span{display:flex;flex-direction:column;align-items:flex-start;min-width:0}.chatpop button span small{color:var(--mut);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.chschb{display:block;margin:0 0 6px;border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:99px;padding:4px 12px;font:600 12.5px Inter,sans-serif;cursor:pointer}
+.chqp{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.chqp button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:99px;padding:5px 11px;font:600 12.5px Inter,sans-serif}.chqp button.on{background:var(--ink);color:var(--card)}
+.chscr{display:flex;gap:10px;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.chscr>span:first-child{display:flex;flex-direction:column;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere}.chscr small{color:var(--mut);font-size:12px}.chscb{display:flex;gap:4px;flex:none;flex-wrap:wrap;justify-content:flex-end}
+.chpoll{display:flex;flex-direction:column;gap:6px;margin-top:8px;min-width:min(260px,62vw)}
+.chpo{position:relative;overflow:hidden;display:flex;justify-content:space-between;align-items:center;gap:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:9px 12px;font:600 14px Inter,sans-serif;text-align:left;cursor:pointer}
+.chpo em{position:absolute;inset:0 auto 0 0;background:color-mix(in srgb,#4f8ef5 22%,transparent);transition:width .3s}.chpo span,.chpo b{position:relative}.chpo.on{border-color:#4f8ef5;box-shadow:0 0 0 1px #4f8ef5}
+.chpvw{border:0;background:none;color:inherit;opacity:.8;font-size:12px;text-decoration:underline;padding:2px 0;align-self:flex-start;min-height:0;cursor:pointer}
+.chorig{margin-top:6px;font-size:13px}.chorig summary{cursor:pointer;opacity:.8;font-size:11.5px;font-weight:700}
+.chscr{flex-direction:column;align-items:stretch;gap:6px}.chscb{justify-content:flex-start}

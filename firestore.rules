@@ -246,7 +246,7 @@ service cloud.firestore {
     // ===== Team Chat =====
     function chatMsgOk() {
       let d = request.resource.data;
-      return d.keys().hasOnly(["u", "t", "x", "a", "mt", "r", "pin", "task", "e", "del", "q"])
+      return d.keys().hasOnly(["u", "t", "x", "a", "mt", "r", "pin", "task", "e", "del", "q", "poll", "pv", "o"])
         && d.u == request.auth.uid && d.t is number
         && d.x is string && d.x.size() < 20000
         && d.a is list && d.a.size() <= 20 && d.mt is list;
@@ -256,8 +256,9 @@ service cloud.firestore {
       return request.resource.data.u == resource.data.u
         && request.resource.data.t == resource.data.t
         && request.resource.data.x is string && request.resource.data.x.size() < 20000
-        && ((resource.data.u == request.auth.uid && ch.hasOnly(["x", "e", "mt", "del", "a", "pin", "r", "task"]))
-          || ch.hasOnly(["r", "pin", "task"]));
+        && ((resource.data.u == request.auth.uid && ch.hasOnly(["x", "e", "mt", "del", "a", "pin", "r", "task", "pv"]))
+          || ch.hasOnly(["r", "pin", "task"])
+          || (ch.hasOnly(["pv"]) && request.resource.data.pv.diff(resource.data.get("pv", {})).affectedKeys().hasOnly([request.auth.uid])));
     }
     function dmMember(c) {
       return get(/databases/$(database)/documents/dmconv/$(c)).data.mm[request.auth.uid] == true;
@@ -276,6 +277,18 @@ service cloud.firestore {
     function seenOwn() {
       return request.resource.data.diff(resource == null ? {} : resource.data).affectedKeys().hasOnly([request.auth.uid])
         && request.resource.data[request.auth.uid] is int;
+    }
+    // Scheduled messages & reminders: only the person who made one can see, change or cancel it (a server job sends them)
+    match /chsched/{id} {
+      function schedOk() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(["k", "kind", "by", "to", "x", "at", "mt", "made"]) && d.by == request.auth.uid
+          && d.kind in ["msg", "rem"] && d.k is string && d.x is string && d.x.size() < 20000
+          && d.at is number && d.to is list && d.to.size() <= 40 && d.mt is list;
+      }
+      allow read, delete: if isStaff() && resource.data.by == request.auth.uid;
+      allow create: if isStaff() && schedOk();
+      allow update: if isStaff() && resource.data.by == request.auth.uid && schedOk();
     }
     match /chseenc/{c} {
       allow read: if isStaff() && chMember(c);

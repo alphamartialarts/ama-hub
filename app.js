@@ -2532,6 +2532,7 @@ if(!CLOUD)addEventListener("storage",e=>{if(e.key===CHL&&CH.on)CHB_LOCAL.fire()}
 function chStart(){if(CH.on)return;if(CLOUD&&!CS.staff)return;if(!CLOUD&&hasAccounts()&&!me())return;CH.on=true;CH.boot=Date.now();CH.me=chMe();const B=CHB();
   CH.base.push(B.listenRead(r=>{if(!r){CH.since=Date.now();CH.rd={};B.setRead({since:CH.since,m:{}}).catch(()=>{})}else{CH.since=r.since||CH.boot;const m=r.m||{};for(const k in m)if(!CH.rd[k]||m[k]>CH.rd[k])CH.rd[k]=m[k]}CH.rdOk=true;chUI()}));
   CH.base.push(B.listenDMs(ch=>{ch.forEach(x=>{if(x.type==="removed")delete CH.dms[x.id];else CH.dms[x.id]=x.d});chSync();chUI()}));
+  chSchedWatch();
   CH.base.push(B.listenUse(u=>{CH.usage={b:u.b||0,n:u.n||0,al:u.al||0};chUI()}));
   if(!CHC().length&&(isBoss()||!CLOUD))setTimeout(chSeed,CLOUD?2500:0);
   chSync();chFab()}
@@ -2578,13 +2579,13 @@ function chMsgHTML(m,prev,k,o={}){const me=chMe(),same=(a,b)=>a&&b&&!a.del&&!b.d
   if(m.del)return `<div class="chm del${grp?" grp":""}${mine?" mine":""}" id="m-${m.id}">${av}<div class="chb">${hd}<div class="chbw"><div class="chbub"><p><i>Message deleted</i></p></div>${last&&!o.where?`<div class="chmeta"><time>${chTime(m.t)}</time></div>`:""}</div></div></div>`;
   const r=m.r||{},reac=CHE.map((e,i)=>{const L=r["e"+i]||[];return L.length?`<button class="chre${L.includes(me)?" on":""}" data-a="chReact" data-k="${k}" data-id="${m.id}" data-e="${i}" title="${esc(L.map(chNm).join(", "))}">${e} ${L.length}</button>`:""}).join("");
   const q=m.q?`<button class="chq" data-a="chJump" data-k="${k}" data-id="${m.q.id}"><b>${esc(chNm(m.q.u))}</b><span>${esc(m.q.x||"📎 Attachment")}</span></button>`:"";
-  const ment=!chMine(m)&&chForMe(m),wide=o.ann||(m.x||"").length>220||(m.a||[]).some(f=>!/^image\//.test(f.ty))||!!m.task;
+  const ment=!chMine(m)&&chForMe(m),wide=o.ann||!!m.poll||(m.x||"").length>220||(m.a||[]).some(f=>!/^image\//.test(f.ty))||!!m.task;
   const un=o.noAct?null:chUnseen(k,m,o.ppl),ko=/[가-힣]/.test(m.x||""),tw=CH.trShow[m.id],tv=tw&&CH.tr[m.id+":"+tw];
   const tr=tw?`<div class="chtr"><small>🌐 ${tw==="en"?"English":"한국어"}<button data-a="chTrX" data-k="${k}" data-id="${m.id}">Hide</button></small>${tv==="…"?'<span class="mut">Translating…</span>':tv==="!"?'<span class="mut">Couldn’t translate right now.</span>':chText({x:tv||""})}</div>`:"";
   const meta=o.where?"":`<div class="chmeta"><button class="chrc" data-a="chSeenWho" data-k="${k}" data-id="${m.id}" title="Haven’t read yet" ${un&&un.length?"":"hidden"}>${un&&un.length?un.length:""}</button>${last?`<time>${chTime(m.t)}</time>`:""}</div>`;
   return `<div class="chm${grp?" grp":""}${mine?" mine":""}${wide?" wide":""}${ment?" ment":""}${m.pin?" pinned":""}" id="m-${m.id}" data-k="${k}" data-id="${m.id}">${av}
     <div class="chb">${m.pin?'<div class="chpinl">📌 Pinned</div>':""}${hd}
-      <div class="chbw"><div class="chbub">${q}${m.x?`<p>${chText(m)}${m.e?' <small class="chedt">(edited)</small>':""}</p>`:""}${chAttHTML(m,k)}${chTaskChip(m)}${tr}</div>${meta}</div>
+      <div class="chbw"><div class="chbub">${q}${m.x?`<p>${chText(m)}${m.e?' <small class="chedt">(edited)</small>':""}</p>`:""}${m.poll?chPollHTML(m,k):""}${chAttHTML(m,k)}${chTaskChip(m)}${m.o?`<details class="chorig"><summary>🌐 Translated · see original</summary>${chText({x:m.o})}</details>`:""}${tr}</div>${meta}</div>
       ${ko&&!tw&&!mine&&!o.noAct?`<button class="chtrl" data-a="chTr" data-k="${k}" data-id="${m.id}">🌐 See in English</button>`:""}
       ${reac?`<div class="chres">${reac}<button class="chre add" data-a="chEmo" data-k="${k}" data-id="${m.id}" aria-label="Add reaction">☺+</button></div>`:""}</div>
     ${o.noAct?"":`<div class="chact" role="toolbar" aria-label="Message actions"><button data-a="chReact" data-k="${k}" data-id="${m.id}" data-e="0" title="Thumbs up">👍</button><button data-a="chEmo" data-k="${k}" data-id="${m.id}" title="React">☺</button><button data-a="chReply" data-k="${k}" data-id="${m.id}" title="Reply">↩ Reply</button>${m.x?`<button data-a="chTr" data-k="${k}" data-id="${m.id}" title="Translate">🌐</button>`:""}<button class="tk" data-a="chTask" data-k="${k}" data-id="${m.id}" title="Make a task">→ Task</button><button data-a="chMore" data-k="${k}" data-id="${m.id}" title="More" aria-label="More">⋯</button></div>`}
@@ -2626,11 +2627,11 @@ P.chTrX=d=>{delete CH.trShow[d.id];chUI(d.k)};
 
 /* ---------- composer ---------- */
 function chCompHTML(k){const c=chConv(k);if(!c)return "";if(c.ann&&!chCanPost(c))return `<div class="chcomp chro1">📣 Only managers post here. Tap 👍 on a message to show you’ve seen it.</div>`;const rp=CH.reply[k],pend=CH.pend[k]||[];
-  return `<div class="chcomp" data-k="${k}">${rp?`<div class="chrbar"><span>↩ Replying to <b>${esc(chNm(rp.u))}</b><small>${esc(rp.x||"📎 Attachment")}</small></span><button data-a="chReplyX" data-k="${k}" aria-label="Cancel reply">✕</button></div>`:""}
+  const nS=CH.sched.filter(x=>x.k===k).length;return `<div class="chcomp" data-k="${k}"><button class="chschb" data-a="chSchedList" data-k="${k}" ${nS?"":"hidden"}>🕒 ${nS} scheduled</button>${rp?`<div class="chrbar"><span>↩ Replying to <b>${esc(chNm(rp.u))}</b><small>${esc(rp.x||"📎 Attachment")}</small></span><button data-a="chReplyX" data-k="${k}" aria-label="Cancel reply">✕</button></div>`:""}
     ${pend.length?`<div class="chpend">${pend.map(p=>`<span class="chpf${p.st==="err"?" err":""}" data-id="${p.id}">${/^image\//.test(p.ty)&&p.pv?`<img src="${p.pv}" alt="">`:`<i>${/^video\//.test(p.ty)?"🎬":"📄"}</i>`}<span><b>${esc(p.n)}</b><small>${p.st==="up"?Math.round(p.prog*100)+"%":p.st==="err"?"Didn’t upload":chSize(p.s)}</small></span>${p.st==="up"?`<em style="width:${Math.round(p.prog*100)}%"></em>`:""}<button data-a="chPendX" data-k="${k}" data-id="${p.id}" aria-label="Remove">✕</button></span>`).join("")}</div>`:""}
     <div class="chbox"><div class="chatpop" id="chAt" hidden></div><div class="chemopop" id="chEmoPop" hidden>${CHX.map(e=>`<button data-a="chIns" data-e="${e}">${e}</button>`).join("")}</div>
       <textarea id="chTx" rows="1" data-in="chTx" data-k="${k}" placeholder="Message ${esc(chLabel(c))}" aria-label="Message">${esc(CH.draft[k]||"")}</textarea>
-      <div class="chbar"><label class="chib" title="Attach a file">📎<input type="file" multiple data-ch="chPick" data-k="${k}" hidden></label><label class="chib" title="Photo or video">📷<input type="file" accept="image/*,video/*" multiple data-ch="chPick" data-k="${k}" hidden></label><button class="chib" data-a="chAtBtn" title="Mention someone">@</button><button class="chib" data-a="chEmoBtn" title="Emoji">😀</button><span class="chhint">Enter to send · <b>/t</b> makes a task</span><button class="btn pri chsend" data-a="chSend" data-k="${k}" ${pend.some(p=>p.st==="up")?"disabled":""}>Send</button></div></div></div>`}
+      <div class="chbar"><label class="chib" title="Attach a file">📎<input type="file" multiple data-ch="chPick" data-k="${k}" hidden></label><label class="chib" title="Photo or video">📷<input type="file" accept="image/*,video/*" multiple data-ch="chPick" data-k="${k}" hidden></label><button class="chib" data-a="chAtBtn" title="Mention someone">@</button><button class="chib" data-a="chEmoBtn" title="Emoji">😀</button><button class="chib" data-a="chSchedNew" data-k="${k}" title="Schedule a message">🕒</button><span class="chhint">Enter to send · type <b>/</b> for shortcuts</span><button class="btn pri chsend" data-a="chSend" data-k="${k}" ${pend.some(p=>p.st==="up")?"disabled":""}>Send</button></div></div></div>`}
 
 /* ---------- sidebar ---------- */
 /* one KakaoTalk-style list: favorites first, then every chat (rooms and people) by latest message */
@@ -2814,8 +2815,9 @@ P.chTaskGo=async f=>{const t=f.t.value.trim();if(!t)return;const k=f.dataset.k,i
 
 /* ---------- typing, @ and emoji ---------- */
 function chGrow(t){t.style.height="auto";t.style.height=Math.min(t.scrollHeight,180)+"px"}
-IN.chTx=(t)=>{CH.draft[t.dataset.k]=t.value;chGrow(t);chAtUpdate(t);const h=t.closest(".chbox")&&t.closest(".chbox").querySelector(".chhint");if(h){const on=CHT_RE.test(t.value)||/^\/(t|task|할일|ㅅ)?$/i.test(t.value);h.classList.toggle("tkon",on);h.innerHTML=on?"✓ Task: <b>/t</b> what to do <b>@name</b> <b>내일</b> / <b>금요일</b> / <b>12/10</b>":"Enter to send · <b>/t</b> makes a task"}};
-function chAtUpdate(t){const pop=$("#chAt");if(!pop)return;const v=t.value.slice(0,t.selectionStart),m=v.match(/(^|\s)@([^\s@]{0,20}(?: [^\s@]{0,20})?)$/);
+IN.chTx=(t)=>{CH.draft[t.dataset.k]=t.value;chGrow(t);chAtUpdate(t);const h=t.closest(".chbox")&&t.closest(".chbox").querySelector(".chhint");if(h){const on=CHT_RE.test(t.value)||/^\/(t|task|할일|ㅅ)?$/i.test(t.value);h.classList.toggle("tkon",on);const r=CHR_RE.test(t.value),l=CHL_RE.test(t.value);h.classList.toggle("tkon",on||r||l);h.innerHTML=on?"✓ Task: <b>/t</b> what to do <b>@name</b> <b>내일</b> / <b>금요일</b> / <b>12/10</b>":r?"⏰ Reminder: <b>/r</b> <b>3pm</b> / <b>내일 9시</b> / <b>30분 후</b> what · <b>@name</b> for someone else":l?"🌐 Translates, then sends":"Enter to send · type <b>/</b> for shortcuts"}};
+function chAtUpdate(t){const pop=$("#chAt");if(!pop)return;const sm=t.value.match(/^\/([^\s]*)$/);
+  if(sm){const q=sm[1].toLowerCase(),L=CHCMD.filter(c=>c[0].slice(1).startsWith(q));CH.at=null;if(L.length){pop.innerHTML=L.map(c=>`<button data-a="chCmdPick" data-c="${c[0]}"><b class="chcmd">${c[0]}</b><span><b>${c[1]}</b><small>${esc(c[2])}</small></span></button>`).join("");pop.hidden=false}else pop.hidden=true;return}const v=t.value.slice(0,t.selectionStart),m=v.match(/(^|\s)@([^\s@]{0,20}(?: [^\s@]{0,20})?)$/);
   if(!m){pop.hidden=true;CH.at=null;return}const q=m[2].toLowerCase();
   const L=chTeam().filter(x=>x.id!==chMe()&&x.name&&(x.name.toLowerCase().startsWith(q)||(!q.includes(" ")&&x.name.toLowerCase().split(/\s+/).some(w=>w.startsWith(q))))).slice(0,6);
   if(!L.length){pop.hidden=true;CH.at=null;return}CH.at={L,i:Math.min(CH.at?.i||0,L.length-1),s:v.length-m[2].length-1};
@@ -2868,11 +2870,80 @@ function chTaskParse(x,c,mt){const body=x.replace(CHT_RE,"");let due="",txt=body
   if(!to)to=chMe();
   chTeam().forEach(m=>{if(m.name)txt=txt.replace(new RegExp("@"+m.name.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),"ig")," ")});
   return {t:txt.replace(/\s+/g," ").trim(),to,due,msg:body}}
+/* ---------- slash commands: /r reminder, /poll vote, /en /ko translate-then-send · scheduled messages ---------- */
+const CHCMD=[["/t","Make a task","/t 매트 정리 내일 @Yul"],["/r","Remind me (or someone) later","/r 3pm Beast 매트 깔기"],["/poll","Quick vote","/poll 송년회 날짜? 12/19, 12/20"],["/en","Translate to English, then send","/en 내일 수업 커버 가능하신 분?"],["/ko","Translate to Korean, then send","/ko Can you open tomorrow?"]];
+const CHR_RE=/^\/(r|remind|리마인드|알림)\s+/i,CHP_RE=/^\/(poll|투표)(\s+|$)/i,CHL_RE=/^\/(en|ko)\s+/i;
+CH.sched=[];
+function chWhen(s0){let txt=" "+s0+" ",day="",h=null,mi=0,ap="",rel=0;const t0=today(),dw=["일","월","화","수","목","금","토"],ew=["sun","mon","tue","wed","thu","fri","sat"];
+  const take=(re,fn)=>{const m=txt.match(re);if(!m)return false;fn(m);txt=txt.replace(re," ");return true};
+  take(/\s(?:in\s+)?(\d+)\s*(?:m|min|mins|minutes?)(?=\s)/i,m=>rel=+m[1]*6e4)||take(/\s(\d+)\s*분\s*(?:후|뒤)(?:에)?(?=\s)/,m=>rel=+m[1]*6e4)||
+  take(/\s(?:in\s+)?(\d+(?:\.\d+)?)\s*(?:h|hr|hrs|hours?)(?=\s)/i,m=>rel=+m[1]*36e5)||take(/\s(\d+(?:\.\d+)?)\s*시간\s*(?:후|뒤)(?:에)?(?=\s)/,m=>rel=+m[1]*36e5);
+  if(rel)return {at:Date.now()+rel,txt:txt.replace(/\s+/g," ").trim()};
+  take(/\s(오늘|today|tonight)(?:은|에)?(?=\s)/i,m=>{day=t0;if(/tonight/i.test(m[1]))ap="pm"})||take(/\s(내일|tomorrow|tmr)(?:은|에)?(?=\s)/i,()=>day=addDays(t0,1))||take(/\s(모레)(?:에)?(?=\s)/,()=>day=addDays(t0,2))||
+  take(/\s(\d{1,2})\/(\d{1,2})(?=\s)/,m=>{const y=+t0.slice(0,4),d=`${y}-${pad(+m[1])}-${pad(+m[2])}`;day=d<t0?`${y+1}-${pad(+m[1])}-${pad(+m[2])}`:d})||
+  take(/\s(?:(일|월|화|수|목|금|토)요일(?:에)?|(sun|mon|tue|wed|thu|fri|sat)[a-z]*)(?=\s)/i,m=>{const i=m[1]?dw.indexOf(m[1]):ew.indexOf(m[2].toLowerCase());let n=(i-parseD(t0).getDay()+7)%7;if(!n)n=7;day=addDays(t0,n)});
+  take(/\s(?:(오전|오후|아침|저녁|밤)\s*)?(\d{1,2})시\s*(?:(\d{1,2})분|(반))?(?:에|까지)?(?=\s)/,m=>{h=+m[2];mi=m[4]?30:+(m[3]||0);if(m[1])ap=/오전|아침/.test(m[1])?"am":"pm"})||
+  take(/\s(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)(?=\s)/i,m=>{h=+m[1];mi=+(m[2]||0);ap=m[3][0].toLowerCase()==="a"?"am":"pm"})||
+  take(/\s(?:at\s+)?(\d{1,2}):(\d{2})(?=\s)/,m=>{h=+m[1];mi=+m[2]});
+  if(h===null&&!day)return {at:0,txt:s0};
+  if(h!==null){if(ap==="pm"&&h<12)h+=12;else if(ap==="am"&&h===12)h=0;else if(!ap&&h>=1&&h<=7)h+=12}else{h=9;mi=0}
+  const at=d=>{const x=parseD(d);x.setHours(h,mi,0,0);return x.getTime()};let t=at(day||t0);if(!day&&t<=Date.now())t=at(addDays(t0,1));
+  return {at:t,txt:txt.replace(/\s+/g," ").trim()}}
+const chWhenFmt=t=>{const d=new Date(t),td=today(),dd=d.toLocaleDateString("en-CA");return (dd===td?"Today":dd===addDays(td,1)?"Tomorrow":d.toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"}))+" "+d.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})};
+function chSchedWatch(){if(!CLOUD)return;const f=FB.fs;CH.base.push(f.onSnapshot(f.query(f.collection(FB.db,"chsched"),f.where("by","==",chMe())),s=>{const M=new Map(CH.sched.map(x=>[x.id,x]));s.docChanges().forEach(c=>{if(c.type==="removed")M.delete(c.doc.id);else M.set(c.doc.id,Object.assign({id:c.doc.id},c.doc.data()))});CH.sched=[...M.values()].sort((a,b)=>a.at-b.at);chCompRefreshAll()},()=>{}))}
+function chCompRefreshAll(){document.querySelectorAll(".chschb[data-k]").forEach(b=>{const n=CH.sched.filter(x=>x.k===b.dataset.k).length;b.hidden=!n;b.textContent=`🕒 ${n} scheduled`})}
+async function chSchedSave(id,d){if(!CLOUD){toast("Scheduling works in the cloud version of Kickly.");return false}
+  const f=FB.fs;try{await f.setDoc(f.doc(FB.db,"chsched",id),d);return true}catch(e){console.warn(e);toast("Couldn’t schedule it. Check the internet and try again.");return false}}
+function chClearComp(k){const t=$("#chTx");CH.draft[k]="";if(t){t.value="";chGrow(t)}}
+async function chRemind(k,x){let body=x.replace(CHR_RE,""),to=chMentions(x);if(/@(all|everyone|전체)(?=\s|$)/i.test(body)){to=chTeam().map(m=>m.id);body=body.replace(/@(all|everyone|전체)/ig," ")}
+  chTeam().forEach(m=>{if(m.name)body=body.replace(new RegExp("@"+m.name.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),"ig")," ")});if(!to.length)to=[chMe()];
+  const w=chWhen(body.trim());if(!w.at)return toast("Add a time — e.g. /r 3pm Beast mats · /r 내일 9시 오픈 · /r 30분 후 전화");
+  if(!w.txt)return toast("What should I remind about? e.g. /r 3pm Beast mats");if(w.at<Date.now()+3e4)return toast("Pick a time a little later.");
+  const id=uid("sc");if(!await chSchedSave(id,{k,kind:"rem",by:chMe(),to,x:w.txt,at:w.at,mt:[],made:Date.now()}))return;
+  chClearComp(k);toast(`⏰ Alpha One will remind ${to.length===1&&to[0]===chMe()?"you":to.map(u=>tcName(u)).join(", ")} · ${chWhenFmt(w.at)}`)}
+P.chSchedNew=d=>{const k=d.k,e=d.id&&CH.sched.find(x=>x.id===d.id),x=e?e.x:(CH.draft[k]||$("#chTx")?.value||""),v=t=>{const z=new Date(t);z.setMinutes(z.getMinutes()-z.getTimezoneOffset());return z.toISOString().slice(0,16)};
+  const q=[["In 1 hour",Date.now()+36e5],["Tonight 8 PM",chWhen("오늘 오후 8시").at],["Tomorrow 9 AM",chWhen("내일 9am").at],["Monday 9 AM",chWhen("mon 9am").at]].filter(z=>z[1]>Date.now());
+  sheet(`<h3 style="font-size:20px">${e?"Edit scheduled message":"Schedule message"}</h3><p class="mut sm" style="margin:2px 0 10px">Posts as you in <b>${esc(chLabel(chConv(k)))}</b> at the time you pick.</p>
+  <form data-form="chSchedGo" data-k="${k}" data-id="${e?e.id:""}"><label>Message<textarea name="x" rows="4" required>${esc(x)}</textarea></label>
+  <div class="chqp">${q.map(([l,t])=>`<button type="button" data-a="chSchedQ" data-v="${v(t)}">${l}</button>`).join("")}</div>
+  <label>Send at<input type="datetime-local" name="at" required value="${v(e?e.at:chWhen("내일 9am").at)}"></label><button class="btn pri" style="width:100%;margin-top:10px">🕒 ${e?"Save":"Schedule"}</button></form>`)};
+P.chSchedQ=(d,el)=>{const f=el.closest("form");if(f)f.at.value=d.v;el.parentNode.querySelectorAll("button").forEach(b=>b.classList.toggle("on",b===el))};
+P.chSchedGo=async f=>{const k=f.dataset.k,x=f.x.value.trim(),at=new Date(f.at.value).getTime();if(!x)return;if(!(at>Date.now()+3e4))return toast("Pick a time in the future.");
+  const c=chConv(k);if(!c||!chCanPost(c))return toast("Only managers post in this room.");const id=f.dataset.id||uid("sc");
+  if(!await chSchedSave(id,{k,kind:"msg",by:chMe(),to:[],x,at,mt:chMentions(x),made:Date.now()}))return;closeSheet();if(!f.dataset.id)chClearComp(k);toast("🕒 Scheduled · "+chWhenFmt(at))};
+P.chSchedList=d=>{const L=CH.sched.filter(x=>x.k===d.k);if(!L.length)return closeSheet();
+  sheet(`<h3 style="font-size:20px">Scheduled</h3><p class="mut sm" style="margin:2px 0 10px">Only you see these until they go out.</p>${L.map(x=>`<div class="chscr"><span><small>${x.kind==="rem"?"⏰ Reminder for "+esc(x.to.map(u=>u===chMe()?"you":tcName(u)).join(", ")):"🕒 Message"} · <b>${chWhenFmt(x.at)}</b></small>${esc(x.x)}</span><span class="chscb">${x.kind==="msg"?`<button class="btn sm ghost" data-a="chSchedNew" data-k="${d.k}" data-id="${x.id}">Edit</button><button class="btn sm ghost" data-a="chSchedNow" data-k="${d.k}" data-id="${x.id}">Send now</button>`:""}<button class="btn sm ghost" data-a="chSchedDel" data-k="${d.k}" data-id="${x.id}">Cancel</button></span></div>`).join("")}`)};
+P.chSchedDel=async d=>{try{await FB.fs.deleteDoc(FB.fs.doc(FB.db,"chsched",d.id));CH.sched=CH.sched.filter(x=>x.id!==d.id);chCompRefreshAll();toast("Canceled.");P.chSchedList(d)}catch(e){toast("Couldn’t cancel.")}};
+P.chSchedNow=async d=>{const e=CH.sched.find(x=>x.id===d.id);if(!e)return;await P.chSchedDel(d);closeSheet();const t=$("#chTx"),keep=CH.draft[d.k]||"";CH.draft[d.k]=e.x;if(t)t.value=e.x;await P.chSend({k:d.k});CH.draft[d.k]=keep;if(t){t.value=keep;chGrow(t)}};
+/* poll */
+function chPollParse(x){const b=x.replace(CHP_RE,"").trim();if(!b)return null;let q,o;
+  if(b.includes("|")){[q,...o]=b.split("|")}else if(/[?？]/.test(b)){const i=b.search(/[?？]/);q=b.slice(0,i+1);o=b.slice(i+1).split(/[,，、\n]/)}else return null;
+  o=o.map(z=>z.trim()).filter(Boolean).slice(0,10);return o.length>=2?{q:q.trim(),o}:null}
+P.chPollNew=d=>{const k=d.k;sheet(`<h3 style="font-size:20px">📊 Quick vote</h3><form data-form="chPollGo" data-k="${k}"><label>Question<input name="q" required maxlength="200" placeholder="송년회 날짜 언제가 좋아요?"></label>
+  ${[1,2,3,4].map(i=>`<label>Choice ${i}${i>2?" (optional)":""}<input name="o${i}" maxlength="80" ${i<3?"required":""}></label>`).join("")}<button class="btn pri" style="width:100%;margin-top:10px">Post vote</button></form>`)};
+P.chPollGo=f=>{const o=[1,2,3,4].map(i=>f["o"+i].value.trim()).filter(Boolean);if(o.length<2)return toast("Add at least 2 choices.");closeSheet();chSendRaw(f.dataset.k,{x:f.q.value.trim(),poll:{o},pv:{}})};
+P.chVote=async d=>{const m=chMsg(d.k,d.id);if(!m||!m.poll)return;const me=chMe(),i=+d.i,cur=(m.pv||{})[me],v=cur===i?-1:i;m.pv=Object.assign({},m.pv,{[me]:v});chUI(d.k);
+  try{await CHB().upd(d.k,d.id,{["pv."+me]:v})}catch(e){console.warn(e);toast("Couldn’t save your vote.")}};
+P.chVoters=d=>{const m=chMsg(d.k,d.id);if(!m||!m.poll)return;const pv=m.pv||{};sheet(`<h3 style="font-size:20px">📊 ${esc(m.x)}</h3>${m.poll.o.map((o,i)=>{const L=Object.keys(pv).filter(u=>pv[u]===i);return `<h4 class="chswh">${esc(o)} · ${L.length}</h4>${L.map(u=>`<div class="chswr">${chAv(u)}<b>${esc(chNm(u))}</b></div>`).join("")||'<p class="mut sm">No votes</p>'}`}).join("")}`)};
+function chPollHTML(m,k){const pv=m.pv||{},n=Object.values(pv).filter(v=>v>=0).length,me=pv[chMe()],c=m.poll.o.map((_,i)=>Object.values(pv).filter(v=>v===i).length),mx=Math.max(1,...c);
+  return `<div class="chpoll">${m.poll.o.map((o,i)=>`<button class="chpo${me===i?" on":""}" data-a="chVote" data-k="${k}" data-id="${m.id}" data-i="${i}"><em style="width:${n?Math.round(c[i]/mx*100):0}%"></em><span>${me===i?"✓ ":""}${esc(o)}</span><b>${c[i]||""}</b></button>`).join("")}<button class="chpvw" data-a="chVoters" data-k="${k}" data-id="${m.id}">${n} vote${n===1?"":"s"} · see who</button></div>`}
+/* send a prepared message (poll / translated) through the normal path */
+async function chSendRaw(k,extra){const t=$("#chTx"),keep=t?t.value:CH.draft[k];CH.xtra=extra;CH.draft[k]=extra.x;if(t)t.value=extra.x;try{await P.chSend({k})}finally{CH.xtra=null;if(extra.keep){CH.draft[k]=keep;if(t){t.value=keep;chGrow(t)}}}}
+async function chTransSend(k,x){const m=x.match(CHL_RE),to=m[1].toLowerCase(),src=x.replace(CHL_RE,"").trim();if(!src)return toast("Type the message after /"+to);
+  const t=$("#chTx");if(t)t.disabled=true;toast(to==="en"?"Translating to English…":"한국어로 번역 중…");let out="";try{out=await chTransCall(src,to)}catch(e){}if(t)t.disabled=false;
+  if(!out)return toast("Couldn’t translate right now — your text is still in the box.");chSendRaw(k,{x:out,o:src})}
+P.chCmdPick=d=>{const t=$("#chTx");if(!t)return;$("#chAt").hidden=true;CH.at=null;const k=t.dataset.k;if(d.c==="/poll"&&!/\S/.test(t.value.replace(/^\/\S*/,""))){chClearComp(k);return P.chPollNew({k})}t.value=d.c+" ";CH.draft[k]=t.value;t.focus();t.setSelectionRange(t.value.length,t.value.length);IN.chTx(t)};
 P.chSend=async d=>{const k=d.k,t=$("#chTx"),x=(t?t.value:CH.draft[k]||"").trim(),pend=CH.pend[k]||[];if(pend.some(p=>p.st==="up"))return toast("Wait for the upload to finish.");
   const a=pend.filter(p=>p.st==="ok").map(p=>({n:p.n,s:p.s,ty:p.ty,u:p.u,th:p.th||"",w:p.w||0,h:p.h||0}));if(!x&&!a.length)return;
-  const c=chConv(k);if(!c)return;if(!chCanPost(c))return toast("Only managers post in this room.");const id=uid("m"),rp=CH.reply[k];let mt=chMentions(x),tq=null,xs=x;
+  const c=chConv(k);if(!c)return;const X=CH.xtra;
+  if(!X&&/^\/[^\s]*$/.test(x)&&!a.length){const q=x.toLowerCase(),cm=CHCMD.find(z=>z[0]===q)||CHCMD.find(z=>z[0].startsWith(q));if(cm)return P.chCmdPick({c:cm[0]})}
+  if(!X&&CHR_RE.test(x))return chRemind(k,x);
+  if(!chCanPost(c))return toast("Only managers post in this room.");
+  if(!X&&CHP_RE.test(x)){const pq=chPollParse(x);if(!pq){chClearComp(k);return P.chPollNew({k})}return chSendRaw(k,{x:pq.q,poll:{o:pq.o},pv:{}})}
+  if(!X&&CHL_RE.test(x))return chTransSend(k,x);
+  const id=uid("m"),rp=CH.reply[k];let mt=chMentions(x),tq=null,xs=x;
   if(CHT_RE.test(x)){tq=chTaskParse(x,c,mt);if(!tq.t)return toast("Type the task after /t — e.g. /t Make payroll tomorrow");xs=tq.msg}
-  const m={u:chMe(),t:Date.now(),x:xs,a,mt,r:{},pin:0,task:"",e:0,del:0,q:rp?{id:rp.id,u:rp.u,x:rp.x}:null};
+  const m={u:chMe(),t:Date.now(),x:xs,a,mt,r:{},pin:0,task:"",e:0,del:0,q:rp?{id:rp.id,u:rp.u,x:rp.x}:null};if(X){if(X.poll){m.poll=X.poll;m.pv={}}if(X.o)m.o=X.o}
   let tk=null;if(tq){tk={id:uid("tk"),t:tq.t,to:tq.to,due:tq.due,note:"From Team Chat",by:who(),at:nowTs(),done:{},src:{k,m:id},priv:tq.to===chMe()};m.task=tk.id}
   CH.draft[k]="";CH.pend[k]=[];delete CH.reply[k];if(t){t.value="";chGrow(t)}CH.stick=true;
   const M=CH.msgs[k]||(CH.msgs[k]=new Map());M.set(id,Object.assign({id},m));CH.rd[k]=m.t;chCompRefresh(k);chUI(k);
