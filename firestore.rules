@@ -159,7 +159,8 @@ service cloud.firestore {
     match /bookings/{id} {
       allow get: if true;              // the id is a long random code only the family has
       allow list: if isStaff();
-      allow create: if request.resource.data.keys().hasOnly(["type","tname","date","start","end","sl","kid","parent","email","phone","note","sid","status","at","re"])
+      allow create: if request.resource.data.keys().hasOnly(["type","tname","date","start","end","sl","kid","parent","email","phone","note","sid","status","at","re","sms"])
+            && request.resource.data.get("sms", true) == true
         && request.resource.data.status == "booked"
         && request.resource.data.kid is string && request.resource.data.kid.size() < 120
         && request.resource.data.email is string && request.resource.data.email.size() < 200

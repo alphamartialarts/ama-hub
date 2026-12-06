@@ -830,7 +830,7 @@ exports.smsTrial = onSchedule({ schedule: "every 15 minutes", timeZone: "America
   const now = laNow(), hr = now.getHours(); if (hr < 8 || hr >= 20) return;
   const H = (c.trial.hours || []).map(Number).filter((h) => h > 0).sort((a, b) => a - b), today = ymdOf(now);
   for (const l of await readCol("leads")) {
-    if (!l || l.status !== "Trial Booked" || !l.trial || !l.trialTime || !e164(l.phone)) continue;
+    if (!l || l.status !== "Trial Booked" || l.smsOk !== true || !l.trial || !l.trialTime || !e164(l.phone)) continue;
     const d = l.trial.slice(0, 10), st = new Date(d + "T" + l.trialTime + ":00"), to = (st - now) / 36e5; if (to <= 0) continue;
     for (let i = 0; i < H.length; i++) { if (to > H[i]) continue; if (to <= (H[i - 1] || 0) + 1) break;
       const key = `smstr_${l.id}_${d}_${H[i]}`; if (await once(key)) {
