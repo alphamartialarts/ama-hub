@@ -68,9 +68,16 @@ service cloud.firestore {
     }
 
     // Settings (belts, programs, memberships, schedule)
+    // Per-dojang staff permissions (Setup → Staff permissions)
+    function permOn(k) {
+      let p = /databases/$(database)/documents/config/perm;
+      return exists(p) && get(p).data.get(k, false) == true;
+    }
     match /config/{d} {
       allow read: if isStaff();
-      allow create, update: if isBoss() && okRecord();
+      allow create, update: if isBoss() && (okRecord()
+        || (d == "perm" && request.resource.data.keys().hasOnly(["delBoss", "outboxBoss", "by", "at"])
+            && request.resource.data.delBoss is bool && request.resource.data.outboxBoss is bool));
       allow delete: if false;
     }
 
@@ -217,7 +224,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(["to", "replyTo", "message", "by", "at"])
         && request.resource.data.to is string
         && request.resource.data.message.html.size() < 400000;
-      allow read, delete: if isStaff();
+      allow read, delete: if isStaff() && (isBoss() || !permOn("outboxBoss"));
       allow update: if false;
     }
 
@@ -420,8 +427,11 @@ service cloud.firestore {
 
     // Everything else staff work with
     match /{col}/{id} {
-      allow read, delete: if isStaff()
+      allow read: if isStaff()
         && col in ["students", "attendance", "leads", "events", "promotions", "mail", "media", "appointments", "shifts", "aone", "stasks", "meetings", "presence", "autos", "mtemplates"];
+      allow delete: if isStaff() && col in ["students", "attendance", "leads", "events", "promotions", "mail", "media", "appointments", "shifts", "aone", "stasks", "meetings", "presence", "autos", "mtemplates"]
+        && (isBoss() || !permOn("delBoss")
+            || !(col in ["students", "leads", "events", "promotions", "mail", "media", "appointments", "shifts", "aone", "autos", "mtemplates"]));
       allow create, update: if isStaff() && okRecord()
         && col in ["students", "attendance", "leads", "events", "promotions", "mail", "media", "appointments", "shifts", "aone", "stasks", "meetings", "presence", "autos", "mtemplates"];
     }
