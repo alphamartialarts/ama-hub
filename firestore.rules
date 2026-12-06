@@ -232,10 +232,23 @@ service cloud.firestore {
       allow create, update: if isOwner() && okRecord();
     }
 
-    // Time off: staff send requests; the app lets only the owner approve
+    // Time off: staff send requests; only owner/manager can approve or deny (checked here, not just in the app)
     match /timeoff/{id} {
-      allow read, delete: if isStaff();
-      allow create, update: if isStaff() && okRecord();
+      function toOk() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(["j", "by", "at", "uid", "st"]) && d.j is string && d.j.size() < 1000000
+          && d.get("uid", "") is string && d.get("st", "pending") in ["pending", "approved", "denied"];
+      }
+      allow read: if isStaff();
+      // Owner/manager: add, approve, deny, remove anything
+      // Staff: only their OWN request, only as "pending"; they can cancel (remove) it while it's still pending
+      allow create: if isStaff() && toOk()
+        && (isBoss() || (request.resource.data.get("uid", "") == request.auth.uid && request.resource.data.get("st", "") == "pending"));
+      allow update: if isStaff() && toOk()
+        && (isBoss() || (resource.data.get("uid", "") == request.auth.uid && resource.data.get("st", "") == "pending"
+            && request.resource.data.get("uid", "") == request.auth.uid && request.resource.data.get("st", "") == "pending"));
+      allow delete: if isBoss()
+        || (isStaff() && resource.data.get("uid", "") == request.auth.uid && resource.data.get("st", "") == "pending");
     }
 
     // Evaluations team leaders send to the owner: staff can send, only the owner can read
