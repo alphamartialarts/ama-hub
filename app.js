@@ -3252,7 +3252,7 @@ P.cloudSample=()=>{if(D.S.length)return toast("You already have students.");cons
 P.resetGo=()=>{const keep={team:D.team,code:D.cfg.kioskCode};D=seed();migrate();D.team=keep.team||[];if(keep.code)D.cfg.kioskCode=keep.code;save();closeSheet();render();toast("Sample data reset.")};
 
 /* ================= MESSAGES (email) ================= */
-const M={sel:["st:active"],pick:false,file:"",sms:false,later:false,hist:"all",editing:null,sub:"",body:"",smsTx:"",when:""};
+const M={smsAuto:true,sel:["st:active"],pick:false,file:"",sms:true,later:false,hist:"all",editing:null,sub:"",body:"",smsTx:"",when:""};
 V.messages=()=>["Communication",`<div class="mail">
   <p class="mut sm" style="margin:0">${mailLive()?"Emails send from "+esc(D.cfg.mailFrom||"info@amatkdo.com")+". Replies go to "+esc(D.cfg.replyTo||"info@amatkdo.com")+".":"Email sending isn’t connected yet — messages are saved to History only. Owner: Settings → Email."}</p>
   <div class="mcard">
@@ -3284,7 +3284,7 @@ function mFindR(){const box=$("#mFindR");if(!box)return;const q=(M.fq||"").trim(
   box.innerHTML=[...S,...L].map(([k,l])=>`<button data-a="mSel" data-k="${esc(k)}" aria-pressed="${M.sel.includes(k)}">${esc(l)}</button>`).join("")||'<span class="mut sm">No one by that name.</span>'}
 IN.mFind=t=>{M.fq=t.value;mFindR()};
 P.msgOne=d=>{M.tab="send";M.sel=["sd:"+d.id];M.pick=false;closePanel();if(view==="messages")render();else location.hash="messages"};
-function mInit(){$("#mSub").value=M.sub;$("#mEd").innerHTML=M.body;$("#mSmsTx").value=M.smsTx;$("#mSmsN").textContent=M.smsTx.length;$("#mSms").classList.toggle("on",M.sms);$("#mSmsT").setAttribute("aria-pressed",M.sms);$("#mLaterT").setAttribute("aria-pressed",M.later);$("#mWhen").hidden=!M.later;$("#mWhen").value=M.when;$("#mSend").textContent=M.later?"Schedule":"Send";$("#mFileN").textContent=M.file||"Attach a file";mTo();mHist()}
+function mInit(){if(M.sms&&M.smsAuto)setTimeout(()=>mNoticeFill(),0);$("#mSub").value=M.sub;$("#mEd").innerHTML=M.body;$("#mSmsTx").value=M.smsTx;$("#mSmsN").textContent=M.smsTx.length;$("#mSms").classList.toggle("on",M.sms);$("#mSmsT").setAttribute("aria-pressed",M.sms);$("#mLaterT").setAttribute("aria-pressed",M.later);$("#mWhen").hidden=!M.later;$("#mWhen").value=M.when;$("#mSend").textContent=M.later?"Schedule":"Send";$("#mFileN").textContent=M.file||"Attach a file";mTo();mHist()}
 IN.mSub=t=>{M.sub=t.value;if(M.sms&&M.smsAuto)mNoticeFill()};IN.mBody=t=>{M.body=t.innerHTML;if(M.sms&&M.smsAuto){clearTimeout(M.nt);M.nt=setTimeout(()=>mNoticeFill(),400)}};IN.mSmsTx=t=>{M.smsTx=t.value;M.smsAuto=false;$("#mSmsN").textContent=t.value.length};IN.mWhen=t=>M.when=t.value;
 IN.mFile=t=>{const f=t.files[0];if(f&&f.size>10*1024*1024){t.value="";return toast("Files must be under 10 MB.")}M.fileObj=f||null;M.file=f?f.name:"";$("#mFileN").textContent=M.file||"Attach a file"};
 P.mPickT=()=>{M.pick=!M.pick;mTo()};P.mUnsel=d=>{M.sel=M.sel.filter(k=>k!==d.k);mTo()};P.mSel=d=>{const i=M.sel.indexOf(d.k);i<0?M.sel.push(d.k):M.sel.splice(i,1);mTo()};
@@ -3375,7 +3375,7 @@ P.mTplDel=d=>{const L=MTPL(),i=L.findIndex(x=>x.id===d.id);if(i<0)return;const [
 P.mClear=()=>{mClear();toast("Cleared.")};
 function mSave(st){const r=recips();const m={id:M.editing||uid("m"),status:st,sel:M.sel.slice(),sub:M.sub.trim(),body:cleanHTML(M.body),file:M.file,sms:M.sms?M.smsTx.trim():"",when:M.later?M.when:"",at:nowTs(),n:r.fams.filter(f=>f.email).length};
   const i=D.mail.findIndex(x=>x.id===m.id);i>=0?D.mail[i]=m:D.mail.unshift(m);M.editing=st==="draft"?m.id:null;save();mHist()}
-function mClear(){Object.assign(M,{sel:["st:active"],pick:false,file:"",fileObj:null,sms:false,later:false,editing:null,sub:"",body:"",smsTx:"",when:""});if(view==="messages")mInit()}
+function mClear(){Object.assign(M,{smsAuto:true,sel:["st:active"],pick:false,file:"",fileObj:null,sms:true,later:false,editing:null,sub:"",body:"",smsTx:"",when:""});if(view==="messages")mInit()}
 function mHist(){const el=$("#mHist");if(!el)return;const q=(M.hq||"").trim().toLowerCase(),txt=m=>((m.sub||"")+" "+String(m.body||"").replace(/<[^>]*>/g," ")+" "+(m.sel||[]).map(selLabel).join(" ")).toLowerCase();const L=D.mail.filter(m=>(M.hist==="all"||m.status===M.hist)&&(!q||txt(m).includes(q))),lab={sent:"Sent",sched:"Scheduled",draft:"Draft"};
   el.innerHTML=L.length?L.map(m=>`<div class="row"><button class="lnk mhs" data-a="mView" data-id="${m.id}">${esc(m.sub||"(no subject)")}</button><span class="st ${m.status}">${lab[m.status]}</span><small>${m.status==="sched"&&m.when?"Sends "+esc(new Date(m.when).toLocaleString("en-US",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})):fmtD(m.at)+" · "+tsTime(m.at)} · ${m.n} families · ${m.sel.map(selLabel).map(esc).join(", ")}</small><span style="display:flex;gap:4px"><button class="btn sm" data-a="mOpen" data-id="${m.id}">${m.status==="draft"?"Open":"Reuse"}</button><button class="btn sm" data-a="mDel" data-id="${m.id}" aria-label="Delete">✕</button></span></div>`).join(""):(q?'<p class="empty">No emails match your search.</p>':'<p class="empty">Nothing here yet.</p>')}
 IN.mHq=t=>{M.hq=t.value;mHist()};
@@ -3385,7 +3385,7 @@ P.mView=d=>{const m=D.mail.find(x=>x.id===d.id);if(!m)return;const lab={sent:"Se
   <div class="mview">${cleanHTML(m.body)||'<p class="mut">(no text)</p>'}</div>${m.sms?`<p class="sm" style="margin:0"><b>Text message:</b> ${esc(m.sms)}</p>`:""}
   <div class="row"><button class="btn sp" data-sx>Close</button><button class="btn pri" data-a="mOpen" data-id="${m.id}" data-sx>${m.status==="draft"?"Open draft":"Reuse"}</button></div>`)};
 P.mH=d=>{M.hist=d.h;document.querySelectorAll("[data-a=mH]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.h===d.h));mHist()};
-P.mOpen=d=>{const m=D.mail.find(x=>x.id===d.id);if(!m)return;Object.assign(M,{sel:m.sel.slice(),sub:m.sub,body:cleanHTML(m.body),file:m.file?m.file+" (attach again)":"",sms:!!m.sms,smsTx:m.sms||"",later:false,when:"",editing:m.status==="draft"?m.id:null,pick:false});mInit();scrollTo(0,0);toast(m.status==="draft"?"Draft opened.":"Copied into a new email.")};
+P.mOpen=d=>{const m=D.mail.find(x=>x.id===d.id);if(!m)return;Object.assign(M,{sel:m.sel.slice(),sub:m.sub,body:cleanHTML(m.body),file:m.file?m.file+" (attach again)":"",sms:true,smsTx:m.sms||"",smsAuto:!m.sms,later:false,when:"",editing:m.status==="draft"?m.id:null,pick:false});mInit();scrollTo(0,0);toast(m.status==="draft"?"Draft opened.":"Copied into a new email.")};
 P.mDel=d=>{const i=D.mail.findIndex(x=>x.id===d.id);if(i<0)return;const [g]=D.mail.splice(i,1);save();mHist();toast("Deleted.",()=>{D.mail.splice(i,0,g);mHist()})};
 
 /* ================= FORMS & LANDING PAGES ================= */
