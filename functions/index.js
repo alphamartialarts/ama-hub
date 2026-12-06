@@ -172,8 +172,9 @@ exports.pushTest = onCall({ region: REGION }, async (req) => { await sch();
 
 /* ---- School profile (Kickly → Setup → School profile, saved in config/main) ---- */
 const SCH0 = { name: "Alpha Martial Arts", short: "Alpha", phone: "(925) 895-9337", email: "info@amatkdo.com", street: "1919 2nd St", city: "Livermore", state: "CA", zip: "94550", web: "https://www.alphataekwondo.com", tag: "The Best Leaders", logo: "logo.png", hub: "Staff Hub" };
+const SCHG = { name: "Your School", short: "Your School", phone: "", email: "", street: "", city: "", state: "", zip: "", web: "", tag: "", logo: "logo.png", hub: "Staff Hub" };
 let SC = Object.assign({}, SCH0), SCT = 0;
-async function sch() { if (Date.now() - SCT < 300000) return SC; SCT = Date.now(); try { const c = (await cfgOf()).school || {}; const o = Object.assign({}, SCH0); for (const k in c) if (c[k] !== "" && c[k] != null) o[k] = c[k]; SC = o; } catch (e) {} return SC; }
+async function sch() { if (Date.now() - SCT < 300000) return SC; SCT = Date.now(); try { const cf = await cfgOf(), c = cf.school || {}; const o = Object.assign({}, cf.school === undefined && !cf.starter ? SCH0 : SCHG); for (const k in c) if (c[k] !== "" && c[k] != null) o[k] = c[k]; SC = o; } catch (e) {} return SC; }
 const SV = () => ({ school_name: SC.name, school_short: SC.short, school_phone: SC.phone, school_email: SC.email, school_city: SC.city });
 const tokV = (v, k) => (v[k] != null ? v[k] : SV()[k]);
 const schAddr = () => [SC.street, SC.city].filter(Boolean).join(", ");
@@ -215,7 +216,7 @@ const BN_DEF = {
 };
 async function bkTypes() { try { const c = await db.doc("bookcfg/main").get(); return c.exists ? JSON.parse(c.data().j).types || [] : []; } catch (e) { return []; } }
 function bnOf(types, b, k) { const t = types.find((x) => x.id === b.type) || { lead: b.type === "trial" }; return { t, n: Object.assign({}, BN_DEF[k](!!t.lead), (t.notif || {})[k] || {}) }; }
-function bnVars(b, t) { return { student_name: b.kid, student_first: firstName(b.kid), parent_name: firstName(b.parent) || "there", event_name: b.tname, event_date: dLong(b.date), event_time: t12(b.start) + " – " + t12(b.end), location: SC.name + ", " + schAddr(), event_description: (t && t.desc) || "" }; }
+function bnVars(b, t) { return { student_name: b.kid, student_first: firstName(b.kid), parent_name: firstName(b.parent) || "there", event_name: b.tname, event_date: dLong(b.date), event_time: t12(b.start) + " – " + t12(b.end), location: SC.name + ", " + schAddr(), event_description: subT((t && t.desc) || "", {}) }; }
 const fillH = (s, v) => String(s || "").replace(/\{(\w+)\}/g, (m, k) => (tokV(v, k) != null ? esc(tokV(v, k)) : m));
 async function bnSend(key, b, id, k, types) { const { t, n } = bnOf(types, b, k); if ((k === "rem" || k === "follow") && !n.on) return; const v = bnVars(b, t);
   const foot = k === "cancel" ? btn(SITE + "#bk-" + b.type, "Book a new time") : btn(SITE + "#bm-" + id, "Change or cancel");
