@@ -15,6 +15,13 @@ const PRICE = { in: 2, out: 10, cread: 0.1, cwrite: 2.5 };
 const dayKey = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
 const monthKey = () => "m-" + dayKey().slice(0, 7);
 const dayOfMonth = () => +dayKey().slice(8, 10);
+// This month's AI use = sum of the daily docs (so the month is right even if an older version only counted days)
+async function monthUse() {
+  const k = dayKey(), y = k.slice(0, 8), refs = [];
+  for (let i = 1; i <= +k.slice(8, 10); i++) refs.push(db.doc(`aiuse/${y}${String(i).padStart(2, "0")}`));
+  const ds = await db.getAll(...refs);
+  return ds.reduce((a, d) => { const x = d.data() || {}; return { c: a.c + (x.c || 0), n: a.n + (x.n || 0) }; }, { c: 0, n: 0 });
+}
 const prettyDay = () => new Date().toLocaleDateString("en-US", { timeZone: "America/Los_Angeles", weekday: "long", month: "long", day: "numeric", year: "numeric" });
 
 const TOOLS = [
@@ -58,8 +65,8 @@ exports.aiAsk = onCall({ region: REGION, secrets: [KEY], timeoutSeconds: 120, me
   let perDay = 1, perMonth = 20;
   try { const c = await db.doc("config/main").get(); if (c.exists) { const j = JSON.parse(c.data().j || "{}"); if (+j.aiDay > 0) perDay = +j.aiDay; if (+j.aiMonth > 0) perMonth = +j.aiMonth; } } catch (e) {}
   const dref = db.doc(`aiuse/${dayKey()}`), mref = db.doc(`aiuse/${monthKey()}`);
-  const [ds, ms] = await Promise.all([dref.get(), mref.get()]);
-  const used = ds.data() || { c: 0, n: 0 }, mused = ms.data() || { c: 0, n: 0 };
+  const [ds, mused] = await Promise.all([dref.get(), monthUse()]);
+  const used = ds.data() || { c: 0, n: 0 };
   const cap = Math.min(dayOfMonth() * perDay, perMonth);
   if ((mused.c || 0) >= perMonth) throw new HttpsError("resource-exhausted", "Monthly AI limit reached.");
   if (!owner && (mused.c || 0) >= cap) throw new HttpsError("resource-exhausted", "Today's AI budget is used up.");
@@ -79,7 +86,7 @@ exports.aiAsk = onCall({ region: REGION, secrets: [KEY], timeoutSeconds: 120, me
   const u = out.usage || {};
   const cost = ((u.input_tokens || 0) * PRICE.in + (u.output_tokens || 0) * PRICE.out + (u.cache_read_input_tokens || 0) * PRICE.cread + (u.cache_creation_input_tokens || 0) * PRICE.cwrite) / 1e6;
   const inc = admin.firestore.FieldValue.increment;
-  await Promise.all([dref.set({ c: inc(cost), n: inc(1) }, { merge: true }), mref.set({ c: inc(cost), n: inc(1) }, { merge: true }), db.doc("aiuse/total").set({ c: inc(cost), n: inc(1) }, { merge: true })]);
+  await Promise.all([dref.set({ c: inc(cost), n: inc(1) }, { merge: true }), mref.set({ c: (mused.c || 0) + cost, n: (mused.n || 0) + 1 }), db.doc("aiuse/total").set({ c: inc(cost), n: inc(1) }, { merge: true })]);
   return { content: out.content, stop_reason: out.stop_reason, cost, day: { c: (used.c || 0) + cost, n: (used.n || 0) + 1 }, month: { c: (mused.c || 0) + cost, n: (mused.n || 0) + 1 }, perDay, perMonth };
 });
 
@@ -92,8 +99,8 @@ exports.chTrans = onCall({ region: REGION, secrets: [KEY], timeoutSeconds: 60 },
   if (!text.trim()) throw new HttpsError("invalid-argument", "Nothing to translate.");
   let perMonth = 20;
   try { const c = await db.doc("config/main").get(); if (c.exists) { const j = JSON.parse(c.data().j || "{}"); if (+j.aiMonth > 0) perMonth = +j.aiMonth; } } catch (e) {}
-  const mref = db.doc(`aiuse/${monthKey()}`), ms = await mref.get();
-  if (((ms.data() || {}).c || 0) >= perMonth) throw new HttpsError("resource-exhausted", "Monthly AI limit reached.");
+  const mref = db.doc(`aiuse/${monthKey()}`), mused = await monthUse();
+  if ((mused.c || 0) >= perMonth) throw new HttpsError("resource-exhausted", "Monthly AI limit reached.");
   const r = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "x-api-key": KEY.value(), "anthropic-version": "2023-06-01", "content-type": "application/json" },
@@ -104,7 +111,7 @@ exports.chTrans = onCall({ region: REGION, secrets: [KEY], timeoutSeconds: 60 },
   const out = await r.json();
   if (!r.ok) { console.error("anthropic", r.status, JSON.stringify(out).slice(0, 300)); throw new HttpsError("internal", "Translation error."); }
   const u = out.usage || {}, cost = ((u.input_tokens || 0) * 1 + (u.output_tokens || 0) * 5) / 1e6, inc = admin.firestore.FieldValue.increment;
-  await Promise.all([db.doc(`aiuse/${dayKey()}`).set({ c: inc(cost), n: inc(1) }, { merge: true }), mref.set({ c: inc(cost), n: inc(1) }, { merge: true }), db.doc("aiuse/total").set({ c: inc(cost), n: inc(1) }, { merge: true })]);
+  await Promise.all([db.doc(`aiuse/${dayKey()}`).set({ c: inc(cost), n: inc(1) }, { merge: true }), mref.set({ c: (mused.c || 0) + cost, n: (mused.n || 0) + 1 }), db.doc("aiuse/total").set({ c: inc(cost), n: inc(1) }, { merge: true })]);
   return { text: (out.content || []).filter((b) => b.type === "text").map((b) => b.text).join("").trim() };
 });
 
@@ -684,7 +691,7 @@ exports.mailDraft = onCall({ region: REGION, secrets: [KEY], timeoutSeconds: 120
   if (st.role !== "owner" && st.ai !== true) throw new HttpsError("permission-denied", "AI is not turned on for this account.");
   const d = req.data || {}, id = String(d.id || ""); if (!/^[\w-]+$/.test(id)) throw new HttpsError("invalid-argument", "Bad id.");
   let perMonth = 20; try { const c = await db.doc("config/main").get(); if (c.exists) { const j = JSON.parse(c.data().j || "{}"); if (+j.aiMonth > 0) perMonth = +j.aiMonth; } } catch (e) {}
-  const mref = db.doc(`aiuse/${monthKey()}`), dref = db.doc(`aiuse/${dayKey()}`), ms = await mref.get(); if (((ms.data() || {}).c || 0) >= perMonth) throw new HttpsError("resource-exhausted", "Monthly AI limit reached.");
+  const mref = db.doc(`aiuse/${monthKey()}`), dref = db.doc(`aiuse/${dayKey()}`), mused = await monthUse(); if ((mused.c || 0) >= perMonth) throw new HttpsError("resource-exhausted", "Monthly AI limit reached.");
   const t = await gm(`threads/${id}?format=full`), M = (t.messages || []).slice(-8).map((m) => msgOut(m, curBox())), fams = await famMap();
   const fam = []; M.forEach((m) => [m.from, m.to, m.cc].flatMap(addrs).forEach((a) => (fams[a] || []).forEach((x) => fam.some((y) => y.id === x.id) || fam.push(x))));
   const convo = M.map((m) => `--- ${m.mine ? "Alpha Martial Arts (us)" : m.from} · ${new Date(m.date).toLocaleString("en-US", { timeZone: "America/Los_Angeles" })}\n${m.body.slice(0, 4000)}`).join("\n\n");
@@ -697,7 +704,7 @@ ${fam.length ? "Students in this family: " + fam.map((x) => x.n + (x.p ? ` (pare
     body: JSON.stringify({ model: MODEL, max_tokens: 700, system: sys, messages: [{ role: "user", content: "Email thread (oldest first):\n\n" + convo + "\n\nDraft our reply to the latest message." }] }) });
   const out = await r.json(); if (!r.ok) { console.error("anthropic", r.status, JSON.stringify(out).slice(0, 400)); throw new HttpsError("internal", "AI service error."); }
   const u = out.usage || {}, cost = ((u.input_tokens || 0) * PRICE.in + (u.output_tokens || 0) * PRICE.out) / 1e6, inc = admin.firestore.FieldValue.increment;
-  await Promise.all([dref.set({ c: inc(cost), n: inc(1) }, { merge: true }), mref.set({ c: inc(cost), n: inc(1) }, { merge: true }), db.doc("aiuse/total").set({ c: inc(cost), n: inc(1) }, { merge: true })]);
+  await Promise.all([dref.set({ c: inc(cost), n: inc(1) }, { merge: true }), mref.set({ c: (mused.c || 0) + cost, n: (mused.n || 0) + 1 }), db.doc("aiuse/total").set({ c: inc(cost), n: inc(1) }, { merge: true })]);
   return { text: (out.content || []).filter((x) => x.type === "text").map((x) => x.text).join("\n").trim() };
 }));
 

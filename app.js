@@ -3015,14 +3015,15 @@ const aiOk=()=>{if(!CLOUD)return true;const m=me();return !!m&&(m.role==="owner"
 const aiDayKey=()=>new Date().toLocaleDateString("en-CA",{timeZone:"America/Los_Angeles"});
 const aiPerDay=()=>+D.cfg.aiDay||1,aiPerMonth=()=>+D.cfg.aiMonth||20,aiLimit=aiPerMonth;
 const aiCap=()=>Math.min(+aiDayKey().slice(8,10)*aiPerDay(),aiPerMonth());
-const aiLeft=()=>Math.max(0,aiCap()-(AI.mon.c||0));
-const aiPctRaw=()=>Math.min(100,(AI.mon.c||0)/aiPerMonth()*100),aiPct=()=>Math.round(aiPctRaw());
+const aiLeft=()=>Math.max(0,aiCap()-Math.max(AI.mon.c||0,AI.monSum||0));
+const aiPctRaw=()=>Math.min(100,Math.max(AI.mon.c||0,AI.monSum||0)/aiPerMonth()*100),aiPct=()=>Math.round(aiPctRaw());
 const aiPctTxt=()=>{const r=aiPctRaw();return r>0&&r<10?(Math.round(r*10)/10)+"":Math.round(r)+""};
 const aiLeftPct=()=>Math.round(aiLeft()/aiPerMonth()*100);
 function aiStart(){if(AI.on||!CLOUD||!CS.staff||!aiOk())return;AI.on=true;const f=FB.fs,uidv=chMe();
   AI.unsub.push(f.onSnapshot(f.query(f.collection(FB.db,"aichat",uidv,"msgs"),f.orderBy("t","desc"),f.limit(80)),s=>{s.docChanges().forEach(x=>{const i=AI.msgs.findIndex(m=>m.id===x.doc.id);if(x.type==="removed"){if(i>=0)AI.msgs.splice(i,1);return}const m=Object.assign({id:x.doc.id},x.doc.data());if(i>=0)AI.msgs[i]=m;else AI.msgs.push(m)});AI.msgs.sort((a,b)=>a.t-b.t);aiRefresh()},()=>{}));
   AI.unsub.push(f.onSnapshot(f.doc(FB.db,"aiuse",aiDayKey()),d=>{AI.day=d.exists()?d.data():{c:0,n:0};aiRefresh(true)},()=>{}));
   AI.unsub.push(f.onSnapshot(f.doc(FB.db,"aiuse","m-"+aiDayKey().slice(0,7)),d=>{AI.mon=d.exists()?d.data():{c:0,n:0};aiRefresh(true)},()=>{}));
+  {const y=aiDayKey().slice(0,8),n=+aiDayKey().slice(8,10);Promise.all(Array.from({length:n},(_,i)=>f.getDoc(f.doc(FB.db,"aiuse",y+String(i+1).padStart(2,"0"))))).then(L=>{AI.monSum=L.reduce((a,d)=>a+((d.exists()&&d.data().c)||0),0);aiRefresh(true)}).catch(()=>{})}
   AI.unsub.push(f.onSnapshot(f.doc(FB.db,"aiuse","total"),d=>{AI.tot=d.exists()?(d.data().c||0):0;aiLowCheck();aiRefresh(true)},()=>{}))}
 function aiStop(){AI.unsub.forEach(u=>{try{u()}catch(e){}});AI.unsub=[];AI.on=false;AI.msgs=[];AI.items=[]}
 function aiLowCheck(){const cr=D.cfg.aiCredit;if(!cr||!tcBoss())return;const left=cr.amt-(AI.tot-cr.base);if(left<5&&!cr.warned){cr.warned=1;save();staffMail(ownerMails(),"AMA AI credits are running low",`<p>About <b>$${Math.max(0,left).toFixed(2)}</b> of Claude credits are left.</p><p>Add credits at platform.claude.com → Billing, then update the amount in Team Chat → AMA AI → ⚙️.</p>`,"#chat")}}
