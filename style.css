@@ -1437,3 +1437,10 @@ button.mbt-d[aria-pressed=true]{box-shadow:inset 0 -3px 0 #1a73e8}
 .agseg button.on{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}
 .agseg button b{font-size:12px;margin-left:4px;padding:1px 6px;border-radius:9px;background:var(--red,#d6262d);color:#fff}
 .agr .chtks{font-size:13px}
+/* original words under a translated task / agenda item / message */
+.tkor{display:block;margin-top:2px;font-size:12px;color:var(--mut);font-style:normal;opacity:.9}
+.tkorb{margin:0;padding:8px 10px;border-radius:8px;background:var(--soft);font-size:13px;line-height:1.45}
+.tkorb small{display:block;font-size:11px;font-weight:700;color:var(--mut);margin-bottom:2px}
+.tkorb span{color:var(--mut)}
+.chorig small{display:block;font-size:11.5px;font-weight:700;opacity:.8}
+.chorig{opacity:.85;border-top:1px dashed currentColor;padding-top:4px}
