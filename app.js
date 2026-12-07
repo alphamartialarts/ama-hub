@@ -2679,7 +2679,7 @@ P.qiGo=f=>{const L=f.t.value.split("\n").map(l=>l.split("|")).filter(x=>x[0].tri
 const RF_WHY=["Low motivation","Attendance dropping","Parent concern","Schedule conflict","Cost / money","Injury","Friend quit","Other"];
 const rfOn=s=>!!(s.rf&&s.rf.on);
 const ALS=()=>{try{return JSON.parse(localStorage.getItem("amaHub.alerts")||"{}")}catch(e){return {}}};
-function alertLists(){const t=today(),act=ACT(),ph=can("people"),boss=isBoss();
+function alertLists(){const t=today(),act=ACT(),ph=can("people"),boss=canP("billing");
   const tel=s=>ph&&s.phone?`<a class="btn sm ghost" href="tel:${esc(s.phone.replace(/\D/g,""))}" title="Call ${esc(s.phone)}">📞</a>`:"";
   const flag=s=>rfOn(s)?"":`<button class="btn sm ghost" data-a="rfOpen" data-id="${s.id}" title="Red flag">🚩</button>`;
   const abs=act.filter(isMIA).map(s=>({s,lv:(lastVisit(s)||s.joined||s.since||"").slice(0,10)})).sort((a,b)=>a.lv.localeCompare(b.lv));
@@ -4631,7 +4631,7 @@ const recId=(k,r)=>r.id||(k==="A"?(r.sid+"_"+r.ts).replace(/[^\w-]/g,"-"):k==="p
 /* push local changes */
 function cloudSave(){clearTimeout(CS.timer);CS.timer=setTimeout(cloudPush,350)}
 async function cloudPush(){if(!FB)return;const pubOnly=!CS.staff;const ops=[];
-  for(const [k,c] of Object.entries(CC)){if(pubOnly&&c!=="submissions")continue;if((c==="payments"||c==="invoices")&&!isBossRole())continue;if(c==="aopriv"&&CS.staff?.role!=="owner")continue;
+  for(const [k,c] of Object.entries(CC)){if(pubOnly&&c!=="submissions")continue;if((c==="payments"||c==="invoices")&&!isBossRole()&&!(CS.staff&&CS.staff.acc&&CS.staff.acc.p&&CS.staff.acc.p.billing))continue;if(c==="aopriv"&&CS.staff?.role!=="owner")continue;
     const base=CS.base[c]||(CS.base[c]={}),seen=new Set();
     const jc=k==="A"?(CS.jc||(CS.jc=new WeakMap())):null;for(const r of D[k]||[]){if(!r.id)r.id=recId(k,r);let j=jc&&jc.get(r);if(!j){j=JSON.stringify(r);if(jc)jc.set(r,j)}seen.add(r.id);if(base[r.id]!==j)ops.push({c,id:r.id,j})}
     if(!pubOnly&&CS.loaded.has(c))for(const id of Object.keys(base))if(!seen.has(id)){
