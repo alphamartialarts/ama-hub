@@ -18,7 +18,11 @@ const SCH0B=()=>{const c=(typeof D!=="undefined"&&D&&D.cfg)||{};return SID()===H
 let PUBS=null;
 const SCHL=()=>{const c=(typeof D!=="undefined"&&D&&D.cfg&&D.cfg.school)||PUBS||{},o=Object.assign({},SCH0B());for(const k in c)if(c[k]!==""&&c[k]!=null)o[k]=c[k];return o};
 const LOGO=()=>SCHL().logo||"logo.png";
-const logoPaint=()=>{const u=LOGO();document.querySelectorAll(".brand img,.mtop img").forEach(i=>{if(i.getAttribute("src")!==u)i.src=u})};
+/* the white version of the logo for dark backgrounds (only the built-in Alpha logo has one; uploaded logos keep their white tile) */
+const LOGOW=()=>!SCHL().logo||/^logo\.png/.test(SCHL().logo)?"logo-white.png":"";
+/* logo that follows light / dark: original on light, white version on dark */
+const logoLD=(cls="")=>{const w=LOGOW();return `<img class="gll ${cls}" src="${esc(LOGO())}" alt="${esc(SCHL().name)}"><img class="gld ${cls}${w?"":" tile"}" src="${esc(w||LOGO())}" alt="">`};
+const logoPaint=()=>{const w=LOGOW(),u=w||LOGO();document.querySelectorAll(".brand img,.mtop img").forEach(i=>{if(i.getAttribute("src")!==u)i.src=u;i.classList.toggle("wl",!!w)});document.querySelectorAll(".gbox .gll").forEach(i=>{if(i.getAttribute("src")!==LOGO())i.src=LOGO()});document.querySelectorAll(".gbox .gld").forEach(i=>{if(i.getAttribute("src")!==u)i.src=u;i.classList.toggle("tile",!w)})};
 const schAddr=short=>{const s=SCHL();return [s.street,s.city,short?"":s.state].filter(Boolean).join(", ")};
 const schTel=()=>SCHL().phone.replace(/\D/g,"");
 const schWeb=()=>SCHL().web.replace(/^https?:\/\//,"").replace(/\/$/,"");
@@ -216,8 +220,8 @@ const pubReady=()=>["forms","pages","bookcfg"].every(c=>CS.loaded.has(c));
 function route(){let h=location.hash.slice(1);
   if(/^s-/.test(h))return signRoute(h.slice(2));
   if(/^join-/.test(h))return joinRender(h.slice(5));
-  if(CLOUD&&isPubH(h)&&!pubReady()){fbInit().then(loadPublic);return gateScreen(`<h1>Loading…</h1>`)}
-  if(CLOUD&&!isPubH(h)&&!CS.ready)return gateScreen(`<h1>Kickly</h1><p class="mut">Connecting…</p>`);
+  if(CLOUD&&isPubH(h)&&!pubReady()){fbInit().then(loadPublic);return gateLoad("Loading…")}
+  if(CLOUD&&!isPubH(h)&&!CS.ready)return gateLoad("Connecting…");
   /* #kiosk: one link that opens this device straight into the locked check-in screen (after staff sign in once) */
   if(h==="kiosk"&&(!CLOUD||me())){history.replaceState(null,"","#checkin");if(!isKiosk()){if(D.cfg.kioskCode){kGoKiosk();return}setTimeout(()=>isBoss()||!CLOUD?kSetCode("start"):toast("Ask the owner to set a kiosk passcode first."),300)}h="checkin"}
   if(isKiosk()&&(!CLOUD||me())){document.body.classList.add("kmode");document.body.classList.remove("pub");if(h!=="checkin")history.replaceState(null,"","#checkin");view="checkin";closePanel();closeSheet();$("#more").classList.remove("on");render();scrollTo(0,0);return}
@@ -550,7 +554,10 @@ document.addEventListener("drop",e=>{const t=e.target.closest&&e.target.closest(
 P.logout=()=>{for(const k in VK)delete VK[k];try{localStorage.removeItem(ME)}catch(e){}$("#more").classList.remove("on");location.hash="home";route()};
 
 /* full-screen screens (login / join) */
-function gateScreen(html){document.body.classList.add("pub","gate");closePanel();closeSheet();$("#page").innerHTML=`<div class="gbox"><img src="${esc(LOGO())}" alt="${esc(SCHL().name)}"><div class="gcard">${html}</div><p class="mut sm" style="text-align:center">${CLOUD?("Kickly · "+(SCHL().name)):"Kickly · Prototype — accounts are saved on this device only."}</p></div>`;const f=$("#page input:not([readonly])");if(f)f.focus()}
+const gFoot=()=>`<p class="gfoot">${CLOUD?`Powered by <b>Kickly</b>`:"Kickly · Prototype — accounts are saved on this device only."}</p>`;
+/* loading: logo, a spinner and one quiet line — no card */
+function gateLoad(msg){document.body.classList.add("pub","gate");closePanel();closeSheet();$("#page").innerHTML=`<div class="gbox gload"><div class="glogo">${logoLD()}</div><div class="gspin" role="progressbar" aria-label="Loading"></div><p class="gmsg">${esc(msg||"Connecting…")}</p>${gFoot()}</div>`}
+function gateScreen(html){document.body.classList.add("pub","gate");closePanel();closeSheet();$("#page").innerHTML=`<div class="gbox"><div class="glogo">${logoLD()}</div><div class="gcard">${html}</div>${gFoot()}</div>`;const f=$("#page input:not([readonly])");if(f)f.focus()}
 function loginRender(){gateScreen(`<h1>Staff sign in</h1><form class="form" data-form="login"><label>Email<input name="e" type="email" inputmode="email" autocomplete="username"></label><label>Password<input name="p" type="password" autocomplete="current-password"></label><p class="err" id="gErr"></p><button class="btn pri">Sign in</button></form><p class="mut sm" style="margin:0">Forgot your password? Ask the owner or a manager to send you a reset link.</p>`)}
 P.login=async f=>{const e=f.e.value.trim().toLowerCase(),m=TEAM().find(x=>x.email.toLowerCase()===e);const err=t=>$("#gErr").textContent=t;
   if(!m||!m.hash)return err("We couldn’t find an account with that email.");if(m.status==="disabled")return err("This account is turned off. Ask the owner.");
@@ -4581,7 +4588,7 @@ const pref=(k,v)=>{try{if(v===undefined)return localStorage.getItem("amaHub."+k)
 async function fbInit(){if(FB)return FB;const base=window.AMA_FB_BASE||`https://www.gstatic.com/firebasejs/${FBV}/`;
   const [a,au,fs]=await Promise.all([import(base+"firebase-app.js"),import(base+"firebase-auth.js"),import(base+"firebase-firestore.js")]);
   const app=a.initializeApp(window.AMA_FB);let db;try{db=fs.initializeFirestore(app,{localCache:fs.persistentLocalCache({tabManager:fs.persistentMultipleTabManager()})})}catch(e){db=fs.getFirestore(app)}
-  FB={app,auth:au.getAuth(app),db,au,fs};fs.getDoc(fs.doc(db,TEN+"site","school")).then(x=>{if(!x.exists())return;PUBS=x.data();logoPaint();const b=document.body.classList;if(b.contains("pub")&&!b.contains("gate")&&!/^s-/.test(location.hash.slice(1)))try{pubRender()}catch(e){}else document.querySelectorAll(".gbox>img,.sghead>img").forEach(i=>i.src=LOGO())}).catch(()=>{});return FB}
+  FB={app,auth:au.getAuth(app),db,au,fs};fs.getDoc(fs.doc(db,TEN+"site","school")).then(x=>{if(!x.exists())return;PUBS=x.data();logoPaint();const b=document.body.classList;if(b.contains("pub")&&!b.contains("gate")&&!/^s-/.test(location.hash.slice(1)))try{pubRender()}catch(e){}else document.querySelectorAll(".sghead>img").forEach(i=>i.src=LOGO())}).catch(()=>{});return FB}
 /* every school’s data lives under TEN ("" = the original root, which is Alpha’s); global: users, schools, outbox */
 /* outbox tag: which school sent it; other schools send from Kickly’s address (replies go to the school) */
 const OBX=()=>Object.assign(SID()?{sid:SID()}:{},SID()&&SID()!==HOME?{from:`${String(SCHL().name||"Kickly").replace(/[<>"]/g,"").slice(0,70)} <no-reply@kickly.pro>`}:{});
@@ -4638,7 +4645,7 @@ async function loadUser(user){stopListen();D=emptyD();CS.ready=false;pubReset();
   if(!snap||!snap.exists()){if(CS.creating)return;CS.staff=null;CS.ready=true;if(isPubH(location.hash.slice(1)))return route();return gateScreen(`<h1>No staff profile</h1><p>This sign-in isn’t linked to Kickly staff yet. Ask the owner for an invite link.</p><button class="btn" data-a="logout">Sign out</button>`)}
   const st=snap.data();if(st.status!=="active"){CS.staff=null;CS.ready=true;if(isPubH(location.hash.slice(1)))return route();return gateScreen(`<h1>Account turned off</h1><p>Ask the owner to turn your account back on.</p><button class="btn" data-a="logout">Sign out</button>`)}
   CS.staff=Object.assign({id:user.uid},st);CS.staffDocs[user.uid]=st;teamMirror();
-  gateScreen(`<h1>Loading Kickly…</h1><p class="mut">Getting the latest data.</p>`);
+  gateLoad("Getting the latest data…");
   CS.unsub.push(FB.fs.onSnapshot(fdoc("config","perm"),d=>{PERM=d.exists()?d.data():{}},()=>{}));
   CS.unsub.push(FB.fs.onSnapshot(fdoc("config","main"),d=>{const j=d.exists()?d.data().j:null;if(j&&CS.base.cfg!==j){CS.base.cfg=j;try{const pj=JSON.parse(j);D.cfg=Object.assign(D.cfg,pj);if(!pj.starter){delete D.cfg.starter;if(!("school" in pj))delete D.cfg.school}}catch(e){}try{buildNav()}catch(e){}remoteChanged()}
       if(!d.exists()&&!(d.metadata&&d.metadata.fromCache)&&isBossRole()&&!CS.loaded.has("config")){D.cfg=starterCfg();const s=seed();D.forms=s.forms||[];D.pages=s.pages||[]}CS.loaded.add("config");cloudStep()},()=>{CS.loaded.add("config");cloudStep()}));
@@ -4650,7 +4657,7 @@ async function loadUser(user){stopListen();D=emptyD();CS.ready=false;pubReset();
 function loadPublic(){if(CS.pubListening)return;CS.pubListening=1;CS.pubUn=[];["forms","pages","bookcfg"].forEach(c=>{const k=c==="bookcfg"?"bcfg":c;CS.pubUn.push(FB.fs.onSnapshot(FB.fs.collection(FB.db,TEN+c),snap=>{const arr=D[k]||(D[k]=[]),base=CS.base[c]||(CS.base[c]={});snap.docChanges().forEach(x=>{const j=x.doc.data().j;base[x.doc.id]=j;try{const r=JSON.parse(j),i=arr.findIndex(y=>y.id===r.id);if(i>=0)arr[i]=r;else arr.push(r)}catch(e){}});CS.loaded.add(c);if(pubReady()&&isPubH(location.hash.slice(1))){document.body.classList.remove("gate");pubRender()}},()=>{CS.loaded.add(c);if(pubReady()&&isPubH(location.hash.slice(1))){document.body.classList.remove("gate");pubRender()}}))})}
 function pubReset(){(CS.pubUn||[]).forEach(u=>{try{u()}catch(e){}});CS.pubUn=[];CS.pubListening=0;["forms","pages","bookcfg"].forEach(c=>CS.loaded&&CS.loaded.delete(c))}
 const fbErr=e=>({"auth/invalid-credential":"Wrong email or password.","auth/wrong-password":"Wrong password.","auth/user-not-found":"We couldn’t find an account with that email.","auth/email-already-in-use":"This email already has an account — sign in instead.","auth/weak-password":"Use at least 8 characters.","auth/too-many-requests":"Too many tries. Wait a minute and try again.","auth/network-request-failed":"No internet connection.","auth/invalid-email":"Please enter a valid email."}[e&&e.code]||"Something went wrong. Please try again.");
-function cloudBoot(){D=emptyD();gateScreen(`<h1>Kickly</h1><p class="mut">Connecting…</p>`);
+function cloudBoot(){D=emptyD();gateLoad("Connecting…");
   fbInit().then(async()=>{try{const o=await FB.fs.getDoc(fdoc("meta","owner"));CS.ownerExists=o.exists()}catch(e){CS.ownerExists=true}
     if(isPubH(location.hash.slice(1)))loadPublic();
     FB.au.onAuthStateChanged(FB.auth,async u=>{CS.user=u;if(u){if(!CS.creating)await loadUser(u)}else{stopListen();pubReset();CS.staff=null;D=emptyD();CS.ready=true;for(const k in VK)delete VK[k];route()}})})
@@ -4684,7 +4691,7 @@ const loginExtra=()=>`<p class="mut sm" style="margin:0"><a href="#" data-a="fbF
     CS.creating=true;try{const c=await FB.au.createUserWithEmailAndPassword(FB.auth,e,p);const u=c.user,b=FB.fs.writeBatch(FB.db);
       b.set(fdoc("meta","owner"),{uid:u.uid});b.set(fdoc("staff",u.uid),{name:n,email:e,role:"owner",status:"active",joined:today(),vsalt:tok(),terms:"2026-12-06"});if(SID()){b.set(FB.fs.doc(FB.db,"schools",SID()),{owner:u.uid,at:Date.now()});b.set(FB.fs.doc(FB.db,"users",u.uid),{...OBX(),at:Date.now()})}await b.commit();
       CS.ownerExists=true;CS.creating=false;CS.pw=p;await loadUser(u);toast("Owner account created. Invite staff from Team.")}catch(x){CS.creating=false;err(x.code?fbErr(x):"Couldn’t finish setup. Is the database set up with the Kickly rules?")}};
-  joinRender=async function(t){gateScreen(`<h1>Loading invite…</h1>`);await fbInit();let s;try{s=await FB.fs.getDoc(fdoc("invites",t))}catch(e){s=null}
+  joinRender=async function(t){gateLoad("Loading invite…");await fbInit();let s;try{s=await FB.fs.getDoc(fdoc("invites",t))}catch(e){s=null}
     if(!s||!s.exists())return gateScreen(`<h1>Link expired</h1><p>This invite link isn’t valid anymore. Ask the owner or a manager to send a new one.</p><a class="btn" href="#home">Go to sign in</a>`);
     const m=s.data();gateScreen(`<h1>Join Kickly</h1><p class="mut" style="margin:0">${esc(m.by||((SCHL().name)))} invited you as <b>${ROLES[m.role].l}</b>.</p>
     <form class="form" data-form="join" data-t="${esc(t)}"><label>Your name<input name="n" value="${esc(m.name||"")}" autocomplete="name"></label><label>Email<input value="${esc(m.email)}" readonly></label>

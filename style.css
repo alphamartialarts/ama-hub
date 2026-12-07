@@ -18,7 +18,7 @@ button{cursor:pointer}
 .side{position:fixed;inset:0 auto 0 0;width:232px;background:var(--blk);color:#fff;display:flex;flex-direction:column;z-index:10}
 .side::after{content:"";position:absolute;top:0;bottom:0;right:0;width:6px;background:linear-gradient(90deg,var(--red) 50%,var(--blue) 50%)}
 .brand{display:flex;align-items:center;gap:10px;padding:18px 18px 14px;color:#fff;text-decoration:none}
-.brand img{width:44px;height:44px;border-radius:50%;background:#fff;padding:3px}
+.brand img{width:44px;height:44px;border-radius:50%;background:#fff;padding:3px}.brand img.wl,.mtop img.wl{background:none;border-radius:0;padding:0;object-fit:contain}
 .brand b{font:italic 900 21px/1 Saira,sans-serif;text-transform:uppercase}.brand small{display:block;color:#9aa1ad;font-size:11px;margin-top:2px}
 .nav{display:flex;flex-direction:column;gap:2px;padding:6px 14px 14px 10px;overflow-y:auto;flex:1}
 .nav a{display:flex;align-items:center;gap:12px;color:#c3c8d1;text-decoration:none;padding:10px 12px;border-radius:10px;font-weight:600;font-size:15px;min-height:44px}
@@ -347,10 +347,22 @@ body.kmode .kiosk{border-radius:0;min-height:100vh;min-height:100dvh}
 body.kmode .kexit{display:block;position:absolute;left:14px;bottom:12px;z-index:3;background:none;border:1px solid #ffffff22;color:#ffffff55;font-size:12px;font-weight:600;padding:6px 10px;border-radius:8px;cursor:pointer}
 body.kmode .kexit:focus-visible{color:#fff;border-color:#fff}
 body.kmode .kpad:has(.ktabs){justify-content:center;padding-top:clamp(20px,3vw,40px)}
-body.gate .main{background:var(--blk)}
+body.gate .main{background:light-dark(#fff,#0d0d0f)}
 body.gate .page{max-width:440px;padding:clamp(28px,8vh,80px) 16px 40px}
 .gbox{display:grid;gap:18px;justify-items:center}
-.gbox>img{width:110px;height:110px;background:#fff;border-radius:50%;padding:6px}
+.glogo img{width:132px;height:132px;object-fit:contain;display:block}
+.glogo .gld{display:none}.glogo .tile{background:#fff;border-radius:50%;padding:8px}
+:root[data-theme=dark] .glogo .gll{display:none}:root[data-theme=dark] .glogo .gld{display:block}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .glogo .gll{display:none}:root:not([data-theme=light]) .glogo .gld{display:block}}
+.gload{min-height:72vh;align-content:center;gap:24px;position:relative}
+.gspin{width:30px;height:30px;border-radius:50%;border:3px solid light-dark(#e4e6eb,#2a2d35);border-top-color:var(--red);animation:gspin .8s linear infinite}
+@keyframes gspin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.gspin{animation-duration:2.4s}}
+.gmsg{margin:0;font-size:14px;letter-spacing:.02em;color:var(--mut)}
+.gfoot{margin:8px 0 0;font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:#9aa1ad;text-align:center}
+.gfoot b{font:italic 900 13px Saira,sans-serif;letter-spacing:.02em;color:var(--ink)}
+.gload .gfoot{position:absolute;bottom:-8vh;left:0;right:0}
+body.gate .gcard{border:1px solid var(--line);box-shadow:0 10px 30px light-dark(#0000000f,#0000)}
 .gcard{width:100%;background:var(--card);border-radius:18px;padding:24px;display:grid;gap:14px}
 .gcard h1{font-size:30px}
 .gcard .btn.pri{min-height:50px;font-size:17px}
