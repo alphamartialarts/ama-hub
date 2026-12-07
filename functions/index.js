@@ -10,30 +10,32 @@ const rdb = admin.firestore();
    Every handler runs inside its school's context, and db.doc()/db.collection() add the prefix. ---- */
 const { AsyncLocalStorage } = require("node:async_hooks");
 const TCTX = new AsyncLocalStorage();
-const TEN = () => (TCTX.getStore() || {}).ten || "";
+/* Alpha’s space is schools/alpha (links and accounts without a school open Alpha) */
+const HOME = "alpha", HOMET = `schools/${HOME}/`;
+const TEN = () => { const s = TCTX.getStore(); return s && s.ten != null ? s.ten : HOMET; };
 const SIDOF = () => (TEN() ? TEN().split("/")[1] : "");
-const SQ = () => (SIDOF() ? "?s=" + SIDOF() : "");
+const SQ = () => (SIDOF() && SIDOF() !== HOME ? "?s=" + SIDOF() : "");
 const GLOBALC = new Set(["users", "schools", "outbox", "smsnum"]);
 const tp = (p) => (GLOBALC.has(String(p).split("/")[0]) ? p : TEN() + p);
 const db = { doc: (p) => rdb.doc(tp(p)), collection: (p) => rdb.collection(tp(p)), getAll: (...a) => rdb.getAll(...a), runTransaction: (...a) => rdb.runTransaction(...a), batch: () => rdb.batch() };
-const inTen = (ten, fn) => TCTX.run({ ten }, fn);
-async function tenList() { const out = [""]; try { (await rdb.collection("schools").get()).forEach((d) => { if (!d.data().off) out.push(`schools/${d.id}/`); }); } catch (e) {} return out; }
+const inTen = (ten, fn) => (ten === null ? undefined /* old root-level triggers: the root is frozen, nothing to do */ : TCTX.run({ ten }, fn));
+async function tenList() { const out = []; try { (await rdb.collection("schools").get()).forEach((d) => { if (!d.data().off) out.push(`schools/${d.id}/`); }); } catch (e) {} return out; }
 async function perTen(fn) { for (const ten of await tenList()) { try { await inTen(ten, fn); } catch (e) { console.error("school", ten || "(alpha)", e); } } }
 const okSid = (x) => typeof x === "string" && /^[a-z0-9][a-z0-9-]{2,39}$/.test(x);
-async function tenOfUid(uid) { if (!uid) return "";
+async function tenOfUid(uid) { if (!uid) return HOMET;
   try { const u = await rdb.doc(`users/${uid}`).get(); if (u.exists && okSid(u.data().sid)) return `schools/${u.data().sid}/`; } catch (e) {}
-  return ""; }
+  return HOMET; }
 async function schoolExists(sid) { try { return (await rdb.doc(`schools/${sid}`).get()).exists; } catch (e) { return false; } }
 const NOT_YET = "This isn't set up for your school yet.";
 async function tenCall(req, fn, rootOnly) {
   let ten = await tenOfUid(req.auth && req.auth.uid);
-  if (!ten && req.data && okSid(req.data.sid) && await schoolExists(req.data.sid)) ten = `schools/${req.data.sid}/`; // portalClaim before the family is linked
-  if (rootOnly && ten) throw new HttpsError("failed-precondition", NOT_YET);
+  if (ten === HOMET && req.data && okSid(req.data.sid) && await schoolExists(req.data.sid)) ten = `schools/${req.data.sid}/`; // portalClaim before the family is linked
+  if (rootOnly && ten !== HOMET) throw new HttpsError("failed-precondition", NOT_YET);
   return inTen(ten, fn); }
 async function tenReq(req, res, fn, rootOnly) {
-  const q = String((req.query && req.query.s) || ""); let ten = "";
+  const q = String((req.query && req.query.s) || ""); let ten = HOMET;
   if (q) { if (!okSid(q) || !(await schoolExists(q))) { res.status(404).send("Not found"); return; } ten = `schools/${q}/`; }
-  if (rootOnly && ten) { res.status(400).send(NOT_YET); return; }
+  if (rootOnly && ten !== HOMET) { res.status(400).send(NOT_YET); return; }
   return inTen(ten, fn); }
 const KEY = defineSecret("ANTHROPIC_API_KEY");
 const REGION = "us-central1";
@@ -172,7 +174,7 @@ const pushChannel_ = async (ev) => { await sch();
   if (!who.size) return;
   await pushTo([...who], { title: `${await nameOf(m.u)} in #${ch}`, body: body(m), k: "c_" + ev.params.c });
 };
-exports.pushChannel = onDocumentCreated({ document: "chatch/{c}/msgs/{m}", region: REGION }, (ev) => inTen("", () => pushChannel_(ev)));
+exports.pushChannel = onDocumentCreated({ document: "chatch/{c}/msgs/{m}", region: REGION }, (ev) => inTen(null, () => pushChannel_(ev)));
 exports.pushChannelT = onDocumentCreated({ document: "schools/{sid}/chatch/{c}/msgs/{m}", region: REGION }, (ev) => inTen(`schools/${ev.params.sid}/`, () => pushChannel_(ev)));
 
 const pushDM_ = async (ev) => { await sch();
@@ -181,7 +183,7 @@ const pushDM_ = async (ev) => { await sch();
   const who = Object.keys(c.data().mm || {}).filter((u) => u !== m.u);
   await pushTo(who, { title: await nameOf(m.u), body: body(m), k: "d_" + ev.params.c });
 };
-exports.pushDM = onDocumentCreated({ document: "dmconv/{c}/msgs/{m}", region: REGION }, (ev) => inTen("", () => pushDM_(ev)));
+exports.pushDM = onDocumentCreated({ document: "dmconv/{c}/msgs/{m}", region: REGION }, (ev) => inTen(null, () => pushDM_(ev)));
 exports.pushDMT = onDocumentCreated({ document: "schools/{sid}/dmconv/{c}/msgs/{m}", region: REGION }, (ev) => inTen(`schools/${ev.params.sid}/`, () => pushDM_(ev)));
 
 const pushTask_ = async (ev) => { await sch();
@@ -195,7 +197,7 @@ const pushTask_ = async (ev) => { await sch();
   const due = t.due ? " · due " + new Date(t.due + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "";
   await pushTo(who, { title: `New task from ${a.by ? await nameOf(a.by) : "Kickly"}`, body: (t.t || "").slice(0, 160) + due, k: "h:aone" });
 };
-exports.pushTask = onDocumentWritten({ document: "stasks/{id}", region: REGION }, (ev) => inTen("", () => pushTask_(ev)));
+exports.pushTask = onDocumentWritten({ document: "stasks/{id}", region: REGION }, (ev) => inTen(null, () => pushTask_(ev)));
 exports.pushTaskT = onDocumentWritten({ document: "schools/{sid}/stasks/{id}", region: REGION }, (ev) => inTen(`schools/${ev.params.sid}/`, () => pushTask_(ev)));
 
 const pushTest_ = async (req) => { await sch();
@@ -212,8 +214,8 @@ exports.pushTest = onCall({ region: REGION }, (req) => tenCall(req, () => pushTe
 const SCH0 = { name: "Alpha Martial Arts", short: "Alpha", phone: "(925) 895-9337", email: "info@amatkdo.com", street: "1919 2nd St", city: "Livermore", state: "CA", zip: "94550", web: "https://www.alphataekwondo.com", tag: "The Best Leaders", logo: "logo.png", hub: "Staff Hub" };
 const SCHG = { name: "Your School", short: "Your School", phone: "", email: "", street: "", city: "", state: "", zip: "", web: "", tag: "", logo: "logo.png", hub: "Staff Hub" };
 const SCC = {}; /* school profile cache per school */
-const SC = new Proxy({}, { get: (_, k) => ((SCC[TEN()] || {}).o || (TEN() ? SCHG : SCH0))[k] });
-async function sch() { const t = TEN(), c0 = SCC[t]; if (c0 && Date.now() - c0.at < 300000) return c0.o; SCC[t] = { at: Date.now(), o: (c0 && c0.o) || (t ? SCHG : SCH0) }; try { const cf = await cfgOf(), c = cf.school || {}; const o = Object.assign({}, !t && cf.school === undefined && !cf.starter ? SCH0 : SCHG); for (const k in c) if (c[k] !== "" && c[k] != null) o[k] = c[k]; SCC[t].o = o; } catch (e) {} return SCC[t].o; }
+const SC = new Proxy({}, { get: (_, k) => ((SCC[TEN()] || {}).o || (TEN() === HOMET ? SCH0 : SCHG))[k] });
+async function sch() { const t = TEN(), c0 = SCC[t]; if (c0 && Date.now() - c0.at < 300000) return c0.o; SCC[t] = { at: Date.now(), o: (c0 && c0.o) || (t === HOMET ? SCH0 : SCHG) }; try { const cf = await cfgOf(), c = cf.school || {}; const o = Object.assign({}, t === HOMET && cf.school === undefined && !cf.starter ? SCH0 : SCHG); for (const k in c) if (c[k] !== "" && c[k] != null) o[k] = c[k]; SCC[t].o = o; } catch (e) {} return SCC[t].o; }
 const SV = () => ({ school_name: SC.name, school_short: SC.short, school_phone: SC.phone, school_email: SC.email, school_city: SC.city });
 const tokV = (v, k) => (v[k] != null ? v[k] : SV()[k]);
 const schAddr = () => [SC.street, SC.city].filter(Boolean).join(", ");
@@ -266,7 +268,7 @@ const bookingNew_ = async (ev) => { await sch();
   await bnSend(`bk_${id}`, b, id, "conf", await bkTypes());
   await pushTo(await deskStaff(), { title: `📅 New booking · ${b.tname}`, body: `${b.kid} · ${new Date(b.date + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })} ${t12(b.start)}`, k: "h:booking" });
 };
-exports.bookingNew = onDocumentCreated({ document: "bookings/{id}", region: REGION }, (ev) => inTen("", () => bookingNew_(ev)));
+exports.bookingNew = onDocumentCreated({ document: "bookings/{id}", region: REGION }, (ev) => inTen(null, () => bookingNew_(ev)));
 exports.bookingNewT = onDocumentCreated({ document: "schools/{sid}/bookings/{id}", region: REGION }, (ev) => inTen(`schools/${ev.params.sid}/`, () => bookingNew_(ev)));
 
 const bookingChange_ = async (ev) => { await sch();
@@ -276,7 +278,7 @@ const bookingChange_ = async (ev) => { await sch();
   if (!moved) await bnSend(`bkx_${id}`, a, id, "cancel", await bkTypes());
   if (byFam) await pushTo(await deskStaff(), { title: moved ? `📅 Booking moved · ${a.tname}` : `📅 Booking cancelled · ${a.tname}`, body: `${a.kid} · was ${t12(a.start)} on ${new Date(a.date + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" })}`, k: "h:booking" });
 };
-exports.bookingChange = onDocumentWritten({ document: "bookings/{id}", region: REGION }, (ev) => inTen("", () => bookingChange_(ev)));
+exports.bookingChange = onDocumentWritten({ document: "bookings/{id}", region: REGION }, (ev) => inTen(null, () => bookingChange_(ev)));
 exports.bookingChangeT = onDocumentWritten({ document: "schools/{sid}/bookings/{id}", region: REGION }, (ev) => inTen(`schools/${ev.params.sid}/`, () => bookingChange_(ev)));
 
 const { onSchedule } = require("firebase-functions/v2/scheduler");
@@ -304,7 +306,7 @@ const autoInquiry_ = async (ev) => { await sch();
   const v = { first_name: firstName(val((q) => q.type === "name")), parent_name: firstName(val((q) => /parent|guardian/i.test(q.label))) || "there", trial_link: SITE + SQ() + "#bk-trial" };
   if (await once(`inq_${ev.params.id}`)) await mailOut(`inq_${ev.params.id}`, email, subT(a.sub, v), bodyHTML(a.body, v));
 };
-exports.autoInquiry = onDocumentCreated({ document: "submissions/{id}", region: REGION }, (ev) => inTen("", () => autoInquiry_(ev)));
+exports.autoInquiry = onDocumentCreated({ document: "submissions/{id}", region: REGION }, (ev) => inTen(null, () => autoInquiry_(ev)));
 exports.autoInquiryT = onDocumentCreated({ document: "schools/{sid}/submissions/{id}", region: REGION }, (ev) => inTen(`schools/${ev.params.sid}/`, () => autoInquiry_(ev)));
 
 const autoRun_ = async () => { await sch();
@@ -521,7 +523,7 @@ const payRun_ = async () => { await sch();
     } catch (e) { await r.set({ status: "failed", why: e.message }, { merge: true }); }
   }
 };
-exports.payRun = onSchedule({ schedule: "every day 07:00", timeZone: "America/Los_Angeles", region: REGION, timeoutSeconds: 540, secrets: [STRIPE_SECRET] }, () => inTen("", () => payRun_()));
+exports.payRun = onSchedule({ schedule: "every day 07:00", timeZone: "America/Los_Angeles", region: REGION, timeoutSeconds: 540, secrets: [STRIPE_SECRET] }, () => inTen(HOMET, () => payRun_()));
 
 /* ================= Recurring billing (per student) =================
    s.rec = [{id, n, amt, every:"week"|"2week"|"month"|"year", start, ends:"never"|"count"|"date", count, until, how:"auto"|"invoice", dueIn, note, paused}]
@@ -571,7 +573,7 @@ const recRun_ = async () => { await sch();
     }
   }
 };
-exports.recRun = onSchedule({ schedule: "every day 06:30", timeZone: "America/Los_Angeles", region: REGION, timeoutSeconds: 540, secrets: [STRIPE_SECRET] }, () => inTen("", () => recRun_()));
+exports.recRun = onSchedule({ schedule: "every day 06:30", timeZone: "America/Los_Angeles", region: REGION, timeoutSeconds: 540, secrets: [STRIPE_SECRET] }, () => inTen(HOMET, () => recRun_()));
 
 /* is Stripe connected? (owner/manager sees this in Memberships) */
 const payStatus_ = async (req) => { await sch();
@@ -920,7 +922,7 @@ const smsTrial_ = async () => { await sch();
       break; }
   }
 };
-exports.smsTrial = onSchedule({ schedule: "every 15 minutes", timeZone: "America/Los_Angeles", region: REGION, timeoutSeconds: 120, secrets: [TW_SID, TW_TOKEN] }, () => inTen("", () => smsTrial_()));
+exports.smsTrial = onSchedule({ schedule: "every 15 minutes", timeZone: "America/Los_Angeles", region: REGION, timeoutSeconds: 120, secrets: [TW_SID, TW_TOKEN] }, () => inTen(HOMET, () => smsTrial_()));
 
 /* ================= Family portal phone notifications (free) =================
    Parents turn them on in the portal (ppush/{uid}: tokens + fam). Staff who can use Communication send a short notice. */
