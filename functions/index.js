@@ -360,19 +360,20 @@ const STRIPE_SECRET = defineSecret("STRIPE_SECRET");
 const STRIPE_WHSEC = defineSecret("STRIPE_WHSEC");
 const KICKLY_STRIPE = defineSecret("KICKLY_STRIPE_SECRET");
 const KICKLY_CONNECT_WHSEC = defineSecret("KICKLY_CONNECT_WHSEC");
+const KKEY = () => String(KICKLY_STRIPE.value() || "").replace(/\s+/g, "");  // a pasted key sometimes picks up spaces or line breaks
 const PAYSEC = [STRIPE_SECRET, KICKLY_STRIPE];
 /* this school's Stripe: its connected account (paycfg/stripe.acct) through Kickly's platform key, or Alpha's own key */
 async function payCfg() { try { const d = await db.doc("paycfg/stripe").get(); return d.exists ? d.data() : null; } catch (e) { return null; } }
 async function stripeFor() { const c = await payCfg(), st = TCTX.getStore() || {};
-  if (c && c.acct && c.ok) { const k = KICKLY_STRIPE.value(); st.live = /^(sk|rk)_live/.test(k); return require("stripe")(k, { stripeAccount: c.acct }); }
+  if (c && c.acct && c.ok) { const k = KKEY(); st.live = /^(sk|rk)_live/.test(k); return require("stripe")(k, { stripeAccount: c.acct }); }
   if (TEN() === HOMET) { const k = STRIPE_SECRET.value(); st.live = /^(sk|rk)_live/.test(k); return require("stripe")(k); }
   return null; }
 const NO_STRIPE = "Online payments aren’t set up yet. The owner can connect Stripe in Memberships → Online payments.";
 async function needStripe() { const st = await stripeFor(); if (!st) throw new HttpsError("failed-precondition", NO_STRIPE); return st; }
-const platform = () => require("stripe")(KICKLY_STRIPE.value());
+const platform = () => require("stripe")(KKEY());
 /* Stripe's Accounts v2 API (new connected accounts must be created there; they still work with every v1 payments call) */
 async function stripeV2(path, body) {
-  const r = await fetch("https://api.stripe.com" + path, { method: "POST", headers: { Authorization: "Bearer " + KICKLY_STRIPE.value(), "Stripe-Version": "2026-11-18.endive", "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const r = await fetch("https://api.stripe.com" + path, { method: "POST", headers: { Authorization: "Bearer " + KKEY(), "Stripe-Version": "2026-11-18.endive", "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) { console.error("stripe v2", path, r.status, JSON.stringify(j)); throw new HttpsError("failed-precondition", "Stripe: " + ((j.error && j.error.message) || "error " + r.status)); }
   return j; }
@@ -475,7 +476,7 @@ exports.invPay = onRequest({ region: REGION, secrets: PAYSEC }, (req, res) => te
 const stripeHook_ = async (req, res) => {
   const sig = req.headers["stripe-signature"], S = require("stripe"); let ev = null;
   try { ev = S(STRIPE_SECRET.value()).webhooks.constructEvent(req.rawBody, sig, STRIPE_WHSEC.value()); } catch (e) {
-    try { ev = S(KICKLY_STRIPE.value()).webhooks.constructEvent(req.rawBody, sig, KICKLY_CONNECT_WHSEC.value()); } catch (e2) { res.status(400).send("bad signature"); return; } }
+    try { ev = S(KKEY()).webhooks.constructEvent(req.rawBody, sig, String(KICKLY_CONNECT_WHSEC.value() || "").trim()); } catch (e2) { res.status(400).send("bad signature"); return; } }
   let ten = HOMET;
   if (ev.account) { const x = await rdb.doc(`stripeacct/${ev.account}`).get(); if (!x.exists || !okSid(x.data().sid)) { res.json({ ok: true, skip: "unknown account" }); return; } ten = `schools/${x.data().sid}/`; }
   return inTen(ten, () => stripeEvent(ev, res));
@@ -611,7 +612,7 @@ const payStatus_ = async (req) => { await sch();
   try {
     if (c && c.acct) { const a = await platform().accounts.retrieve(c.acct), ok = !!a.charges_enabled;
       if (ok !== !!c.ok) await db.doc("paycfg/stripe").set({ ok, at: Date.now() }, { merge: true });
-      return { ok, mode: "connect", connected: true, needs: !ok, live: /^(sk|rk)_live/.test(KICKLY_STRIPE.value()), name: (a.settings && a.settings.dashboard && a.settings.dashboard.display_name) || (a.business_profile && a.business_profile.name) || a.email || "" }; }
+      return { ok, mode: "connect", connected: true, needs: !ok, live: /^(sk|rk)_live/.test(KKEY()), name: (a.settings && a.settings.dashboard && a.settings.dashboard.display_name) || (a.business_profile && a.business_profile.name) || a.email || "" }; }
     if (TEN() !== HOMET) return { ok: false, mode: "connect", connected: false };
     const a = await require("stripe")(STRIPE_SECRET.value()).accounts.retrieve(); return { ok: true, mode: "own", live: !String(STRIPE_SECRET.value()).startsWith("sk_test"), name: (a.settings && a.settings.dashboard && a.settings.dashboard.display_name) || a.email || "" };
   } catch (e) { return { ok: false, why: e.message }; }
