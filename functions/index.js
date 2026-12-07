@@ -222,7 +222,7 @@ const schAddr = () => [SC.street, SC.city].filter(Boolean).join(", ");
 const schFull = () => [SC.street, SC.city, SC.state].filter(Boolean).join(", ");
 
 /* ---- Booking links: emails + staff alerts ---- */
-const SITE = "https://alphamartialarts.github.io/ama-hub/";
+const SITE = "https://app.kickly.pro/";
 const LOGO = () => (/^https?:/.test(SC.logo) ? SC.logo : SITE + "logo.png");
 const t12 = (hm) => { const [h, m] = String(hm).split(":").map(Number); return (h % 12 || 12) + ":" + String(m).padStart(2, "0") + (h < 12 ? " AM" : " PM"); };
 const dLong = (d) => new Date(d + "T12:00:00").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
@@ -230,7 +230,7 @@ const esc = (x) => String(x || "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<
 const shell = (inner) => `<div style="background:#f4f5f7;padding:24px 12px;font-family:Arial,Helvetica,sans-serif"><div style="max-width:600px;margin:0 auto;background:#fff;border-radius:12px;overflow:hidden"><div style="background:#0d0d0f;padding:16px 24px;text-align:center"><img src="${esc(LOGO())}" alt="${esc(SC.name)}" width="56" height="56" style="border-radius:50%;background:#fff"></div><div style="padding:24px;color:#121318;font-size:15px;line-height:1.6">${inner}</div><div style="padding:16px 24px;border-top:1px solid #e4e6eb;color:#646a78;font-size:12px;text-align:center">${esc([SC.name, schFull(), SC.phone, SC.email].filter(Boolean).join(" · "))}</div></div></div>`;
 const btn = (url, label) => `<p style="text-align:center;margin:22px 0"><a href="${url}" style="background:#121318;color:#fff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:bold;display:inline-block">${label}</a></p>`;
 const when = (b) => `<p style="font-size:17px"><b>${dLong(b.date)}</b><br>${t12(b.start)} – ${t12(b.end)}<br><span style="color:#646a78">${esc(SC.name)} · ${esc(schAddr())}</span></p>`;
-async function mailOut(id, to, subject, inner) { if (!to) return; await sch(); await db.doc(`outbox/${id}`).set({ to, replyTo: SC.email, message: { subject, html: shell(inner) }, by: "system", sid: SIDOF(), at: new Date().toISOString() }); }
+async function mailOut(id, to, subject, inner) { if (!to) return; await sch(); await db.doc(`outbox/${id}`).set({ to, replyTo: SC.email, message: { subject, html: shell(inner) }, by: "system", sid: SIDOF(), ...(SIDOF() !== HOME ? { from: `${String(SC.name || "Kickly").replace(/[<>"]/g, "").slice(0, 70)} <no-reply@kickly.pro>` } : {}), at: new Date().toISOString() }); }
 async function deskStaff() { const q = await db.collection("staff").where("status", "==", "active").get(); return q.docs.filter((d) => ["owner", "manager", "desk"].includes(d.data().role)).map((d) => d.id); }
 const first = (n) => esc(String(n || "").trim().split(/\s+/)[0] || "there");
 

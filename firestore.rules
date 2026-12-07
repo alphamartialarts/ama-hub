@@ -12,8 +12,9 @@ service cloud.firestore {
     match /outbox/{id} {
       allow create: if request.resource.data.to is string
         && request.resource.data.message.html.size() < 400000
-        && request.resource.data.keys().hasOnly(["to", "replyTo", "message", "by", "at", "sid"])
-        && request.resource.data.sid is string && tStaff(request.resource.data.sid);
+        && request.resource.data.keys().hasOnly(["to", "replyTo", "message", "by", "at", "sid", "from"])
+        && request.resource.data.sid is string && tStaff(request.resource.data.sid)
+        && (!("from" in request.resource.data) || request.resource.data.from.matches('^[^<>"]{1,80} <no-reply@kickly[.]pro>$'));
       allow read, delete: if false;
       allow update: if false;
     }

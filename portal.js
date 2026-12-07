@@ -1,6 +1,6 @@
 /* Family Portal — parents see only their own kids. Data comes from fam/{id}, written by Kickly. */
 (()=>{
-const FBV="10.12.2",HUB="https://alphamartialarts.github.io/ama-hub/";
+const FBV="10.12.2",HUB="https://app.kickly.pro/";
 let FB=null,ST={user:null,link:null,fam:null,tab:"home",kid:0,un:null,vids:[],prac:[],vun:null,pun:null,vid:null};
 const $=s=>document.querySelector(s),app=()=>$("#app");
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));

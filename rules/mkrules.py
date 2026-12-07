@@ -78,8 +78,9 @@ if MOVED:
           || (request.resource.data.keys().hasOnly(["to", "replyTo", "message", "by", "at", "sid"])
             && request.resource.data.sid is string && tStaff(request.resource.data.sid)));
       allow read, delete: if isStaff() && (isBoss() || !permOn("outboxBoss"))
-        && resource.data.get("sid", "") == "";''','''        && request.resource.data.keys().hasOnly(["to", "replyTo", "message", "by", "at", "sid"])
-        && request.resource.data.sid is string && tStaff(request.resource.data.sid);
+        && resource.data.get("sid", "") == "";''','''        && request.resource.data.keys().hasOnly(["to", "replyTo", "message", "by", "at", "sid", "from"])
+        && request.resource.data.sid is string && tStaff(request.resource.data.sid)
+        && (!("from" in request.resource.data) || request.resource.data.from.matches('^[^<>"]{1,80} <no-reply@kickly[.]pro>$'));
       allow read, delete: if false;''')
     assert 'allow read, delete: if false;' in newout
     rootbody='\n    function signedIn() { return request.auth != null; }\n\n'+newout+glob
