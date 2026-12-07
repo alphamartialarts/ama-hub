@@ -3944,7 +3944,7 @@ function ptSoon(){if(!CLOUD||!CS.ready||!isBossRole())return;clearTimeout(PT.tim
 async function ptSync(force){if(!CLOUD||!CS.ready||!isBossRole())return;try{if(!PT.cache){PT.cache={};const r=await FB.fs.getDocs(FB.fs.collection(FB.db,TEN+"fam"));r.docs.forEach(x=>PT.cache[x.id]=x.data().j)}
   const fids=[...new Set(D.S.filter(s=>s.pfam&&s.portal).map(s=>s.pfam))];
   for(const fid of fids){const x=ptData(fid);if(!x.emails.length)continue;if(force!==fid&&PT.cache[fid]===x.j)continue;await FB.fs.setDoc(fdoc("fam",fid),{emails:x.emails,j:x.j,at:Date.now()});PT.cache[fid]=x.j}}catch(e){console.warn("portal sync",e)}}
-async function ptLinks(){if(!CLOUD)return {};try{const r=await FB.fs.getDocs(FB.fs.collection(FB.db,"plink"));const m={};r.docs.forEach(x=>{const v=x.data();(m[v.fam]||(m[v.fam]=[])).push(Object.assign({uid:x.id},v))});PT.links=m;return m}catch(e){return {}}}
+async function ptLinks(){if(!CLOUD)return {};try{const r=await FB.fs.getDocs(FB.fs.collection(FB.db,TEN+"plink"));const m={};r.docs.forEach(x=>{const v=x.data();(m[v.fam]||(m[v.fam]=[])).push(Object.assign({uid:x.id},v))});PT.links=m;return m}catch(e){return {}}}
 IN.ptNews=x=>{const v=x.value.trim();if(v&&!/^https?:\/\//.test(v))return toast("Please paste a full link starting with https://");D.cfg.newsUrl=v;save();toast("Newsletter link saved for all families.")};
 P.ptOpen=async d=>{const s=byId(d.id),em=ptEmails(s);sheet(`<p class="mut">Loading…</p>`);if(s.pfam&&s.portal)ptSync(s.pfam).catch(()=>{});const L=s.pfam?((await ptLinks())[s.pfam]||[]):[];if(!byId(d.id))return;
   const kids=s.pfam?ptKids(s.pfam):[s];
@@ -3965,7 +3965,7 @@ P.ptInvite=async d=>{const s=byId(d.id),em=ptEmails(s);if(!em.length)return;if(!
 P.ptCopy=async d=>{const s=byId(d.id),em=ptEmails(s);if(!CLOUD)return toast("Invite links work in the live app.");ptAssign(s);ptKids(s.pfam).forEach(k=>{k.portal=Object.assign(k.portal||{},{inv:nowTs()})});save();await ptSync(s.pfam);const u=await ptMakeInv(s,em[0]);
   (navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>toast(`Copied — it works once, for ${em[0]}.`)).catch(()=>prompt("Copy this link:",u))};
 P.ptOut=async d=>{const s=byId(d.id),el=document.querySelector('[data-a="ptOut"]');if(el&&!el.dataset.sure){el.dataset.sure=1;el.textContent="Tap again — they’ll need a new invite";return}
-  try{const L=(await ptLinks())[s.pfam]||[];for(const l of L)await FB.fs.deleteDoc(FB.fs.doc(FB.db,"plink",l.uid));logH(s,"Family portal: all devices signed out");save();closeSheet();toast("Signed out. Send a new invite when they’re ready.")}catch(e){toast("Couldn’t sign them out.")}};
+  try{const L=(await ptLinks())[s.pfam]||[];for(const l of L)await FB.fs.deleteDoc(fdoc("plink",l.uid));logH(s,"Family portal: all devices signed out");save();closeSheet();toast("Signed out. Send a new invite when they’re ready.")}catch(e){toast("Couldn’t sign them out.")}};
 
 /* ==== Practice videos (staff side). Families watch them in the Family Portal. ==== */
 const VTOP=[["poomsae","Poomsae (forms)"],["oss","One-step sparring"],["sparring","Sparring"],["ht","Hand techniques"],["sd","Self-defense"],["td","Target drills"],["kicks","Kicks"],["falling","Falling techniques"],["review","Review & testing"],["other","Other"]];
@@ -4357,8 +4357,8 @@ async function fbInit(){if(FB)return FB;const base=window.AMA_FB_BASE||`https://
   const [a,au,fs]=await Promise.all([import(base+"firebase-app.js"),import(base+"firebase-auth.js"),import(base+"firebase-firestore.js")]);
   const app=a.initializeApp(window.AMA_FB);let db;try{db=fs.initializeFirestore(app,{localCache:fs.persistentLocalCache({tabManager:fs.persistentMultipleTabManager()})})}catch(e){db=fs.getFirestore(app)}
   FB={app,auth:au.getAuth(app),db,au,fs};fs.getDoc(fs.doc(db,TEN+"site","school")).then(x=>{if(!x.exists())return;PUBS=x.data();logoPaint();const b=document.body.classList;if(b.contains("pub")&&!b.contains("gate")&&!/^s-/.test(location.hash.slice(1)))try{pubRender()}catch(e){}else document.querySelectorAll(".gbox>img,.sghead>img").forEach(i=>i.src=LOGO())}).catch(()=>{});return FB}
-/* every school’s data lives under TEN ("" = the original root, which is Alpha’s); global: plink, users */
-const GLOBC=new Set(["users","schools","plink","outbox","smsnum"]);
+/* every school’s data lives under TEN ("" = the original root, which is Alpha’s); global: users, schools, outbox */
+const GLOBC=new Set(["users","schools","outbox","smsnum"]);
 const fdoc=(c,id)=>FB.fs.doc(FB.db,GLOBC.has(c)?c:TEN+c,id);
 /* brand-new school: a simple, generic setup they can edit (no Alpha programs, belts, prices or schedule) */
 function starterCfg(){return {starter:1,school:{},beltV2:1,mem26:1,sched26:1,sched27:1,

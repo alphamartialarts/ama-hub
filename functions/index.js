@@ -13,7 +13,7 @@ const TCTX = new AsyncLocalStorage();
 const TEN = () => (TCTX.getStore() || {}).ten || "";
 const SIDOF = () => (TEN() ? TEN().split("/")[1] : "");
 const SQ = () => (SIDOF() ? "?s=" + SIDOF() : "");
-const GLOBALC = new Set(["users", "schools", "plink", "outbox", "smsnum"]);
+const GLOBALC = new Set(["users", "schools", "outbox", "smsnum"]);
 const tp = (p) => (GLOBALC.has(String(p).split("/")[0]) ? p : TEN() + p);
 const db = { doc: (p) => rdb.doc(tp(p)), collection: (p) => rdb.collection(tp(p)), getAll: (...a) => rdb.getAll(...a), runTransaction: (...a) => rdb.runTransaction(...a), batch: () => rdb.batch() };
 const inTen = (ten, fn) => TCTX.run({ ten }, fn);
@@ -22,7 +22,6 @@ async function perTen(fn) { for (const ten of await tenList()) { try { await inT
 const okSid = (x) => typeof x === "string" && /^[a-z0-9][a-z0-9-]{2,39}$/.test(x);
 async function tenOfUid(uid) { if (!uid) return "";
   try { const u = await rdb.doc(`users/${uid}`).get(); if (u.exists && okSid(u.data().sid)) return `schools/${u.data().sid}/`; } catch (e) {}
-  try { const l = await rdb.doc(`plink/${uid}`).get(); if (l.exists && okSid(l.data().sid)) return `schools/${l.data().sid}/`; } catch (e) {}
   return ""; }
 async function schoolExists(sid) { try { return (await rdb.doc(`schools/${sid}`).get()).exists; } catch (e) { return false; } }
 const NOT_YET = "This isn't set up for your school yet.";
@@ -341,7 +340,7 @@ const portalClaim_ = async (req) => { await sch();
   if (v.used && v.usedBy !== req.auth.uid) throw new HttpsError("failed-precondition", `This invite was already used. Please sign in, or ask ${SC.short} for a new invite.`);
   if (v.exp < Date.now()) throw new HttpsError("deadline-exceeded", `This invite expired. Please ask ${SC.short} for a new one.`);
   if (email !== v.email) throw new HttpsError("permission-denied", `Please use ${v.email} — that’s the email ${SC.short} invited.`);
-  await db.doc(`plink/${req.auth.uid}`).set(Object.assign({ fam: v.fam, email, tok: tk, at: Date.now(), last: Date.now() }, SIDOF() ? { sid: SIDOF() } : {}));
+  await db.doc(`plink/${req.auth.uid}`).set({ fam: v.fam, email, tok: tk, at: Date.now(), last: Date.now() }); if (SIDOF()) await rdb.doc(`users/${req.auth.uid}`).set({ sid: SIDOF(), at: Date.now() });
   await ref.update({ used: true, usedBy: req.auth.uid });
   return { ok: true, fam: v.fam };
 };

@@ -1,0 +1,52 @@
+rules_version = '2';
+// AMA Hub file storage rules (Firebase Console > Storage > Rules > Publish)
+service firebase.storage {
+  match /b/{bucket}/o {
+    function staff() {
+      return request.auth != null
+        && firestore.get(/databases/(default)/documents/staff/$(request.auth.uid)).data.status == "active";
+    }
+    function dmMember(c) {
+      return firestore.get(/databases/(default)/documents/dmconv/$(c)).data.mm[request.auth.uid] == true;
+    }
+    function boss() {
+      return staff() && firestore.get(/databases/(default)/documents/staff/$(request.auth.uid)).data.role in ["owner", "manager"];
+    }
+    // School logo (Setup → School profile). Shown on public pages and emails, so anyone can view it.
+    match /site/{f} {
+      allow read: if true;
+      allow create: if boss() && request.resource.size < 5 * 1024 * 1024 && request.resource.contentType.matches('image/.*');
+    }
+    // Email attachments (Communication)
+    match /mail/{id}/{f} {
+      allow read: if staff();
+      allow create, update: if staff() && request.resource.size < 25 * 1024 * 1024;
+      allow delete: if staff();
+    }
+    // Files families attach to a form (doctor's note, proof of address): anyone can add one, only staff can open them
+    match /subs/{sub}/{f} {
+      allow read: if staff();
+      allow create: if request.resource.size < 10 * 1024 * 1024
+        && (request.resource.contentType.matches('image/.*') || request.resource.contentType == 'application/pdf');
+    }
+    // Team Chat channel files: same people who can see the channel's messages.
+    // Open channels: everyone on staff. 🔒 Private channels: only its members (and the owner). Kept forever (no delete).
+    function chMember(c) {
+      let p = /databases/(default)/documents/chatch/$(c);
+      return firestore.get(/databases/(default)/documents/staff/$(request.auth.uid)).data.role == "owner"
+        || !firestore.exists(p)
+        || !("mem" in firestore.get(p).data)
+        || firestore.get(p).data.mem.size() == 0
+        || request.auth.uid in firestore.get(p).data.mem;
+    }
+    match /chat/c/{c}/{f} {
+      allow read: if staff() && chMember(c);
+      allow create: if staff() && chMember(c) && request.resource.size < 1024 * 1024 * 1024;
+    }
+    // Team Chat DM files: only the people in that conversation.
+    match /chat/d/{c}/{f} {
+      allow read: if staff() && dmMember(c);
+      allow create: if staff() && dmMember(c) && request.resource.size < 1024 * 1024 * 1024;
+    }
+  }
+}
