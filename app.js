@@ -182,7 +182,7 @@ const paidFor=(sid,month)=>D.pays.filter(p=>p.sid===sid&&p.month===month).reduce
 let undoFn=null,tt;
 function toast(msg,undo){$("#toastMsg").textContent=msg;undoFn=undo||null;$("#toastUndo").hidden=!undo;$("#toast").classList.add("on");clearTimeout(tt);tt=setTimeout(()=>$("#toast").classList.remove("on"),6000)}
 $("#toastUndo").addEventListener("click",()=>{if(undoFn){undoFn();save();render()}$("#toast").classList.remove("on")});
-function panel(html){$("#pan").classList.remove("panw");$("#pan").innerHTML=html;$("#ov").classList.add("on");const f=$("#pan").querySelector("input,select,textarea,button");if(f)f.focus()}
+function panel(html){$("#pan").classList.remove("panw");delete $("#pan").dataset.mt;$("#pan").innerHTML=html;$("#ov").classList.add("on");const f=$("#pan").querySelector("input,select,textarea,button");if(f)f.focus()}
 function closePanel(){$("#ov").classList.remove("on");eCamStop()}
 function sheet(html){$("#sbox").innerHTML=html;$("#sheet").classList.add("on");const f=$("#sbox").querySelector("[data-go]")||$("#sbox").querySelector("button");if(f)f.focus()}
 function closeSheet(){$("#sheet").classList.remove("on")}
@@ -190,13 +190,15 @@ $("#ov").addEventListener("click",e=>{if(e.target.id==="ov"||e.target.closest("[
 $("#sheet").addEventListener("click",e=>{if(e.target.id==="sheet"||e.target.closest("[data-sx]"))closeSheet()});
 addEventListener("keydown",e=>{if(e.key==="Escape"){closePanel();closeSheet();$("#more").classList.remove("on")}});
 /* back button: closes the open pop-up first, then goes to the previous screen */
-let OVH=false,OVIGN=false;const ovOpen=()=>["#sheet","#ov","#more"].some(q=>{const x=$(q);return x&&x.classList.contains("on")});
+let OVH=false,OVIGN=false,CHMBACK=false;const ovOpen=()=>["#sheet","#ov","#more"].some(q=>{const x=$(q);return x&&x.classList.contains("on")});
 const ovSync=()=>{if(document.body.classList.contains("kmode")||document.body.classList.contains("pub"))return;const o=ovOpen();
   if(o&&!OVH){OVH=true;history.pushState(Object.assign({},history.state||{},{ov:1}),"",location.href)}
   else if(!o&&OVH){OVH=false;const h=location.href;setTimeout(()=>{if(!ovOpen()&&location.href===h&&history.state&&history.state.ov){OVIGN=true;history.back()}},0)}};
 ["#sheet","#ov","#more"].forEach(q=>{const x=$(q);if(x)new MutationObserver(ovSync).observe(x,{attributes:true,attributeFilter:["class"]})});
 document.addEventListener("click",e=>{document.querySelectorAll("details.pmore[open]").forEach(d=>{if(!d.contains(e.target)||e.target.closest(".pmenu button"))d.open=false})},true);
 addEventListener("popstate",e=>{if(OVIGN){OVIGN=false;e.stopImmediatePropagation();return}
+  /* closing the small chat window steps back once: that must not also close the meeting (or any) window under it */
+  if(CHMBACK){CHMBACK=false;e.stopImmediatePropagation();if(CH.mini.open)chMiniClose();return}
   if(OVH){OVH=false;closePanel();closeSheet();$("#more").classList.remove("on");e.stopImmediatePropagation();return}
   if(view==="chat"&&CH.mob==="conv"&&innerWidth<=900&&!(e.state&&e.state.chc)&&location.hash==="#chat"){CH.mob="list";CH.sec=null;const w=$("#chW");if(w)w.className="chw mlist";e.stopImmediatePropagation()}});
 const chPush=()=>{if(innerWidth<=900&&!(history.state&&history.state.chc))history.pushState({chc:1},"","#chat")};
@@ -379,7 +381,17 @@ const DASHQ=[["checkin","✅ Open check-in"],["student","+ Student"],["lead","+ 
 const DPK=()=>"amaHub.dash."+(meId()||"local");
 const dashP=()=>{let p=null;try{p=JSON.parse(localStorage.getItem(DPK())||"null")}catch(e){}p=Object.assign({order:[],hide:[],half:{classes:1,birthdays:1,coming:1},qa:["calendar","money"]},p||{});
   const ids=DASHB.map(b=>b[0]);p.order=p.order.filter(k=>ids.includes(k)).concat(ids.filter(k=>!p.order.includes(k)));return p};
-const dashSave=p=>{try{localStorage.setItem(DPK(),JSON.stringify(p))}catch(e){}render();P.dashCust()};
+const dashSave=p=>{try{localStorage.setItem(DPK(),JSON.stringify(p))}catch(e){}upPush();render();P.dashCust()};
+/* My settings (menu favorites and hidden items, dashboard layout, chat favorites) are kept in your account too,
+   so they follow you to every phone, tablet and computer and survive browser clean-ups. Folder: myprefs/{uid}, only you can read it. */
+const UPKEYS=()=>[NPK(),DPK(),"kickly.chfav."+(meId()||"local")];
+let upT=0,upLast="";
+function upPush(){if(!CLOUD||!CS.user)return;clearTimeout(upT);upT=setTimeout(()=>{const o={};UPKEYS().forEach(k=>{let v=null;try{v=localStorage.getItem(k)}catch(e){}if(v!=null)o[k]=v});const j=JSON.stringify(o);if(j===upLast)return;upLast=j;
+  FB.fs.setDoc(FB.fs.doc(FB.db,TEN+"myprefs",CS.user.uid),{j,by:CS.user.uid,at:Date.now()}).catch(e=>{upLast="";console.warn(e)})},700)}
+function upWatch(uid){return FB.fs.onSnapshot(FB.fs.doc(FB.db,TEN+"myprefs",uid),x=>{if(!x.exists()){upPush();return}let o={};try{o=JSON.parse(x.data().j)}catch(e){return}upLast=x.data().j;let ch=false;
+  UPKEYS().forEach(k=>{if(!(k in o))return;let v=null;try{v=localStorage.getItem(k)}catch(e){}if(v!==o[k]){try{localStorage.setItem(k,o[k])}catch(e){}ch=true}});
+  if(UPKEYS().some(k=>!(k in o))){try{if(UPKEYS().some(k=>localStorage.getItem(k)!=null&&!(k in o)))upPush()}catch(e){}}
+  if(ch&&CS.ready){try{buildNav()}catch(e){}if(!$("#ov").classList.contains("on")&&!$("#sheet").classList.contains("on")&&(view==="home"||view==="chat"))render()}},()=>{})}
 P.dashCust=()=>{const p=dashP(),L=p.order;
   sheet(`<div class="ncs dcs"><h3 style="font-size:22px;margin:0">Customize your dashboard</h3><p class="mut sm" style="margin:4px 0 0">Just for you on this device. Show or hide each block, move it up or down, and make it full width or half width (two half blocks sit side by side).</p>
   <div class="ncsec"><div class="mgh">Blocks</div>${L.map((k,i)=>{const lb=(DASHB.find(b=>b[0]===k)||[k,k])[1],off=p.hide.includes(k);return `<div class="ncr${off?" off":""}"><b>${lb}</b><button class="btn sm ghost" data-a="dashMv" data-k="${k}" data-n="-1" ${i===0?"disabled":""} aria-label="Move up">↑</button><button class="btn sm ghost" data-a="dashMv" data-k="${k}" data-n="1" ${i===L.length-1?"disabled":""} aria-label="Move down">↓</button><button class="neye" data-a="dashHalf" data-k="${k}" aria-pressed="${!!p.half[k]}">${p.half[k]?"Half":"Full"}</button><button class="neye" data-a="dashHide" data-k="${k}" aria-pressed="${!off}">${off?"Hidden":"Shown"}</button></div>`}).join("")}</div>
@@ -475,7 +487,7 @@ function signIn(id){try{localStorage.setItem(ME,id)}catch(e){}}
 const NAVG=[["Daily",["home","checkin","calendar","booking","attendance"]],["Students",["people","belts","videos","events"]],["Team",["aone","schedule","manual","chat"]],["Engage",["messages","fams","forms","agreements"]],["Business",["memberships","programs","reports","money"]],["Admin",["team","settings","kadmin"]]];
 const NPK=()=>"amaHub.nav."+(meId()||"local");
 const navP=()=>{let p=null;try{p=JSON.parse(localStorage.getItem(NPK())||"null")}catch(e){}return Object.assign({fav:[],hide:[],col:{}},p||{})};
-const navSave=p=>{try{localStorage.setItem(NPK(),JSON.stringify(p))}catch(e){}buildNav();route()};
+const navSave=p=>{try{localStorage.setItem(NPK(),JSON.stringify(p))}catch(e){}upPush();buildNav();route()};
 const vLabel=k=>k==="aone"?SCHL().hub:(VIEWS.find(v=>v[0]===k)||[,k])[1];
 /* staff who only have Alpha One + Team Chat get a fuller, personal layout */
 const shortNav=()=>{const ok=v=>can(v)&&!["timeclock","schedule","manual"].includes(v);return can("aone")&&ALLV.filter(ok).length<=3&&!navP().fav.length};
@@ -2451,11 +2463,26 @@ function mtEditor(quiet){const m=mtById(MT.edit);if(!m)return;MT.sig=JSON.string
     <label class="mut sm">8. Meeting summary<textarea data-in="mtV" data-id="${m.id}" data-k="summary" style="min-height:100px">${esc(d.summary||"")}</textarea></label>
     <div class="owgrid"><label>Manager sign-off<input class="inp" data-in="mtV" data-id="${m.id}" data-k="mgr" value="${esc(d.mgr||"")}"></label><label>Owner sign-off<input class="inp" data-in="mtV" data-id="${m.id}" data-k="own" value="${esc(d.own||"")}"></label></div>`}
   else body=`<label class="mut sm">Notes<textarea data-in="mtM" data-id="${m.id}" data-k="notes" style="min-height:160px">${esc(m.notes||"")}</textarea></label><label class="mut sm">Decisions<textarea data-in="mtM" data-id="${m.id}" data-k="decisions" style="min-height:70px">${esc(m.decisions||"")}</textarea></label>`;
-  const y=$("#pan").scrollTop;panel(`<div class="ch"><h2>${m.form==="round"?"Today’s Round":m.form==="workbook"?"Weekly Report":"Meeting note"}</h2><div class="row"><span class="mut sm" id="mtSaved"></span><button class="btn sm pri" data-a="mtDone">Done</button></div></div><div class="mtlive" id="mtLive"></div>
+  const y=$("#pan").scrollTop,html=(`<div class="ch"><h2>${m.form==="round"?"Today’s Round":m.form==="workbook"?"Weekly Report":"Meeting note"}</h2><div class="row"><span class="mut sm" id="mtSaved"></span><button class="btn sm pri" data-a="mtDone">Done</button></div></div><div class="mtlive" id="mtLive"></div>
    <div class="owgrid" style="margin-top:0"><label>Date<input type="date" class="inp" data-ch="mtDate" data-id="${m.id}" value="${m.date}"></label><label>Title<input class="inp" data-in="mtM" data-id="${m.id}" data-k="title" value="${esc(m.title||"")}"></label></div>
    <label class="mut sm">Who attended<input class="inp" data-in="mtM" data-id="${m.id}" data-k="attendees" value="${esc(m.attendees||"")}" placeholder="e.g. Master Woo, Master Kim, Mr. Jordan"></label>
    ${body}<div class="row" style="margin-top:14px">${tcBoss()?`<button class="btn ghost" data-a="mtDel" data-id="${m.id}" style="color:var(--red)">Delete note</button>`:""}<button class="btn pri sp" data-a="mtDone">Done</button></div>`);
-  $("#pan").classList.add("panw");$("#pan").scrollTop=y;document.querySelectorAll("#pan textarea.mtt").forEach(mtFit);mtPresLine();if(!quiet)mtPres(null,0)}
+  const pan=$("#pan"),same=$("#ov").classList.contains("on")&&pan.dataset.mt===m.id;
+  /* someone else typed: only change the boxes that changed, so nothing moves under your fingers */
+  if(quiet&&same&&mtPatch(html))return mtPresLine();
+  const anc=same?mtAnchor():null;
+  if(same){pan.innerHTML=html}else{panel(html);pan.dataset.mt=m.id;const a=document.activeElement;if(a&&a.closest&&a.closest("#pan")&&a.tagName==="BUTTON")a.blur()}
+  pan.classList.add("panw");pan.querySelectorAll("textarea.mtt").forEach(mtFit);pan.scrollTop=y;if(anc)mtAnchorBack(anc);mtPresLine();if(!quiet)mtPres(null,0)}
+const mtKey=x=>[x.dataset.in||x.dataset.ch||x.dataset.a||"",x.dataset.k,x.dataset.r||"",x.dataset.c||""].join("|");
+function mtPatch(html){const pan=$("#pan"),t=document.createElement("div");t.innerHTML=html;const A=[...pan.querySelectorAll("[data-k]")],B=[...t.querySelectorAll("[data-k]")];
+  if(A.length!==B.length||A.some((x,i)=>x.tagName!==B[i].tagName||mtKey(x)!==mtKey(B[i])))return false;
+  const act=document.activeElement;A.forEach((x,i)=>{if(x===act)return;const b=B[i];if(x.type==="checkbox"){if(x.checked!==b.checked)x.checked=b.checked;return}if(!/INPUT|TEXTAREA|SELECT/.test(x.tagName))return;
+    const v=b.value;if(x.value!==v){x.value=v;if(x.classList.contains("mtt"))mtFit(x)}});
+  /* row look (done / struck through) follows the new copy too */
+  const RA=[...pan.querySelectorAll(".mtrow,[data-r]")],RB=[...t.querySelectorAll(".mtrow,[data-r]")];if(RA.length===RB.length)RA.forEach((x,i)=>{if(x.className!==RB[i].className)x.className=RB[i].className});return true}
+/* keep the box you were looking at in the same spot after the list changes */
+function mtAnchor(){const pan=$("#pan"),top=pan.getBoundingClientRect().top,a=document.activeElement;let el=a&&a.closest&&a.closest("#pan")&&a.dataset&&a.dataset.k?a:[...pan.querySelectorAll("[data-k]")].find(x=>x.getBoundingClientRect().top>=top);return el?{k:mtKey(el),off:el.getBoundingClientRect().top-top}:null}
+function mtAnchorBack(an){const pan=$("#pan"),el=[...pan.querySelectorAll("[data-k]")].find(x=>mtKey(x)===an.k);if(el)pan.scrollTop+=el.getBoundingClientRect().top-pan.getBoundingClientRect().top-an.off}
 const mtFit=el=>{el.style.height="auto";el.style.height=(el.scrollHeight+2)+"px"};
 const mtRowOf=(m,k,rid)=>(m.form==="round"?m.data.lists[k]:m.data[k]).find(r=>r.rid===rid);
 IN.mtF=t=>{const m=mtById(t.dataset.id),r=m&&mtRowOf(m,t.dataset.k,t.dataset.r);if(!r)return;r[t.dataset.c]=t.type==="checkbox"?t.checked:t.value;r.u=Date.now();if(t.classList.contains("mtt"))mtFit(t);mtPres(t,1);mtSave(m)};
@@ -2907,7 +2934,7 @@ function chCompHTML(k){const c=chConv(k);if(!c)return "";if(c.ann&&!chCanPost(c)
 /* one KakaoTalk-style list: favorites first, then every chat (rooms and people) by latest message */
 const chFavK=()=>"kickly.chfav."+chMe();
 function chFavs(){try{return JSON.parse(localStorage.getItem(chFavK())||"[]")}catch(e){return []}}
-P.chFav=d=>{const L=chFavs(),i=L.indexOf(d.k);if(i>=0)L.splice(i,1);else L.push(d.k);try{localStorage.setItem(chFavK(),JSON.stringify(L))}catch(e){}toast(i>=0?"Removed from favorites.":"⭐ Added to favorites — it stays at the top.");chUI();if(view==="chat")render()};
+P.chFav=d=>{const L=chFavs(),i=L.indexOf(d.k);if(i>=0)L.splice(i,1);else L.push(d.k);try{localStorage.setItem(chFavK(),JSON.stringify(L))}catch(e){}upPush();toast(i>=0?"Removed from favorites.":"⭐ Added to favorites — it stays at the top.");chUI();if(view==="chat")render()};
 /* one-time: old-style names like "administrative-specialist" → "Administrative Specialist" */
 function chNameFix(){if(!(isBoss()||!CLOUD)||D.cfg.chNamesFixed||!CHC().length||(CLOUD&&!CS.ready))return;let n=0;CHC().forEach(c=>{if(/^[a-z0-9]+(-[a-z0-9]+)+$/.test(c.name||"")||/^[a-z]+$/.test(c.name||"")){c.name=c.name.split("-").map(w=>w.charAt(0).toUpperCase()+w.slice(1)).join(" ");n++}});D.cfg.chNamesFixed=1;save();if(n)chUI()}
 P.chLTab=d=>{if(d.t==="tasks"){P.chSec({s:"tasks"});return}CH.ltab=d.t;CH.sec=null;chUI();if(view==="chat")render()};
@@ -3003,7 +3030,7 @@ P.chPeekGo=()=>{const p=CH.peek;chPeekHide();if(p)chGo(p.k,p.id)};
 P.chPeekLike=()=>{const p=CH.peek;chPeekHide();if(p)P.chReact({k:p.k,id:p.id,e:"0"})};
 P.chPeekTask=()=>{const p=CH.peek;chPeekHide();if(p)P.chTask({k:p.k,id:p.id})};
 function chGo(k,id){if(innerWidth<=900||!CH.on){CH.cur=k;CH.sec=null;CH.mob="conv";if(id)CH.jump=id;location.hash="#chat";if(view==="chat")render();return}chMiniOpen(k,id)}
-P.chFab=()=>{if(innerWidth<=900){location.hash="#chat";return}if(CH.mini.open){if(history.state&&history.state.chm){history.back();return}chMiniClose()}else{chMiniOpen(null);try{history.pushState({chm:1},"")}catch(e){}}};
+P.chFab=()=>{if(innerWidth<=900){location.hash="#chat";return}if(CH.mini.open){if(history.state&&history.state.chm){CHMBACK=true;history.back();return}chMiniClose()}else{chMiniOpen(null);try{history.pushState({chm:1},"")}catch(e){}}};
 /* Kickly opens with Team Chat first; Back or ✕ goes to the dashboard */
 let CHAUTO=false;
 function chAutoOpen(){if(CHAUTO)return;CHAUTO=true;try{if(isKiosk()||!can("chat")||!can("home"))return;const h=location.hash.slice(1);if(h&&h!=="home")return;if(localStorage.getItem("kickly.chatFirst")==="0")return}catch(e){return}
@@ -4618,7 +4645,8 @@ async function cloudPush(){if(!FB)return;const pubOnly=!CS.staff;const ops=[];
     part.forEach(o=>{if(o.c==="config")CS.base.cfg=o.j;else{const bs=CS.base[o.c]||(CS.base[o.c]={});if(o.del)delete bs[o.id];else bs[o.id]=o.j}});
     try{await b.commit()}catch(e){console.error(e);part.forEach(o=>{if(o.c==="config")CS.base.cfg=null;else if(!o.del)delete (CS.base[o.c]||{})[o.id]});toast(/permission/i.test(e.code||e.message)?"You don’t have permission to change that.":"Couldn’t save to the cloud. Check the internet and try again.")}}}
 /* listen to remote changes */
-function remoteChanged(){clearTimeout(CS.rt);CS.rt=setTimeout(()=>{if(!CS.ready)return;if(isPubH(location.hash.slice(1)))return;
+let lastTouch=0;document.addEventListener("pointerdown",()=>{lastTouch=Date.now()},true);document.addEventListener("keydown",()=>{lastTouch=Date.now()},true);
+function remoteChanged(){clearTimeout(CS.rt);CS.rt=setTimeout(()=>{if(!CS.ready)return;if(isPubH(location.hash.slice(1)))return;if(Date.now()-lastTouch<1500)return remoteChanged();
   if(view==="checkin"||document.body.classList.contains("gate"))return;
   const a=document.activeElement;if($("#ov").classList.contains("on")||$("#sheet").classList.contains("on")||(a&&a.closest&&a.closest("#page")&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)))return remoteChanged();
   const y=scrollY;render();scrollTo(0,y)},300)}
@@ -4630,7 +4658,7 @@ function listenCol(k,c){return FB.fs.onSnapshot(FB.fs.collection(FB.db,TEN+c),sn
       if(x.type==="removed"){delete base[id];const i=idx(id);if(i>=0){if(pos){(rm||(rm=new Set())).add(i);pos.delete(id)}else arr.splice(i,1);ch=true}return}
       const xd=x.doc.data(),j=xd.j;if(base[id]===j)return;base[id]=j;let r;try{r=JSON.parse(j)}catch(e){return}if(c==="timeoff"&&xd.st){r.status=xd.st;if(xd.uid)r.uid=xd.uid}const i=idx(id);if(c==="meetings"&&i>=0&&typeof mtMerge==="function"){r=mtMerge(arr[i],r);if(JSON.stringify(r)!==j)CS.rePush=1}if(i>=0)arr[i]=r;else{arr.push(r);if(pos)pos.set(id,arr.length-1)}if(CS.jc)CS.jc.set(r,j);ch=true});
     if(rm){const keep=arr.filter((_,i)=>!rm.has(i));arr.length=0;arr.push(...keep)}
-    CS.loaded.add(c);if(ch){AIX=null;if(c==="submissions")autoLeads();if(c==="submissions"||c==="students")autoReq();if((c==="meetings"||c==="presence")&&typeof mtLive==="function")mtLive();if(CS.rePush){CS.rePush=0;cloudSave()}remoteChanged()}cloudStep()},err=>{CS.loaded.add(c);cloudStep()})}
+    CS.loaded.add(c);if(ch){AIX=null;if(c==="submissions")autoLeads();if(c==="submissions"||c==="students")autoReq();if((c==="meetings"||c==="presence")&&typeof mtLive==="function")mtLive();if(CS.rePush){CS.rePush=0;cloudSave()}if(c==="presence"){const ps=view==="aone"&&AO.tab==="meet"?JSON.stringify(MTG().map(m=>mtEditingBy(m.id))):"";if(ps&&ps!==MT.psig){MT.psig=ps;remoteChanged()}}else remoteChanged()}cloudStep()},err=>{CS.loaded.add(c);cloudStep()})}
 function teamMirror(){D.team=[...Object.entries(CS.staffDocs).map(([id,x])=>Object.assign({id},x)),...Object.entries(CS.invites).map(([id,x])=>({id:"inv-"+id,token:id,name:x.name||"",email:x.email,role:x.role,pos:x.pos||"",acc:x.acc||null,status:"invited",invited:x.invited,by:x.by,sentAt:x.sentAt||""}))]}
 function autoLeads(){if(!CS.staff)return;let n=0;(D.subs||[]).forEach(s=>{const f=formOf(s.formId);if(f&&f.toLead&&!s.leadId&&!s.leadDone){toLead(s);s.leadDone=1;n++}
     if(f&&f.alert&&!s.notified&&isBossRole()&&s.at>=addDays(today(),-3)){s.notified=1;n++;const nm=(s.vals.n||"").trim()||"A family";staffMail(ownerMails(),`${f.title} · ${nm}`,`<p><b>${esc(nm)}</b> sent a <b>${esc(f.title)}</b>.</p><p>${f.fields.filter(q=>q.id!=="n"&&s.vals[q.id]&&q.type!=="sig"&&q.type!=="file").map(q=>`${esc(q.label)}: <b>${esc(s.vals[q.id])}</b>`).join("<br>")}</p><p>Open Lead Capture → Forms → ${esc(f.title)} to see the signature and files.</p>`,"#forms")}});if(n)save()}
@@ -4653,7 +4681,7 @@ async function loadUser(user){stopListen();D=emptyD();CS.ready=false;pubReset();
       const mine=CS.staffDocs[user.uid];if(!mine||mine.status!=="active"){if(CS.ready){toast("Your account was turned off.");P.logout()}return}CS.staff=Object.assign({id:user.uid},mine);teamMirror();CS.loaded.add("staff");remoteChanged();cloudStep()},()=>{CS.loaded.add("staff");cloudStep()}));
   if(isBossRole())CS.unsub.push(FB.fs.onSnapshot(FB.fs.collection(FB.db,TEN+"invites"),s=>{s.docChanges().forEach(x=>{if(x.type==="removed")delete CS.invites[x.doc.id];else CS.invites[x.doc.id]=x.doc.data()});teamMirror();remoteChanged()},()=>{}));
   for(const [k,c] of Object.entries(CC)){if(((c==="payments"||c==="invoices")&&!isBossRole()&&!(CS.staff&&accOf(CS.staff).p.billing))||((c==="aopriv"||c==="evsub")&&CS.staff?.role!=="owner")||!colOkC(c)){CS.loaded.add(c);continue}CS.unsub.push(listenCol(k,c))}
-  CS.unsub.push(FB.fs.onSnapshot(FB.fs.collection(FB.db,TEN+"signdone"),signDoneSnap,()=>{}));MAGS.p.clear();CS.unsub.push(magWatch(user.uid))}
+  CS.unsub.push(FB.fs.onSnapshot(FB.fs.collection(FB.db,TEN+"signdone"),signDoneSnap,()=>{}));MAGS.p.clear();CS.unsub.push(magWatch(user.uid));CS.unsub.push(upWatch(user.uid))}
 function loadPublic(){if(CS.pubListening)return;CS.pubListening=1;CS.pubUn=[];["forms","pages","bookcfg"].forEach(c=>{const k=c==="bookcfg"?"bcfg":c;CS.pubUn.push(FB.fs.onSnapshot(FB.fs.collection(FB.db,TEN+c),snap=>{const arr=D[k]||(D[k]=[]),base=CS.base[c]||(CS.base[c]={});snap.docChanges().forEach(x=>{const j=x.doc.data().j;base[x.doc.id]=j;try{const r=JSON.parse(j),i=arr.findIndex(y=>y.id===r.id);if(i>=0)arr[i]=r;else arr.push(r)}catch(e){}});CS.loaded.add(c);if(pubReady()&&isPubH(location.hash.slice(1))){document.body.classList.remove("gate");pubRender()}},()=>{CS.loaded.add(c);if(pubReady()&&isPubH(location.hash.slice(1))){document.body.classList.remove("gate");pubRender()}}))})}
 function pubReset(){(CS.pubUn||[]).forEach(u=>{try{u()}catch(e){}});CS.pubUn=[];CS.pubListening=0;["forms","pages","bookcfg"].forEach(c=>CS.loaded&&CS.loaded.delete(c))}
 const fbErr=e=>({"auth/invalid-credential":"Wrong email or password.","auth/wrong-password":"Wrong password.","auth/user-not-found":"We couldn’t find an account with that email.","auth/email-already-in-use":"This email already has an account — sign in instead.","auth/weak-password":"Use at least 8 characters.","auth/too-many-requests":"Too many tries. Wait a minute and try again.","auth/network-request-failed":"No internet connection.","auth/invalid-email":"Please enter a valid email."}[e&&e.code]||"Something went wrong. Please try again.");
