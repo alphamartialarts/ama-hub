@@ -15,6 +15,12 @@ service cloud.firestore {
         && request.resource.data.j is string
         && request.resource.data.j.size() < 1000000;
     }
+    // Staff Access (Team → Access & permissions): vw = the screens a staff member can open.
+    // Student and family data is only readable by staff who have at least one screen that uses it.
+    // No vw saved yet = no limit (owners/managers always have full access).
+    function vwOk(L) { let v = get(staffPath()).data.get("vw", null); return isBoss() || v == null || v.hasAny(L); }
+    function stuOk() { return vwOk(["home", "checkin", "people", "attendance", "belts", "videos", "calendar", "booking", "events", "messages", "fams", "forms", "agreements", "memberships", "programs", "reports", "money", "team", "settings"]); }
+    function colOk(col) { return col == "mail" ? vwOk(["messages"]) : (!(col in ["students", "attendance", "leads", "promotions", "appointments"]) || stuOk()); }
     function invitePath(id) { return /databases/$(database)/documents/invites/$(id); }
 
     // First-time setup: who the owner is (public can only see that one exists)
@@ -47,12 +53,12 @@ service cloud.firestore {
         (isStaff() && request.auth.uid == uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["name", "vault", "vsalt"]))
         || (isOwner() && request.auth.uid != uid
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["role", "status", "ai", "acc"]))
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["role", "status", "ai", "acc", "vw"]))
         // Managers can manage regular staff, but only the owner can make someone a manager or change a manager
         || (isBoss() && request.auth.uid != uid
           && resource.data.role != "owner" && request.resource.data.role != "owner"
           && resource.data.role != "manager" && request.resource.data.role != "manager"
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["role", "status"]));
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["role", "status", "vw"]));
       allow delete: if request.auth.uid != uid
         && (isOwner() || (isBoss() && resource.data.role != "owner" && resource.data.role != "manager"));
     }
@@ -165,7 +171,7 @@ service cloud.firestore {
       allow delete: if isStaff() || (request.auth != null && resource.data.uid == request.auth.uid);
     }
     match /fam/{id} {
-      allow read: if isStaff()
+      allow read: if (isStaff() && stuOk())
         || (request.auth != null && exists(/databases/$(database)/documents/plink/$(request.auth.uid))
             && get(/databases/$(database)/documents/plink/$(request.auth.uid)).data.fam == id);
       allow create, update, delete: if isBoss();
@@ -209,8 +215,8 @@ service cloud.firestore {
       allow create: if request.resource.data.keys().hasOnly(["j", "by", "at"])
         && request.resource.data.j is string
         && request.resource.data.j.size() < 150000;
-      allow read, delete: if isStaff();
-      allow update: if isStaff() && okRecord();
+      allow read, delete: if isStaff() && stuOk();
+      allow update: if isStaff() && stuOk() && okRecord();
     }
 
     // Agreement signing links: anyone with the (long random) link can read that one request
@@ -446,12 +452,12 @@ service cloud.firestore {
 
     // Everything else staff work with
     match /{col}/{id} {
-      allow read: if isStaff()
+      allow read: if isStaff() && colOk(col)
         && col in ["students", "attendance", "leads", "events", "promotions", "mail", "media", "appointments", "shifts", "aone", "stasks", "meetings", "presence", "autos", "mtemplates"];
-      allow delete: if isStaff() && col in ["students", "attendance", "leads", "events", "promotions", "mail", "media", "appointments", "shifts", "aone", "stasks", "meetings", "presence", "autos", "mtemplates"]
+      allow delete: if isStaff() && colOk(col) && col in ["students", "attendance", "leads", "events", "promotions", "mail", "media", "appointments", "shifts", "aone", "stasks", "meetings", "presence", "autos", "mtemplates"]
         && (isBoss() || !permOn("delBoss")
             || !(col in ["students", "leads", "events", "promotions", "mail", "media", "appointments", "shifts", "aone", "autos", "mtemplates"]));
-      allow create, update: if isStaff() && okRecord()
+      allow create, update: if isStaff() && colOk(col) && okRecord()
         && col in ["students", "attendance", "leads", "events", "promotions", "mail", "media", "appointments", "shifts", "aone", "stasks", "meetings", "presence", "autos", "mtemplates"];
     }
 
@@ -489,6 +495,12 @@ service cloud.firestore {
           && request.resource.data.j is string
           && request.resource.data.j.size() < 1000000;
       }
+      // Staff Access (Team → Access & permissions): vw = the screens a staff member can open.
+      // Student and family data is only readable by staff who have at least one screen that uses it.
+      // No vw saved yet = no limit (owners/managers always have full access).
+      function vwOkS(L) { let v = get(staffPathS()).data.get("vw", null); return isBossS() || v == null || v.hasAny(L); }
+      function stuOkS() { return vwOkS(["home", "checkin", "people", "attendance", "belts", "videos", "calendar", "booking", "events", "messages", "fams", "forms", "agreements", "memberships", "programs", "reports", "money", "team", "settings"]); }
+      function colOkS(col) { return col == "mail" ? vwOkS(["messages"]) : (!(col in ["students", "attendance", "leads", "promotions", "appointments"]) || stuOkS()); }
       function invitePathS(id) { return /databases/$(database)/documents/schools/$(sid)/invites/$(id); }
 
       // First-time setup: who the owner is (public can only see that one exists)
@@ -522,12 +534,12 @@ service cloud.firestore {
           (isStaffS() && request.auth.uid == uid
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["name", "vault", "vsalt"]))
           || (isOwnerS() && request.auth.uid != uid
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["role", "status", "ai", "acc"]))
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["role", "status", "ai", "acc", "vw"]))
           // Managers can manage regular staff, but only the owner can make someone a manager or change a manager
           || (isBossS() && request.auth.uid != uid
             && resource.data.role != "owner" && request.resource.data.role != "owner"
             && resource.data.role != "manager" && request.resource.data.role != "manager"
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["role", "status"]));
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["role", "status", "vw"]));
         allow delete: if request.auth.uid != uid
           && (isOwnerS() || (isBossS() && resource.data.role != "owner" && resource.data.role != "manager"));
       }
@@ -640,7 +652,7 @@ service cloud.firestore {
         allow delete: if isStaffS() || (request.auth != null && resource.data.uid == request.auth.uid);
       }
       match /fam/{id} {
-        allow read: if isStaffS()
+        allow read: if (isStaffS() && stuOkS())
           || (request.auth != null && exists(/databases/$(database)/documents/schools/$(sid)/plink/$(request.auth.uid))
               && get(/databases/$(database)/documents/schools/$(sid)/plink/$(request.auth.uid)).data.fam == id);
         allow create, update, delete: if isBossS();
@@ -684,8 +696,8 @@ service cloud.firestore {
         allow create: if request.resource.data.keys().hasOnly(["j", "by", "at"])
           && request.resource.data.j is string
           && request.resource.data.j.size() < 150000;
-        allow read, delete: if isStaffS();
-        allow update: if isStaffS() && okRecordS();
+        allow read, delete: if isStaffS() && stuOkS();
+        allow update: if isStaffS() && stuOkS() && okRecordS();
       }
 
       // Agreement signing links: anyone with the (long random) link can read that one request
@@ -904,12 +916,12 @@ service cloud.firestore {
 
       // Everything else staff work with
       match /{col}/{id} {
-        allow read: if isStaffS()
+        allow read: if isStaffS() && colOkS(col)
           && col in ["students", "attendance", "leads", "events", "promotions", "mail", "media", "appointments", "shifts", "aone", "stasks", "meetings", "presence", "autos", "mtemplates"];
-        allow delete: if isStaffS() && col in ["students", "attendance", "leads", "events", "promotions", "mail", "media", "appointments", "shifts", "aone", "stasks", "meetings", "presence", "autos", "mtemplates"]
+        allow delete: if isStaffS() && colOkS(col) && col in ["students", "attendance", "leads", "events", "promotions", "mail", "media", "appointments", "shifts", "aone", "stasks", "meetings", "presence", "autos", "mtemplates"]
           && (isBossS() || !permOnS("delBoss")
               || !(col in ["students", "leads", "events", "promotions", "mail", "media", "appointments", "shifts", "aone", "autos", "mtemplates"]));
-        allow create, update: if isStaffS() && okRecordS()
+        allow create, update: if isStaffS() && colOkS(col) && okRecordS()
           && col in ["students", "attendance", "leads", "events", "promotions", "mail", "media", "appointments", "shifts", "aone", "stasks", "meetings", "presence", "autos", "mtemplates"];
       }
     }
