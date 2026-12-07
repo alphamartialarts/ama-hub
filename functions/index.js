@@ -5,7 +5,37 @@ const { onDocumentCreated, onDocumentWritten } = require("firebase-functions/v2/
 const { defineSecret } = require("firebase-functions/params");
 const admin = require("firebase-admin");
 admin.initializeApp();
-const db = admin.firestore();
+const rdb = admin.firestore();
+/* ---- Schools: each school's data lives under schools/{sid}/ ("" = Alpha's original space at the root).
+   Every handler runs inside its school's context, and db.doc()/db.collection() add the prefix. ---- */
+const { AsyncLocalStorage } = require("node:async_hooks");
+const TCTX = new AsyncLocalStorage();
+const TEN = () => (TCTX.getStore() || {}).ten || "";
+const SIDOF = () => (TEN() ? TEN().split("/")[1] : "");
+const SQ = () => (SIDOF() ? "?s=" + SIDOF() : "");
+const GLOBALC = new Set(["users", "schools", "plink", "outbox", "smsnum"]);
+const tp = (p) => (GLOBALC.has(String(p).split("/")[0]) ? p : TEN() + p);
+const db = { doc: (p) => rdb.doc(tp(p)), collection: (p) => rdb.collection(tp(p)), getAll: (...a) => rdb.getAll(...a), runTransaction: (...a) => rdb.runTransaction(...a), batch: () => rdb.batch() };
+const inTen = (ten, fn) => TCTX.run({ ten }, fn);
+async function tenList() { const out = [""]; try { (await rdb.collection("schools").get()).forEach((d) => { if (!d.data().off) out.push(`schools/${d.id}/`); }); } catch (e) {} return out; }
+async function perTen(fn) { for (const ten of await tenList()) { try { await inTen(ten, fn); } catch (e) { console.error("school", ten || "(alpha)", e); } } }
+const okSid = (x) => typeof x === "string" && /^[a-z0-9][a-z0-9-]{2,39}$/.test(x);
+async function tenOfUid(uid) { if (!uid) return "";
+  try { const u = await rdb.doc(`users/${uid}`).get(); if (u.exists && okSid(u.data().sid)) return `schools/${u.data().sid}/`; } catch (e) {}
+  try { const l = await rdb.doc(`plink/${uid}`).get(); if (l.exists && okSid(l.data().sid)) return `schools/${l.data().sid}/`; } catch (e) {}
+  return ""; }
+async function schoolExists(sid) { try { return (await rdb.doc(`schools/${sid}`).get()).exists; } catch (e) { return false; } }
+const NOT_YET = "This isn't set up for your school yet.";
+async function tenCall(req, fn, rootOnly) {
+  let ten = await tenOfUid(req.auth && req.auth.uid);
+  if (!ten && req.data && okSid(req.data.sid) && await schoolExists(req.data.sid)) ten = `schools/${req.data.sid}/`; // portalClaim before the family is linked
+  if (rootOnly && ten) throw new HttpsError("failed-precondition", NOT_YET);
+  return inTen(ten, fn); }
+async function tenReq(req, res, fn, rootOnly) {
+  const q = String((req.query && req.query.s) || ""); let ten = "";
+  if (q) { if (!okSid(q) || !(await schoolExists(q))) { res.status(404).send("Not found"); return; } ten = `schools/${q}/`; }
+  if (rootOnly && ten) { res.status(400).send(NOT_YET); return; }
+  return inTen(ten, fn); }
 const KEY = defineSecret("ANTHROPIC_API_KEY");
 const REGION = "us-central1";
 const MODEL = "claude-sonnet-5-5";
@@ -49,7 +79,7 @@ Rules:
 - You are not a lawyer, doctor or financial advisor; for injuries or medical questions, suggest the family talk to their doctor.`;
 }
 
-exports.aiAsk = onCall({ region: REGION, secrets: [KEY], timeoutSeconds: 120, memory: "256MiB" }, async (req) => { await sch();
+const aiAsk_ = async (req) => { await sch();
   if (!req.auth) throw new HttpsError("unauthenticated", "Sign in first.");
   const uid = req.auth.uid;
   const sd = await db.doc(`staff/${uid}`).get();
@@ -88,10 +118,11 @@ exports.aiAsk = onCall({ region: REGION, secrets: [KEY], timeoutSeconds: 120, me
   const inc = admin.firestore.FieldValue.increment;
   await Promise.all([dref.set({ c: inc(cost), n: inc(1) }, { merge: true }), mref.set({ c: (mused.c || 0) + cost, n: (mused.n || 0) + 1 }), db.doc("aiuse/total").set({ c: inc(cost), n: inc(1) }, { merge: true })]);
   return { content: out.content, stop_reason: out.stop_reason, cost, day: { c: (used.c || 0) + cost, n: (used.n || 0) + 1 }, month: { c: (mused.c || 0) + cost, n: (mused.n || 0) + 1 }, perDay, perMonth };
-});
+};
+exports.aiAsk = onCall({ region: REGION, secrets: [KEY], timeoutSeconds: 120, memory: "256MiB" }, (req) => tenCall(req, () => aiAsk_(req), false));
 
 /* ---------- Team Chat translation (any active staff — translation only, no other AI) ---------- */
-exports.chTrans = onCall({ region: REGION, secrets: [KEY], timeoutSeconds: 60 }, async (req) => { await sch();
+const chTrans_ = async (req) => { await sch();
   if (!req.auth) throw new HttpsError("unauthenticated", "Sign in first.");
   const sd = await db.doc(`staff/${req.auth.uid}`).get();
   if (!sd.exists || sd.data().status !== "active") throw new HttpsError("permission-denied", "No staff account.");
@@ -113,7 +144,8 @@ exports.chTrans = onCall({ region: REGION, secrets: [KEY], timeoutSeconds: 60 },
   const u = out.usage || {}, cost = ((u.input_tokens || 0) * 1 + (u.output_tokens || 0) * 5) / 1e6, inc = admin.firestore.FieldValue.increment;
   await Promise.all([db.doc(`aiuse/${dayKey()}`).set({ c: inc(cost), n: inc(1) }, { merge: true }), mref.set({ c: (mused.c || 0) + cost, n: (mused.n || 0) + 1 }), db.doc("aiuse/total").set({ c: inc(cost), n: inc(1) }, { merge: true })]);
   return { text: (out.content || []).filter((b) => b.type === "text").map((b) => b.text).join("").trim() };
-});
+};
+exports.chTrans = onCall({ region: REGION, secrets: [KEY], timeoutSeconds: 60 }, (req) => tenCall(req, () => chTrans_(req), false));
 
 /* ---------- phone notifications for Team Chat ---------- */
 async function pushTo(uids, data) {
@@ -132,7 +164,7 @@ async function pushTo(uids, data) {
 const nameOf = async (u) => { if (u === "kickly") return (await sch()).hub; const d = await db.doc(`staff/${u}`).get(); return d.exists ? d.data().name || "Someone" : "Someone"; };
 const body = (m) => (m.x || ((m.a || []).length ? "📎 " + m.a.map((f) => f.n).join(", ") : "")).slice(0, 180);
 
-exports.pushChannel = onDocumentCreated({ document: "chatch/{c}/msgs/{m}", region: REGION }, async (ev) => { await sch();
+const pushChannel_ = async (ev) => { await sch();
   const m = ev.data && ev.data.data(); if (!m || m.del) return;
   const who = new Set([...(m.mt || []), ...(m.q && m.q.u ? [m.q.u] : [])]); who.delete(m.u);
   if (!who.size) return;
@@ -140,16 +172,20 @@ exports.pushChannel = onDocumentCreated({ document: "chatch/{c}/msgs/{m}", regio
   if (Array.isArray(mem) && mem.length) [...who].forEach((u) => { if (!mem.includes(u)) who.delete(u); });
   if (!who.size) return;
   await pushTo([...who], { title: `${await nameOf(m.u)} in #${ch}`, body: body(m), k: "c_" + ev.params.c });
-});
+};
+exports.pushChannel = onDocumentCreated({ document: "chatch/{c}/msgs/{m}", region: REGION }, (ev) => inTen("", () => pushChannel_(ev)));
+exports.pushChannelT = onDocumentCreated({ document: "schools/{sid}/chatch/{c}/msgs/{m}", region: REGION }, (ev) => inTen(`schools/${ev.params.sid}/`, () => pushChannel_(ev)));
 
-exports.pushDM = onDocumentCreated({ document: "dmconv/{c}/msgs/{m}", region: REGION }, async (ev) => { await sch();
+const pushDM_ = async (ev) => { await sch();
   const m = ev.data && ev.data.data(); if (!m || m.del) return;
   const c = await db.doc(`dmconv/${ev.params.c}`).get(); if (!c.exists) return;
   const who = Object.keys(c.data().mm || {}).filter((u) => u !== m.u);
   await pushTo(who, { title: await nameOf(m.u), body: body(m), k: "d_" + ev.params.c });
-});
+};
+exports.pushDM = onDocumentCreated({ document: "dmconv/{c}/msgs/{m}", region: REGION }, (ev) => inTen("", () => pushDM_(ev)));
+exports.pushDMT = onDocumentCreated({ document: "schools/{sid}/dmconv/{c}/msgs/{m}", region: REGION }, (ev) => inTen(`schools/${ev.params.sid}/`, () => pushDM_(ev)));
 
-exports.pushTask = onDocumentWritten({ document: "stasks/{id}", region: REGION }, async (ev) => { await sch();
+const pushTask_ = async (ev) => { await sch();
   const a = ev.data && ev.data.after && ev.data.after.exists ? ev.data.after.data() : null; if (!a) return;
   const b = ev.data.before && ev.data.before.exists ? ev.data.before.data() : null;
   let t, pt = null; try { t = JSON.parse(a.j); if (b) pt = JSON.parse(b.j); } catch (e) { return; }
@@ -159,22 +195,26 @@ exports.pushTask = onDocumentWritten({ document: "stasks/{id}", region: REGION }
   who = who.filter((u) => u && u !== a.by); if (!who.length) return;
   const due = t.due ? " · due " + new Date(t.due + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "";
   await pushTo(who, { title: `New task from ${a.by ? await nameOf(a.by) : "Kickly"}`, body: (t.t || "").slice(0, 160) + due, k: "h:aone" });
-});
+};
+exports.pushTask = onDocumentWritten({ document: "stasks/{id}", region: REGION }, (ev) => inTen("", () => pushTask_(ev)));
+exports.pushTaskT = onDocumentWritten({ document: "schools/{sid}/stasks/{id}", region: REGION }, (ev) => inTen(`schools/${ev.params.sid}/`, () => pushTask_(ev)));
 
-exports.pushTest = onCall({ region: REGION }, async (req) => { await sch();
+const pushTest_ = async (req) => { await sch();
   if (!req.auth) throw new HttpsError("unauthenticated", "Please sign in.");
   const d = await db.doc(`pushtok/${req.auth.uid}`).get();
   const n = d.exists ? (d.data().tokens || []).length : 0;
   if (!n) return { ok: false, devices: 0 };
   await pushTo([req.auth.uid], { title: "Kickly 🔔", body: "Test alert — phone notifications are working!", k: "h:chat" });
   return { ok: true, devices: n };
-});
+};
+exports.pushTest = onCall({ region: REGION }, (req) => tenCall(req, () => pushTest_(req), false));
 
 /* ---- School profile (Kickly → Setup → School profile, saved in config/main) ---- */
 const SCH0 = { name: "Alpha Martial Arts", short: "Alpha", phone: "(925) 895-9337", email: "info@amatkdo.com", street: "1919 2nd St", city: "Livermore", state: "CA", zip: "94550", web: "https://www.alphataekwondo.com", tag: "The Best Leaders", logo: "logo.png", hub: "Staff Hub" };
 const SCHG = { name: "Your School", short: "Your School", phone: "", email: "", street: "", city: "", state: "", zip: "", web: "", tag: "", logo: "logo.png", hub: "Staff Hub" };
-let SC = Object.assign({}, SCH0), SCT = 0;
-async function sch() { if (Date.now() - SCT < 300000) return SC; SCT = Date.now(); try { const cf = await cfgOf(), c = cf.school || {}; const o = Object.assign({}, cf.school === undefined && !cf.starter ? SCH0 : SCHG); for (const k in c) if (c[k] !== "" && c[k] != null) o[k] = c[k]; SC = o; } catch (e) {} return SC; }
+const SCC = {}; /* school profile cache per school */
+const SC = new Proxy({}, { get: (_, k) => ((SCC[TEN()] || {}).o || (TEN() ? SCHG : SCH0))[k] });
+async function sch() { const t = TEN(), c0 = SCC[t]; if (c0 && Date.now() - c0.at < 300000) return c0.o; SCC[t] = { at: Date.now(), o: (c0 && c0.o) || (t ? SCHG : SCH0) }; try { const cf = await cfgOf(), c = cf.school || {}; const o = Object.assign({}, !t && cf.school === undefined && !cf.starter ? SCH0 : SCHG); for (const k in c) if (c[k] !== "" && c[k] != null) o[k] = c[k]; SCC[t].o = o; } catch (e) {} return SCC[t].o; }
 const SV = () => ({ school_name: SC.name, school_short: SC.short, school_phone: SC.phone, school_email: SC.email, school_city: SC.city });
 const tokV = (v, k) => (v[k] != null ? v[k] : SV()[k]);
 const schAddr = () => [SC.street, SC.city].filter(Boolean).join(", ");
@@ -189,7 +229,7 @@ const esc = (x) => String(x || "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<
 const shell = (inner) => `<div style="background:#f4f5f7;padding:24px 12px;font-family:Arial,Helvetica,sans-serif"><div style="max-width:600px;margin:0 auto;background:#fff;border-radius:12px;overflow:hidden"><div style="background:#0d0d0f;padding:16px 24px;text-align:center"><img src="${esc(LOGO())}" alt="${esc(SC.name)}" width="56" height="56" style="border-radius:50%;background:#fff"></div><div style="padding:24px;color:#121318;font-size:15px;line-height:1.6">${inner}</div><div style="padding:16px 24px;border-top:1px solid #e4e6eb;color:#646a78;font-size:12px;text-align:center">${esc([SC.name, schFull(), SC.phone, SC.email].filter(Boolean).join(" · "))}</div></div></div>`;
 const btn = (url, label) => `<p style="text-align:center;margin:22px 0"><a href="${url}" style="background:#121318;color:#fff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:bold;display:inline-block">${label}</a></p>`;
 const when = (b) => `<p style="font-size:17px"><b>${dLong(b.date)}</b><br>${t12(b.start)} – ${t12(b.end)}<br><span style="color:#646a78">${esc(SC.name)} · ${esc(schAddr())}</span></p>`;
-async function mailOut(id, to, subject, inner) { if (!to) return; await sch(); await db.doc(`outbox/${id}`).set({ to, replyTo: SC.email, message: { subject, html: shell(inner) }, by: "system", at: new Date().toISOString() }); }
+async function mailOut(id, to, subject, inner) { if (!to) return; await sch(); await db.doc(`outbox/${id}`).set({ to, replyTo: SC.email, message: { subject, html: shell(inner) }, by: "system", sid: SIDOF(), at: new Date().toISOString() }); }
 async function deskStaff() { const q = await db.collection("staff").where("status", "==", "active").get(); return q.docs.filter((d) => ["owner", "manager", "desk"].includes(d.data().role)).map((d) => d.id); }
 const first = (n) => esc(String(n || "").trim().split(/\s+/)[0] || "there");
 
@@ -219,25 +259,29 @@ function bnOf(types, b, k) { const t = types.find((x) => x.id === b.type) || { l
 function bnVars(b, t) { return { student_name: b.kid, student_first: firstName(b.kid), parent_name: firstName(b.parent) || "there", event_name: b.tname, event_date: dLong(b.date), event_time: t12(b.start) + " – " + t12(b.end), location: SC.name + ", " + schAddr(), event_description: subT((t && t.desc) || "", {}) }; }
 const fillH = (s, v) => String(s || "").replace(/\{(\w+)\}/g, (m, k) => (tokV(v, k) != null ? esc(tokV(v, k)) : m));
 async function bnSend(key, b, id, k, types) { const { t, n } = bnOf(types, b, k); if ((k === "rem" || k === "follow") && !n.on) return; const v = bnVars(b, t);
-  const foot = k === "cancel" ? btn(SITE + "#bk-" + b.type, "Book a new time") : btn(SITE + "#bm-" + id, "Change or cancel");
+  const foot = k === "cancel" ? btn(SITE + SQ() + "#bk-" + b.type, "Book a new time") : btn(SITE + SQ() + "#bm-" + id, "Change or cancel");
   await mailOut(key, b.email, subT(n.sub, v), fillH(n.body, v) + foot); }
 
-exports.bookingNew = onDocumentCreated({ document: "bookings/{id}", region: REGION }, async (ev) => { await sch();
+const bookingNew_ = async (ev) => { await sch();
   const b = ev.data && ev.data.data(); if (!b || b.status !== "booked") return; const id = ev.params.id;
   await bnSend(`bk_${id}`, b, id, "conf", await bkTypes());
   await pushTo(await deskStaff(), { title: `📅 New booking · ${b.tname}`, body: `${b.kid} · ${new Date(b.date + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })} ${t12(b.start)}`, k: "h:booking" });
-});
+};
+exports.bookingNew = onDocumentCreated({ document: "bookings/{id}", region: REGION }, (ev) => inTen("", () => bookingNew_(ev)));
+exports.bookingNewT = onDocumentCreated({ document: "schools/{sid}/bookings/{id}", region: REGION }, (ev) => inTen(`schools/${ev.params.sid}/`, () => bookingNew_(ev)));
 
-exports.bookingChange = onDocumentWritten({ document: "bookings/{id}", region: REGION }, async (ev) => { await sch();
+const bookingChange_ = async (ev) => { await sch();
   const a = ev.data.after.exists ? ev.data.after.data() : null, b = ev.data.before.exists ? ev.data.before.data() : null;
   if (!a || !b || b.status !== "booked" || a.status !== "cancelled") return; const id = ev.params.id;
   const moved = a.cBy === "family (rescheduled)", byFam = String(a.cBy || "").startsWith("family");
   if (!moved) await bnSend(`bkx_${id}`, a, id, "cancel", await bkTypes());
   if (byFam) await pushTo(await deskStaff(), { title: moved ? `📅 Booking moved · ${a.tname}` : `📅 Booking cancelled · ${a.tname}`, body: `${a.kid} · was ${t12(a.start)} on ${new Date(a.date + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" })}`, k: "h:booking" });
-});
+};
+exports.bookingChange = onDocumentWritten({ document: "bookings/{id}", region: REGION }, (ev) => inTen("", () => bookingChange_(ev)));
+exports.bookingChangeT = onDocumentWritten({ document: "schools/{sid}/bookings/{id}", region: REGION }, (ev) => inTen(`schools/${ev.params.sid}/`, () => bookingChange_(ev)));
 
 const { onSchedule } = require("firebase-functions/v2/scheduler");
-exports.bookingRemind = onSchedule({ schedule: "every 15 minutes", timeZone: "America/Los_Angeles", region: REGION, timeoutSeconds: 120 }, async () => { await sch();
+const bookingRemind_ = async () => { await sch();
   const now = laNow(), today = ymdOf(now), types = await bkTypes();
   const q = await db.collection("bookings").where("date", ">=", addD(today, -1)).where("date", "<=", addD(today, 4)).get();
   const at = (d, hm) => { const [h, m] = hm.split(":").map(Number); const x = new Date(d + "T00:00:00"); x.setHours(h, m, 0, 0); return x; };
@@ -248,20 +292,23 @@ exports.bookingRemind = onSchedule({ schedule: "every 15 minutes", timeZone: "Am
     const { n: fol } = bnOf(types, b, "follow"), since = (now - en) / 36e5;
     if (fol.on && since >= (+fol.hours || 1) && since < (+fol.hours || 1) + 12 && (await once(`bkf_${d.id}`))) await bnSend(`bkf_${d.id}`, b, d.id, "follow", types);
   }
-});
+};
+exports.bookingRemind = onSchedule({ schedule: "every 15 minutes", timeZone: "America/Los_Angeles", region: REGION, timeoutSeconds: 120 }, () => perTen(() => bookingRemind_()));
 
-exports.autoInquiry = onDocumentCreated({ document: "submissions/{id}", region: REGION }, async (ev) => { await sch();
+const autoInquiry_ = async (ev) => { await sch();
   let sub; try { sub = JSON.parse(ev.data.data().j); } catch (e) { return; }
   const a = await getAuto("inquiry"); if (!a || !a.on) return;
   let f; try { f = JSON.parse((await db.doc(`forms/${sub.formId}`).get()).data().j); } catch (e) { return; }
   if (!f || !f.toLead || f.kind === "fam") return;
   const val = (pred) => { const q = (f.fields || []).find(pred); return q ? (sub.vals || {})[q.id] || "" : ""; };
   const email = val((q) => q.type === "email"); if (!email) return;
-  const v = { first_name: firstName(val((q) => q.type === "name")), parent_name: firstName(val((q) => /parent|guardian/i.test(q.label))) || "there", trial_link: SITE + "#bk-trial" };
+  const v = { first_name: firstName(val((q) => q.type === "name")), parent_name: firstName(val((q) => /parent|guardian/i.test(q.label))) || "there", trial_link: SITE + SQ() + "#bk-trial" };
   if (await once(`inq_${ev.params.id}`)) await mailOut(`inq_${ev.params.id}`, email, subT(a.sub, v), bodyHTML(a.body, v));
-});
+};
+exports.autoInquiry = onDocumentCreated({ document: "submissions/{id}", region: REGION }, (ev) => inTen("", () => autoInquiry_(ev)));
+exports.autoInquiryT = onDocumentCreated({ document: "schools/{sid}/submissions/{id}", region: REGION }, (ev) => inTen(`schools/${ev.params.sid}/`, () => autoInquiry_(ev)));
 
-exports.autoRun = onSchedule({ schedule: "every 1 hours", timeZone: "America/Los_Angeles", region: REGION, timeoutSeconds: 300 }, async () => { await sch();
+const autoRun_ = async () => { await sch();
   const now = laNow(), hour = now.getHours(), today = ymdOf(now), yest = addD(today, -1);
   const autos = {}; (await readCol("autos")).forEach((a) => { if (a && a.id) autos[a.id] = a; });
   const due = (k) => autos[k] && autos[k].on && +autos[k].hour === hour;
@@ -282,10 +329,11 @@ exports.autoRun = onSchedule({ schedule: "every 1 hours", timeZone: "America/Los
     for (const s of S) { const lv = [last[s.id] || "", s.lastSeen || ""].sort().pop().slice(0, 10); if (s.status === "active" && lv && lv <= lim && lv > old && (s.joined || "") <= lim) await send("absent", `absent_${s.id}_${lv}`, s.email, Object.assign(V(s), { days: String(n) })); }
   }
   if (due("trial_after")) for (const l of await readCol("leads")) if (l && l.email && (l.trial || "").slice(0, 10) === yest && !["Enrolled", "Lost"].includes(l.status) && (l.visits || []).some((v) => (v.ts || "").slice(0, 10) === yest)) await send("trial_after", `tafter_${l.id}_${yest}`, l.email, { first_name: l.first || "", parent_name: firstName(l.parent) || "there" });
-});
+};
+exports.autoRun = onSchedule({ schedule: "every 1 hours", timeZone: "America/Los_Angeles", region: REGION, timeoutSeconds: 300 }, () => perTen(() => autoRun_()));
 
 /* Family Portal: link a signed-in parent to their family using the invite code (server checks everything) */
-exports.portalClaim = onCall({ region: REGION }, async (req) => { await sch();
+const portalClaim_ = async (req) => { await sch();
   if (!req.auth) throw new HttpsError("unauthenticated", "Please sign in first.");
   const tk = String((req.data || {}).tk || ""); if (!/^[\w-]{10,80}$/.test(tk)) throw new HttpsError("invalid-argument", "Bad invite.");
   const ref = db.doc(`pinv/${tk}`), s = await ref.get(); if (!s.exists) throw new HttpsError("not-found", "This invite link is not valid.");
@@ -293,10 +341,11 @@ exports.portalClaim = onCall({ region: REGION }, async (req) => { await sch();
   if (v.used && v.usedBy !== req.auth.uid) throw new HttpsError("failed-precondition", `This invite was already used. Please sign in, or ask ${SC.short} for a new invite.`);
   if (v.exp < Date.now()) throw new HttpsError("deadline-exceeded", `This invite expired. Please ask ${SC.short} for a new one.`);
   if (email !== v.email) throw new HttpsError("permission-denied", `Please use ${v.email} — that’s the email ${SC.short} invited.`);
-  await db.doc(`plink/${req.auth.uid}`).set({ fam: v.fam, email, tok: tk, at: Date.now(), last: Date.now() });
+  await db.doc(`plink/${req.auth.uid}`).set(Object.assign({ fam: v.fam, email, tok: tk, at: Date.now(), last: Date.now() }, SIDOF() ? { sid: SIDOF() } : {}));
   await ref.update({ used: true, usedBy: req.auth.uid });
   return { ok: true, fam: v.fam };
-});
+};
+exports.portalClaim = onCall({ region: REGION }, (req) => tenCall(req, () => portalClaim_(req), false));
 
 
 /* ================= Online payments (Stripe) =================
@@ -334,12 +383,12 @@ async function familyOf(email) { const e = String(email || "").trim().toLowerCas
 function priceLines(kids, P) { return kids.filter((k) => P.base(k)).map((k) => P.d.on ? `${k.first}: ${money(P.base(k))}/mo with bank autopay (ACH) · ${money(P.cardP(P.base(k)))}/mo by card` : `${k.first}: ${money(P.base(k))}/mo`); }
 
 /* staff: make (and optionally email) a secure setup link for a family */
-exports.payLinkMake = onCall({ region: REGION }, async (req) => { await sch();
+const payLinkMake_ = async (req) => { await sch();
   if (!(await canBill(req.auth && req.auth.uid))) throw new HttpsError("permission-denied", "Only staff with billing access can do this.");
   const email = String((req.data || {}).email || "").trim().toLowerCase(); if (!/^\S+@\S+\.\S+$/.test(email)) throw new HttpsError("invalid-argument", "This family has no email.");
   const tk = require("crypto").randomBytes(18).toString("base64url");
   await db.doc(`paylink/${tk}`).set({ fk: fkOf(email), email, exp: Date.now() + 14 * 864e5, by: req.auth.uid, at: Date.now() });
-  const url = FN + "payLink?t=" + tk;
+  const url = FN + "payLink?t=" + tk + (SIDOF() ? "&s=" + SIDOF() : "");
   if ((req.data || {}).send) {
     const kids = await familyOf(email), P = priceFns(await cfgOf()), lines = priceLines(kids, P), due = String((req.data || {}).due || "");
     await mailOut("paylink_" + tk, email, `Action needed: set up your payment method for ${SC.name}`,
@@ -350,10 +399,11 @@ exports.payLinkMake = onCall({ region: REGION }, async (req) => { await sch();
       `<p style="color:#646a78;font-size:13px">Your card or bank details go directly to our payment partner, Stripe. ${esc(SC.short)} never sees or stores your full card or account number. This link works for 14 days.</p><p>Questions? Reply to this email or call ${esc(SC.phone)}.</p><p>Thank you!<br>${esc(SC.name)}</p>`);
   }
   return { url };
-});
+};
+exports.payLinkMake = onCall({ region: REGION }, (req) => tenCall(req, () => payLinkMake_(req), true));
 
 /* family taps the link → Stripe's secure page (card or bank) */
-exports.payLink = onRequest({ region: REGION, secrets: [STRIPE_SECRET] }, async (req, res) => { await sch();
+const payLink_ = async (req, res) => { await sch();
   try {
     const tk = String(req.query.t || ""); const L = tk && (await db.doc(`paylink/${tk}`).get());
     if (!L || !L.exists || L.data().exp < Date.now()) { res.status(410).send(`<meta name=viewport content="width=device-width"><div style="font-family:Arial;max-width:420px;margin:60px auto;text-align:center"><h2>This link has expired</h2><p>Please ask ${esc(SC.name)} for a new one: ${esc(SC.phone)}</p></div>`); return; }
@@ -367,12 +417,13 @@ exports.payLink = onRequest({ region: REGION, secrets: [STRIPE_SECRET] }, async 
       custom_text: lines.length ? { submit: { message: lines.join("\n").slice(0, 1150) } } : undefined });
     res.redirect(303, ses.url);
   } catch (e) { console.error(e); res.status(500).send(`Something went wrong. Please call ${SC.name} at ${SC.phone}.`); }
-});
+};
+exports.payLink = onRequest({ region: REGION, secrets: [STRIPE_SECRET] }, (req, res) => tenReq(req, res, () => payLink_(req, res), true));
 
 /* family taps "Pay now" in an invoice email → Stripe's secure checkout for what's still owed */
-const invPayUrl = (inv) => FN + "invPay?i=" + encodeURIComponent(inv.id) + "&k=" + encodeURIComponent(inv.pk || "");
+const invPayUrl = (inv) => FN + "invPay?i=" + encodeURIComponent(inv.id) + "&k=" + encodeURIComponent(inv.pk || "") + (SIDOF() ? "&s=" + SIDOF() : "");
 const invMsg = (t, m) => `<meta name=viewport content="width=device-width"><div style="font-family:Arial;max-width:420px;margin:60px auto;text-align:center;color:#121318"><img src="${esc(LOGO())}" width="72" height="72" style="border-radius:50%"><h2>${t}</h2><p style="color:#555b66">${m}</p><p style="color:#555b66">Questions? Call ${esc(SC.phone)}.</p></div>`;
-exports.invPay = onRequest({ region: REGION, secrets: [STRIPE_SECRET] }, async (req, res) => { await sch();
+const invPay_ = async (req, res) => { await sch();
   try {
     const id = String(req.query.i || ""), k = String(req.query.k || "");
     const d = id && k && (await db.doc(`invoices/${id}`).get()); if (!d || !d.exists) { res.status(404).send(invMsg("Invoice not found", "This link doesn’t match an invoice.")); return; }
@@ -394,10 +445,11 @@ exports.invPay = onRequest({ region: REGION, secrets: [STRIPE_SECRET] }, async (
       success_url: SITE + "paydone.html?paid=" + inv.no, cancel_url: SITE + "paydone.html?pc=1", metadata: { inv: inv.id } });
     res.redirect(303, ses.url);
   } catch (e) { console.error(e); res.status(500).send(invMsg("Something went wrong", "We couldn’t open the payment page.") + `<p style="font-family:Arial;text-align:center;color:#9aa0aa;font-size:12px">${esc(String((e && e.message) || "").slice(0, 160))}</p>`); }
-});
+};
+exports.invPay = onRequest({ region: REGION, secrets: [STRIPE_SECRET] }, (req, res) => tenReq(req, res, () => invPay_(req, res), true));
 
 /* Stripe tells us what happened */
-exports.stripeHook = onRequest({ region: REGION, secrets: [STRIPE_SECRET, STRIPE_WHSEC] }, async (req, res) => { await sch();
+const stripeHook_ = async (req, res) => { await sch();
   let ev; const st = stripeOf();
   try { ev = st.webhooks.constructEvent(req.rawBody, req.headers["stripe-signature"], STRIPE_WHSEC.value()); } catch (e) { res.status(400).send("bad signature"); return; }
   try {
@@ -432,10 +484,11 @@ exports.stripeHook = onRequest({ region: REGION, secrets: [STRIPE_SECRET, STRIPE
     }
     res.json({ ok: true });
   } catch (e) { console.error(e); res.status(500).send("error"); }
-});
+};
+exports.stripeHook = onRequest({ region: REGION, secrets: [STRIPE_SECRET, STRIPE_WHSEC] }, (req, res) => tenReq(req, res, () => stripeHook_(req, res), true));
 
 /* one-time charge to the card / bank on file (staff with billing access) */
-exports.payCharge = onCall({ region: REGION, secrets: [STRIPE_SECRET] }, async (req) => { await sch();
+const payCharge_ = async (req) => { await sch();
   if (!(await canBill(req.auth && req.auth.uid))) throw new HttpsError("permission-denied", "Only staff with billing access can do this.");
   const d = req.data || {}, amt = Math.round((+d.amount || 0) * 100), email = String(d.email || "").trim().toLowerCase();
   if (amt < 50) throw new HttpsError("invalid-argument", "The amount is too small.");
@@ -446,10 +499,11 @@ exports.payCharge = onCall({ region: REGION, secrets: [STRIPE_SECRET] }, async (
       description: String(d.note || SC.name).slice(0, 200), metadata: { sid: String(d.sid || ""), fk, inv: String(d.inv || ""), note: String(d.note || "").slice(0, 200), name: String(d.name || "").slice(0, 80), label: pmLabel(pc.pm) } }, { idempotencyKey: "one_" + String(d.key || "") });
     return { status: pi.status };
   } catch (e) { throw new HttpsError("aborted", (e && e.message) || "The payment didn’t go through."); }
-});
+};
+exports.payCharge = onCall({ region: REGION, secrets: [STRIPE_SECRET] }, (req) => tenCall(req, () => payCharge_(req), true));
 
 /* monthly tuition autopay (only students with Autopay on, from the start month, on the billing day) */
-exports.payRun = onSchedule({ schedule: "every day 07:00", timeZone: "America/Los_Angeles", region: REGION, timeoutSeconds: 540, secrets: [STRIPE_SECRET] }, async () => { await sch();
+const payRun_ = async () => { await sch();
   const cfg = await cfgOf(), pay = cfg.pay || {}; if (!pay.on) return;
   const today = todayLA(), month = today.slice(0, 7), day = +today.slice(8, 10);
   if (pay.start && month < pay.start) return; if (day < (+pay.day || 1)) return;
@@ -467,7 +521,8 @@ exports.payRun = onSchedule({ schedule: "every day 07:00", timeZone: "America/Lo
       await r.set({ status: pi.status, pi: pi.id }, { merge: true });
     } catch (e) { await r.set({ status: "failed", why: e.message }, { merge: true }); }
   }
-});
+};
+exports.payRun = onSchedule({ schedule: "every day 07:00", timeZone: "America/Los_Angeles", region: REGION, timeoutSeconds: 540, secrets: [STRIPE_SECRET] }, () => inTen("", () => payRun_()));
 
 /* ================= Recurring billing (per student) =================
    s.rec = [{id, n, amt, every:"week"|"2week"|"month"|"year", start, ends:"never"|"count"|"date", count, until, how:"auto"|"invoice", dueIn, note, paused}]
@@ -483,7 +538,7 @@ async function nextInvNo() {
     if (!n) n = (await readCol("invoices")).reduce((a, i) => Math.max(a, +i.no || 0), 1000);
     n += 1; t.set(ref, { n }); return n; });
 }
-exports.recRun = onSchedule({ schedule: "every day 06:30", timeZone: "America/Los_Angeles", region: REGION, timeoutSeconds: 540, secrets: [STRIPE_SECRET] }, async () => { await sch();
+const recRun_ = async () => { await sch();
   const cfg = await cfgOf(); if (!(cfg.rec && cfg.rec.on)) return;
   const today = todayLA(), from = ymdAdd(today, -6), P = priceFns(cfg); let st = null;
   const S = (await readCol("students")).filter((s) => s && s.status === "active" && (s.rec || []).length);
@@ -516,17 +571,19 @@ exports.recRun = onSchedule({ schedule: "every day 06:30", timeZone: "America/Lo
       } catch (e) { console.error(e); await run.set({ status: "failed", why: e.message }, { merge: true }); }
     }
   }
-});
+};
+exports.recRun = onSchedule({ schedule: "every day 06:30", timeZone: "America/Los_Angeles", region: REGION, timeoutSeconds: 540, secrets: [STRIPE_SECRET] }, () => inTen("", () => recRun_()));
 
 /* is Stripe connected? (owner/manager sees this in Memberships) */
-exports.payStatus = onCall({ region: REGION, secrets: [STRIPE_SECRET] }, async (req) => { await sch();
+const payStatus_ = async (req) => { await sch();
   if (!(await canBill(req.auth && req.auth.uid))) throw new HttpsError("permission-denied", "No access.");
   try { const a = await stripeOf().accounts.retrieve(); return { ok: true, live: !String(STRIPE_SECRET.value()).startsWith("sk_test"), name: (a.settings && a.settings.dashboard && a.settings.dashboard.display_name) || a.business_profile && a.business_profile.name || "" }; }
   catch (e) { return { ok: false, why: e.message }; }
-});
+};
+exports.payStatus = onCall({ region: REGION, secrets: [STRIPE_SECRET] }, (req) => tenCall(req, () => payStatus_(req), true));
 
 /* staff removes a saved card or bank (detached in Stripe too) */
-exports.payRemove = onCall({ region: REGION, secrets: [STRIPE_SECRET] }, async (req) => { await sch();
+const payRemove_ = async (req) => { await sch();
   if (!(await canBill(req.auth && req.auth.uid))) throw new HttpsError("permission-denied", "No access.");
   const email = String((req.data && req.data.email) || "").trim().toLowerCase(); if (!email) throw new HttpsError("invalid-argument", "No email.");
   const fk = fkOf(email), pc = await pcGet(fk); if (!pc) return { ok: true };
@@ -535,10 +592,11 @@ exports.payRemove = onCall({ region: REGION, secrets: [STRIPE_SECRET] }, async (
   if (pc.cus) { try { await st.customers.update(pc.cus, { invoice_settings: { default_payment_method: "" } }); } catch (e) {} }
   await pcSet(fk, { pm: null, pend: null, status: "", fail: "" });
   return { ok: true };
-});
+};
+exports.payRemove = onCall({ region: REGION, secrets: [STRIPE_SECRET] }, (req) => tenCall(req, () => payRemove_(req), true));
 
 /* family portal: signed-in parent gets their own setup link */
-exports.portalPayLink = onCall({ region: REGION }, async (req) => { await sch();
+const portalPayLink_ = async (req) => { await sch();
   if (!req.auth) throw new HttpsError("unauthenticated", "Please sign in first.");
   const pl = await db.doc(`plink/${req.auth.uid}`).get(); if (!pl.exists) throw new HttpsError("permission-denied", "No family linked.");
   const fam = await db.doc(`fam/${pl.data().fam}`).get(); if (!fam.exists) throw new HttpsError("not-found", "Family not found.");
@@ -546,14 +604,15 @@ exports.portalPayLink = onCall({ region: REGION }, async (req) => { await sch();
   const use = emails.includes(email) ? email : emails[0]; if (!use) throw new HttpsError("failed-precondition", "No email on file.");
   const tk = require("crypto").randomBytes(18).toString("base64url");
   await db.doc(`paylink/${tk}`).set({ fk: fkOf(use), email: use, exp: Date.now() + 864e5, by: "portal:" + req.auth.uid, at: Date.now() });
-  return { url: FN + "payLink?t=" + tk };
-});
+  return { url: FN + "payLink?t=" + tk + (SIDOF() ? "&s=" + SIDOF() : "") };
+};
+exports.portalPayLink = onCall({ region: REGION }, (req) => tenCall(req, () => portalPayLink_(req), true));
 
 /* ================= Inbox: info@ Gmail inside Kickly =================
    Keyless: the functions' own service account signs a JWT (IAM signJwt) and Google Workspace
    domain-wide delegation lets it act as the mailbox. Nothing from Gmail is stored in Firestore. */
 const MAIL_SA = "kickly-mail@ama-hub-6f6fc.iam.gserviceaccount.com", MAILBOX = "info@amatkdo.com", GSCOPE = "https://www.googleapis.com/auth/gmail.modify";
-const { AsyncLocalStorage } = require("node:async_hooks"), MBX = new AsyncLocalStorage();
+const MBX = new AsyncLocalStorage();
 const curBox = () => (MBX.getStore() || {}).box || MAILBOX;
 let GTOK = {};
 async function mbWrap(req, fn) {
@@ -618,7 +677,7 @@ const cleanHtml = (h) => String(h || "").replace(/<(script|iframe|object|embed|f
 const msgOut = (m, mine) => { const p = partsOf(m.payload); const full = p.text ? tidy(p.text) : htmlText(p.html); const body = cutQuote(full) || full.slice(0, 4000); const html = p.html && p.html.length < 200000 ? cleanHtml(p.html) : "";
   return { id: m.id, from: hdr(m, "From"), fromN: nameOfAddr(hdr(m, "From")), to: hdr(m, "To"), cc: hdr(m, "Cc"), date: +m.internalDate || 0, body: body.slice(0, 20000), html, quoted: full.length > body.length + 20, att: p.att, mine: addrs(hdr(m, "From")).includes(mine), mid: hdr(m, "Message-ID") || hdr(m, "Message-Id"), unread: (m.labelIds || []).includes("UNREAD") }; };
 
-exports.mailList = onCall({ region: REGION, timeoutSeconds: 60, serviceAccount: MAIL_SA, memory: "512MiB" }, async (req) => mbWrap(req, async () => { await sch();
+const mailList_ = async (req) => mbWrap(req, async () => { await sch();
   if (!(await canInbox(req.auth && req.auth.uid))) throw new HttpsError("permission-denied", "No inbox access.");
   const d = req.data || {}, box = d.box || "inbox", famP = famMap(), unP = gm("labels/INBOX").then((x) => x.threadsUnread || 0).catch(() => 0);
   let q = String(d.q || "").slice(0, 400); const em = (d.emails || []).flatMap(addrs).slice(0, 20);
@@ -637,9 +696,10 @@ exports.mailList = onCall({ region: REGION, timeoutSeconds: 60, serviceAccount: 
   if (box === "families") out = out.filter((t) => t.fam.length);
   const unread = await unP;
   return { threads: out, next: r.nextPageToken || "", unread, box: curBox() };
-}));
+});
+exports.mailList = onCall({ region: REGION, timeoutSeconds: 60, serviceAccount: MAIL_SA, memory: "512MiB" }, (req) => tenCall(req, () => mailList_(req), true));
 
-exports.mailThread = onCall({ region: REGION, timeoutSeconds: 60, serviceAccount: MAIL_SA, memory: "512MiB" }, async (req) => mbWrap(req, async () => { await sch();
+const mailThread_ = async (req) => mbWrap(req, async () => { await sch();
   if (!(await canInbox(req.auth && req.auth.uid))) throw new HttpsError("permission-denied", "No inbox access.");
   const id = String((req.data || {}).id || ""); if (!/^[\w-]+$/.test(id)) throw new HttpsError("invalid-argument", "Bad id.");
   const [t, fams] = await Promise.all([gm(`threads/${id}?format=full`), famMap()]), M = t.messages || [];
@@ -649,10 +709,11 @@ exports.mailThread = onCall({ region: REGION, timeoutSeconds: 60, serviceAccount
   const lastIn = [...msgs].reverse().find((m) => !m.mine) || msgs[msgs.length - 1] || {};
   const lbs = [...new Set(M.flatMap((m) => m.labelIds || []))].filter((x) => /^Label_/.test(x));
   return { id, lbs, sub: hdr(M[0] || {}, "Subject") || "(no subject)", msgs, fam, replyTo: lastIn.mine ? (lastIn.to || "") : (hdr(M.find((m) => m.id === lastIn.id) || {}, "Reply-To") || lastIn.from || ""), star: M.some((m) => (m.labelIds || []).includes("STARRED")), inbox: M.some((m) => (m.labelIds || []).includes("INBOX")), gmail: `https://mail.google.com/mail/u/?authuser=${encodeURIComponent(curBox())}#all/${id}` };
-}));
+});
+exports.mailThread = onCall({ region: REGION, timeoutSeconds: 60, serviceAccount: MAIL_SA, memory: "512MiB" }, (req) => tenCall(req, () => mailThread_(req), true));
 
 const encH = (s) => /^[\x20-\x7e]*$/.test(s) ? s : "=?UTF-8?B?" + Buffer.from(s, "utf8").toString("base64") + "?=";
-exports.mailSend = onCall({ region: REGION, timeoutSeconds: 60, serviceAccount: MAIL_SA }, async (req) => mbWrap(req, async () => { await sch();
+const mailSend_ = async (req) => mbWrap(req, async () => { await sch();
   const st = await canInbox(req.auth && req.auth.uid); if (!st) throw new HttpsError("permission-denied", "No inbox access.");
   const d = req.data || {}, to = addrs(d.to).slice(0, 10), cc = addrs(d.cc).slice(0, 10), body = String(d.body || "").slice(0, 50000).trim();
   if (!to.length) throw new HttpsError("invalid-argument", "Add who it goes to."); if (!body) throw new HttpsError("invalid-argument", "Write a message.");
@@ -665,9 +726,10 @@ exports.mailSend = onCall({ region: REGION, timeoutSeconds: 60, serviceAccount: 
   const raw = H.concat(["", `--${bnd}`, "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: base64", "", Buffer.from(body, "utf8").toString("base64"), `--${bnd}`, "Content-Type: text/html; charset=UTF-8", "Content-Transfer-Encoding: base64", "", Buffer.from(html, "utf8").toString("base64"), `--${bnd}--`, ""]).join("\r\n");
   const r = await gm("messages/send", { method: "POST", body: JSON.stringify(Object.assign({ raw: b64u(raw) }, threadId ? { threadId } : {})) });
   return { ok: true, id: r.id, threadId: r.threadId, by: st.name || "" };
-}));
+});
+exports.mailSend = onCall({ region: REGION, timeoutSeconds: 60, serviceAccount: MAIL_SA }, (req) => tenCall(req, () => mailSend_(req), true));
 
-exports.mailModify = onCall({ region: REGION, serviceAccount: MAIL_SA }, async (req) => mbWrap(req, async () => { await sch();
+const mailModify_ = async (req) => mbWrap(req, async () => { await sch();
   if (!(await canInbox(req.auth && req.auth.uid))) throw new HttpsError("permission-denied", "No inbox access.");
   const d = req.data || {}, ids = (Array.isArray(d.ids) ? d.ids : [d.id]).map(String).filter((x) => /^[\w-]+$/.test(x)).slice(0, 100);
   if (!ids.length) throw new HttpsError("invalid-argument", "Bad id.");
@@ -681,10 +743,11 @@ exports.mailModify = onCall({ region: REGION, serviceAccount: MAIL_SA }, async (
     : gm(`threads/${id}/modify`, { method: "POST", body: JSON.stringify(A[d.act]) });
   for (let k = 0; k < ids.length; k += 10) await Promise.all(ids.slice(k, k + 10).map(one));
   return { ok: true };
-}));
+});
+exports.mailModify = onCall({ region: REGION, serviceAccount: MAIL_SA }, (req) => tenCall(req, () => mailModify_(req), true));
 
 /* folders = Gmail labels */
-exports.mailLabels = onCall({ region: REGION, serviceAccount: MAIL_SA }, async (req) => mbWrap(req, async () => { await sch();
+const mailLabels_ = async (req) => mbWrap(req, async () => { await sch();
   if (!(await canInbox(req.auth && req.auth.uid))) throw new HttpsError("permission-denied", "No inbox access.");
   const d = req.data || {};
   if (d.create) { const name = String(d.create).trim().slice(0, 80); if (!name) throw new HttpsError("invalid-argument", "Name the folder.");
@@ -695,9 +758,10 @@ exports.mailLabels = onCall({ region: REGION, serviceAccount: MAIL_SA }, async (
   const L = ((await gm("labels")).labels || []).filter((l) => l.type === "user");
   const C = await Promise.all(L.map((l) => gm(`labels/${l.id}`).catch(() => ({}))));
   return { labels: L.map((l, i) => ({ id: l.id, name: l.name, total: C[i].threadsTotal || 0, unread: C[i].threadsUnread || 0 })).sort((a, b) => a.name.localeCompare(b.name)) };
-}));
+});
+exports.mailLabels = onCall({ region: REGION, serviceAccount: MAIL_SA }, (req) => tenCall(req, () => mailLabels_(req), true));
 
-exports.mailDraft = onCall({ region: REGION, secrets: [KEY], timeoutSeconds: 120, serviceAccount: MAIL_SA }, async (req) => mbWrap(req, async () => { await sch();
+const mailDraft_ = async (req) => mbWrap(req, async () => { await sch();
   const st = await canInbox(req.auth && req.auth.uid); if (!st) throw new HttpsError("permission-denied", "No inbox access.");
   if (st.role !== "owner" && st.ai !== true) throw new HttpsError("permission-denied", "AI is not turned on for this account.");
   const d = req.data || {}, id = String(d.id || ""); if (!/^[\w-]+$/.test(id)) throw new HttpsError("invalid-argument", "Bad id.");
@@ -717,13 +781,14 @@ ${fam.length ? "Students in this family: " + fam.map((x) => x.n + (x.p ? ` (pare
   const u = out.usage || {}, cost = ((u.input_tokens || 0) * PRICE.in + (u.output_tokens || 0) * PRICE.out) / 1e6, inc = admin.firestore.FieldValue.increment;
   await Promise.all([dref.set({ c: inc(cost), n: inc(1) }, { merge: true }), mref.set({ c: (mused.c || 0) + cost, n: (mused.n || 0) + 1 }), db.doc("aiuse/total").set({ c: inc(cost), n: inc(1) }, { merge: true })]);
   return { text: (out.content || []).filter((x) => x.type === "text").map((x) => x.text).join("\n").trim() };
-}));
+});
+exports.mailDraft = onCall({ region: REGION, secrets: [KEY], timeoutSeconds: 120, serviceAccount: MAIL_SA }, (req) => tenCall(req, () => mailDraft_(req), true));
 
 
 /* ===== Friendly checklist reminder: 30 min before someone's shift (or usual finish time) ends, if items are still open.
    Each person's device keeps aoleft/{uid} up to date; we only read it. One reminder per person per day. ===== */
 const AOMSG = ["Get the job done 💪 You’ve got this.", "We finish what we start.", "Almost there — finish strong!", "Leaders close the loop. Just a few more."];
-exports.aoRemind = onSchedule({ schedule: "every 10 minutes", timeZone: "America/Los_Angeles", region: REGION, timeoutSeconds: 120 }, async () => { await sch();
+const aoRemind_ = async () => { await sch();
   const d = dayKey(), now = new Date().toLocaleTimeString("en-GB", { timeZone: "America/Los_Angeles", hour: "2-digit", minute: "2-digit", hour12: false });
   const mins = (t) => { const [h, m] = String(t).split(":").map(Number); return h * 60 + (m || 0); }, n = mins(now);
   const q = await db.collection("aoleft").where("d", "==", d).get();
@@ -742,10 +807,11 @@ exports.aoRemind = onSchedule({ schedule: "every 10 minutes", timeZone: "America
     await cref.collection("msgs").doc("m" + t.toString(36)).set({ u: "kickly", t, x: text, a: [], mt: [], r: {}, pin: 0, task: "", e: 0, del: 0, q: null });
     await cref.update({ last: t });
   }
-});
+};
+exports.aoRemind = onSchedule({ schedule: "every 10 minutes", timeZone: "America/Los_Angeles", region: REGION, timeoutSeconds: 120 }, () => perTen(() => aoRemind_()));
 
 /* ---------- Team Chat: scheduled messages (/🕒) and reminders (/r) — checked every minute ---------- */
-exports.chSched = onSchedule({ schedule: "every 1 minutes", timeZone: "America/Los_Angeles", region: REGION, timeoutSeconds: 120 }, async () => { await sch();
+const chSched_ = async () => { await sch();
   const q = await db.collection("chsched").where("at", "<=", Date.now()).limit(60).get();
   const blank = { a: [], r: {}, pin: 0, task: "", e: 0, del: 0, q: null };
   for (const d of q.docs) {
@@ -780,7 +846,8 @@ exports.chSched = onSchedule({ schedule: "every 1 minutes", timeZone: "America/L
       }
     } catch (e) { console.error("chSched", d.id, e.message); }
   }
-});
+};
+exports.chSched = onSchedule({ schedule: "every 1 minutes", timeZone: "America/Los_Angeles", region: REGION, timeoutSeconds: 120 }, () => perTen(() => chSched_()));
 
 /* ================= Texting (SMS) through Twilio — two-way =================
    Secrets (set once in Cloud Shell): TWILIO_SID (AC…), TWILIO_TOKEN. The sending number is in Setup (cfg.sms.from).
@@ -802,7 +869,7 @@ async function smsOut(to, x, extra) {
   const t = Date.now(); await ref.collection("msgs").add(Object.assign({ d: "out", x: body, t, sid: j.sid || "" }, extra || {}));
   await ref.set({ p: to, last: t, lastX: body.slice(0, 140), lastD: "out" }, { merge: true });
 }
-exports.smsSend = onCall({ region: REGION, secrets: [TW_SID, TW_TOKEN] }, async (req) => { await sch();
+const smsSend_ = async (req) => { await sch();
   if (!(await canInbox(req.auth && req.auth.uid))) throw new HttpsError("permission-denied", "No texting access.");
   const to = e164((req.data || {}).to), x = String((req.data || {}).x || "").trim().slice(0, 1200);
   if (!to) throw new HttpsError("invalid-argument", "That phone number doesn’t look right."); if (!x) throw new HttpsError("invalid-argument", "Type a message.");
@@ -811,13 +878,15 @@ exports.smsSend = onCall({ region: REGION, secrets: [TW_SID, TW_TOKEN] }, async 
     if (e.message === "optout") throw new HttpsError("failed-precondition", "This number replied STOP, so we can’t text it. They can text START to turn texts back on.");
     throw new HttpsError("internal", e.message); }
   return { ok: true };
-});
-exports.smsStatus = onCall({ region: REGION, secrets: [TW_SID, TW_TOKEN] }, async (req) => { await sch();
+};
+exports.smsSend = onCall({ region: REGION, secrets: [TW_SID, TW_TOKEN] }, (req) => tenCall(req, () => smsSend_(req), true));
+const smsStatus_ = async (req) => { await sch();
   if (!(await canInbox(req.auth && req.auth.uid))) throw new HttpsError("permission-denied", "No texting access.");
   const c = await smsCfg(); return { keys: twReady(), from: c.from };
-});
+};
+exports.smsStatus = onCall({ region: REGION, secrets: [TW_SID, TW_TOKEN] }, (req) => tenCall(req, () => smsStatus_(req), true));
 /* Twilio posts incoming texts here (Twilio console → phone number → "A message comes in" → this URL, HTTP POST) */
-exports.smsHook = onRequest({ region: REGION, secrets: [TW_TOKEN] }, async (req, res) => { await sch();
+const smsHook_ = async (req, res) => { await sch();
   const p = req.body || {}, url = FN + "smsHook", data = url + Object.keys(p).sort().map((k) => k + p[k]).join("");
   const sig = require("crypto").createHmac("sha1", TW_TOKEN.value()).update(Buffer.from(data, "utf-8")).digest("base64"), got = String(req.get("X-Twilio-Signature") || "");
   if (got.length !== sig.length || !require("crypto").timingSafeEqual(Buffer.from(got), Buffer.from(sig))) { res.status(403).send("Forbidden"); return; }
@@ -834,9 +903,10 @@ exports.smsHook = onRequest({ region: REGION, secrets: [TW_TOKEN] }, async (req,
       await pushTo(ids, { title: "New text 💬", body: txt.slice(0, 140), k: "h:messages" }); } catch (e) {}
   }
   res.type("text/xml").send("<Response></Response>");
-});
+};
+exports.smsHook = onRequest({ region: REGION, secrets: [TW_TOKEN] }, (req, res) => tenReq(req, res, () => smsHook_(req, res), true));
 /* Trial class reminders by text (Setup → Texting). Never between 8 PM and 8 AM. */
-exports.smsTrial = onSchedule({ schedule: "every 15 minutes", timeZone: "America/Los_Angeles", region: REGION, timeoutSeconds: 120, secrets: [TW_SID, TW_TOKEN] }, async () => { await sch();
+const smsTrial_ = async () => { await sch();
   const c = await smsCfg(); if (!c.from || !c.trial.on || !twReady()) return;
   const now = laNow(), hr = now.getHours(); if (hr < 8 || hr >= 20) return;
   const H = (c.trial.hours || []).map(Number).filter((h) => h > 0).sort((a, b) => a - b), today = ymdOf(now);
@@ -850,7 +920,8 @@ exports.smsTrial = onSchedule({ schedule: "every 15 minutes", timeZone: "America
         try { await smsOut(e164(l.phone), String(c.trial.body || SMS_TRIAL_DEF).replace(/\{(\w+)\}/g, (m, k) => (tokV(v, k) != null ? tokV(v, k) : m)), { auto: "trial", lid: l.id }); } catch (e) { console.warn("smsTrial", l.id, e.message); } }
       break; }
   }
-});
+};
+exports.smsTrial = onSchedule({ schedule: "every 15 minutes", timeZone: "America/Los_Angeles", region: REGION, timeoutSeconds: 120, secrets: [TW_SID, TW_TOKEN] }, () => inTen("", () => smsTrial_()));
 
 /* ================= Family portal phone notifications (free) =================
    Parents turn them on in the portal (ppush/{uid}: tokens + fam). Staff who can use Communication send a short notice. */
@@ -869,7 +940,7 @@ async function famPush(fids, title, body) {
   await Promise.all(Object.entries(bad).map(([u, ts]) => db.doc(`ppush/${u}`).update({ tokens: admin.firestore.FieldValue.arrayRemove(...ts) }).catch(() => {})));
   return { fams: famsHit.size, devices: sent };
 }
-exports.famNotify = onCall({ region: REGION }, async (req) => { await sch();
+const famNotify_ = async (req) => { await sch();
   const uid = req.auth && req.auth.uid; if (!uid) throw new HttpsError("unauthenticated", "Sign in first.");
   const sd = await db.doc(`staff/${uid}`).get(), s = sd.exists ? sd.data() : null;
   const ok = s && s.status === "active" && (s.role === "owner" || s.role === "manager" || (s.acc && !s.acc.jr && s.acc.role === s.role && Array.isArray(s.acc.v) && s.acc.v.includes("messages")));
@@ -877,4 +948,5 @@ exports.famNotify = onCall({ region: REGION }, async (req) => { await sch();
   const d = req.data || {}, title = String(d.title || SC.name).trim(), body = String(d.body || "").trim();
   if (!body) throw new HttpsError("invalid-argument", "Type the notice.");
   return await famPush(Array.isArray(d.fids) ? d.fids.slice(0, 2000) : [], title, body);
-});
+};
+exports.famNotify = onCall({ region: REGION }, (req) => tenCall(req, () => famNotify_(req), false));
