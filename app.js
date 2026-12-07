@@ -457,10 +457,10 @@ function navSideHTML(){const u=tcMe(),ns=myNextShift(u),t=today(),W=TEAM().filte
   <div class="nsc"><span>👥 Working today</span>${W.length?W.map(z=>`<div class="nsw"><i class="${tcOpen(z.m.id)?"on":""}"></i>${esc(z.m.name||z.m.email)}${z.L[0]?`<small>${t12(z.L[0].start)}</small>`:""}</div>`).join(""):"<small>No one scheduled</small>"}</div></div>`}
 P.tabSc_old=d=>{if(d.t==="chat"){if(view!=="chat")location.hash="#chat";return}AO.tab=d.t;if(view!=="aone")location.hash="#aone";else{render();scrollTo(0,0)}};
 function tabHi(){if(!shortNav())return;const ns=document.querySelector("#nav .nside");if(ns){const h=navSideHTML();if(ns.outerHTML!==h)ns.outerHTML=h}}
-function buildNav(){try{logoPaint()}catch(e){}try{const m=me();ACCK=m?accOf(m).v.join(","):""}catch(e){}const ok=v=>can(v)&&v!=="timeclock",p=navP(),all=VIEWS.map(v=>v[0]).filter(k=>k!=="account"&&ok(k)),fav=p.fav.filter(k=>all.includes(k)),hide=new Set(p.hide);
+function buildNav(){try{logoPaint()}catch(e){}const m0=me();try{const m=me();ACCK=m?accOf(m).v.join(","):""}catch(e){}const ok=v=>can(v)&&v!=="timeclock",p=navP(),all=VIEWS.map(v=>v[0]).filter(k=>k!=="account"&&ok(k)),fav=p.fav.filter(k=>all.includes(k)),hide=new Set(p.hide);
   const grouped=new Set(NAVG.flatMap(g=>g[1])),groups=NAVG.map(([g,ks])=>[g,ks.filter(k=>all.includes(k))]).concat([["More",all.filter(k=>!grouped.has(k))]]).filter(g=>g[1].length);
   const item=(k,f)=>`<a href="#${k}" data-v="${k}"${f?` draggable="true" data-fav="${k}"`:""}>${ico(k)}<span>${vLabel(k)}</span><button class="nstar${f?" on":""}" data-a="navFav" data-k="${k}" aria-label="${f?"Remove from":"Add to"} favorites" title="${f?"Unpin":"Pin to favorites"}">★</button></a>`;
-  $("#nav").innerHTML=(fav.length?`<div class="ngrp nfav"><div class="ngh fav" data-drop="fav">★ Favorites</div>${fav.map(k=>item(k,true)).join("")}</div>`:"")+
+  $("#nav").innerHTML=((!CLOUD||m0)&&!isKiosk()?`<button class="nqs" data-a="qsOpen" aria-label="Search">🔍<span>Search</span><kbd>${qsMac?"⌘K":"Ctrl K"}</kbd></button>`:"")+(fav.length?`<div class="ngrp nfav"><div class="ngh fav" data-drop="fav">★ Favorites</div>${fav.map(k=>item(k,true)).join("")}</div>`:"")+
     groups.map(([g,ks])=>{const L=ks.filter(k=>!fav.includes(k)&&!hide.has(k));if(!L.length)return "";const c=!!p.col[g];return `<div class="ngrp"><button class="ngh" data-a="navCol" data-g="${g}" aria-expanded="${!c}" data-drop="${fav.length?"":"fav"}">${g}<i>${c?"▸":"▾"}</i></button>${c?"":L.map(k=>item(k,false)).join("")}</div>`}).join("")+
     (shortNav()?navSideHTML():"")+`<button class="ncust" data-a="navCust">⚙︎ Customize menu</button>`;
   const tabs=(fav.length?fav:TABS.filter(ok).length?TABS.filter(ok):ALLV.filter(ok)).slice(0,4);
@@ -473,6 +473,42 @@ P.navCol=d=>{const p=navP();p.col[d.g]=!p.col[d.g];navSave(p)};
 P.navHide=d=>{const p=navP(),i=p.hide.indexOf(d.k);if(i>=0)p.hide.splice(i,1);else{p.hide.push(d.k);p.fav=p.fav.filter(x=>x!==d.k)}navSave(p);P.navCust()};
 P.navMv=d=>{const p=navP(),i=p.fav.indexOf(d.k),j=i+ +d.n;if(i<0||j<0||j>=p.fav.length)return;[p.fav[i],p.fav[j]]=[p.fav[j],p.fav[i]];navSave(p);P.navCust()};
 P.navReset=()=>{try{localStorage.removeItem(NPK())}catch(e){}buildNav();route();closeSheet();toast("Menu reset.")};
+/* ===== Quick search: sidebar button, Ctrl/⌘+K or "/" — screens, students and leads (only what this person can open) ===== */
+const QS={i:0,r:[]};
+const qsMac=/Mac|iPhone|iPad/.test(navigator.platform||"");
+const qsOk=()=>!isKiosk()&&view!=="checkin"&&view!=="timeclock"&&(!CLOUD||!!me());
+function qsFind(raw){const q=String(raw||"").toLowerCase().trim();if(!q)return [];
+  const num=/^[\d\s()+.-]+$/.test(q),dg=q.replace(/\D/g,""),lc=x=>String(x||"").toLowerCase();
+  const hit=f=>f.some(x=>lc(x).includes(q))||(num&&dg.length>=3&&f.some(x=>String(x||"").replace(/\D/g,"").includes(dg)));
+  const rank=l=>{l=lc(l);return l.startsWith(q)?0:l.split(/\s+/).some(w=>w.startsWith(q))?1:2};
+  const V=VIEWS.filter(([k])=>k!=="timeclock"&&can(k)&&(lc(vLabel(k)).includes(q)||lc(k).includes(q))).map(([k])=>({t:"v",k,l:vLabel(k)}));
+  let S=[],L=[];
+  if(can("people")){
+    S=(D.S||[]).filter(s=>hit([name(s),s.parent,s.email,s.phone])).map(s=>({t:"s",id:s.id,l:name(s),sub:[s.status,s.parent].filter(Boolean).join(" · ")}));
+    L=(D.L||[]).filter(l=>hit([name(l),l.parent,l.guardian,l.email,l.phone])).map(l=>({t:"l",id:l.id,l:name(l),sub:["Lead",l.status].filter(Boolean).join(" · ")}));
+    const by=(a,b)=>rank(a.l)-rank(b.l)||a.l.localeCompare(b.l);S.sort(by);L.sort(by)}
+  return V.slice(0,5).concat(S.slice(0,12),L.slice(0,8))}
+function qsPaint(){const box=$("#qsRes");if(!box)return;const q=($("#qsIn")||{}).value||"";
+  if(!q.trim()){box.innerHTML=`<p class="qsnone">Type a name, parent, phone, email or screen.</p>`;return}
+  if(!QS.r.length){box.innerHTML=`<p class="qsnone">No matches for “${esc(q)}”.</p>`;return}
+  const tag={v:"Screen",s:"Student",l:"Lead"};let last="";
+  box.innerHTML=QS.r.map((r,n)=>{const h=r.t!==last?`<div class="qsh">${{v:"Screens",s:"Students",l:"Leads"}[r.t]}</div>`:"";last=r.t;
+    return h+`<button class="qsr${n===QS.i?" on":""}" data-a="qsGo" data-n="${n}" role="option" aria-selected="${n===QS.i}">${r.t==="v"?ico(r.k):`<span class="qsav">${esc((r.l||"?").trim()[0]||"?")}</span>`}<span><b>${esc(r.l)}</b>${r.sub?`<small>${esc(r.sub)}</small>`:""}</span><em>${tag[r.t]}</em></button>`}).join("")}
+P.qsOpen=()=>{if(!qsOk())return;QS.i=0;QS.r=[];$("#more").classList.remove("on");
+  sheet(`<div class="qs"><div class="qsbar">🔍<input id="qsIn" data-in="qs" placeholder="Search students, leads, screens…" autocomplete="off" spellcheck="false" aria-label="Search" role="combobox" aria-controls="qsRes"><button class="btn sm" data-sx>Close</button></div><div id="qsRes" role="listbox"></div><small class="qshint">${matchMedia("(pointer:coarse)").matches?"Tap a result to open it.":"↑ ↓ to move · Enter to open · Esc to close"}</small></div>`);
+  qsPaint();setTimeout(()=>{const i=$("#qsIn");if(i)i.focus()},30)};
+IN.qs=x=>{QS.r=qsFind(x.value);QS.i=0;qsPaint()};
+P.qsGo=d=>{const r=QS.r[+d.n];if(!r)return;closeSheet();
+  if(r.t==="v"){if(view===r.k)route();else location.hash="#"+r.k}
+  else if(r.t==="s")studentPanel(r.id);else leadPanel(r.id)};
+document.addEventListener("keydown",e=>{
+  if((e.ctrlKey||e.metaKey)&&!e.altKey&&(e.key==="k"||e.key==="K")){if(!qsOk())return;e.preventDefault();P.qsOpen();return}
+  const t=e.target;
+  if(t&&t.id==="qsIn"){if(e.isComposing)return;
+    if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();if(!QS.r.length)return;QS.i=(QS.i+(e.key==="ArrowDown"?1:-1)+QS.r.length)%QS.r.length;qsPaint();const o=$("#qsRes .qsr.on");if(o)o.scrollIntoView({block:"nearest"})}
+    else if(e.key==="Enter"){e.preventDefault();P.qsGo({n:QS.i})}
+    return}
+  if(e.key==="/"&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&t&&!t.closest("input,textarea,select,[contenteditable]")&&!$("#sheet.on")&&!$("#ov.on")&&qsOk()){e.preventDefault();P.qsOpen()}});
 P.navCust=()=>{$("#more").classList.remove("on");const p=navP(),all=VIEWS.map(v=>v[0]).filter(k=>k!=="account"&&k!=="timeclock"&&can(k)),fav=p.fav.filter(k=>all.includes(k)),grouped=new Set(NAVG.flatMap(g=>g[1]));
   const groups=NAVG.map(([g,ks])=>[g,ks.filter(k=>all.includes(k))]).concat([["More",all.filter(k=>!grouped.has(k))]]).filter(g=>g[1].length);
   const row=(k,f,i)=>`<div class="ncr${p.hide.includes(k)?" off":""}">${ico(k)}<b>${vLabel(k)}</b>${f?`<button class="btn sm ghost" data-a="navMv" data-k="${k}" data-n="-1" ${i===0?"disabled":""} aria-label="Move up">↑</button><button class="btn sm ghost" data-a="navMv" data-k="${k}" data-n="1" ${i===fav.length-1?"disabled":""} aria-label="Move down">↓</button>`:""}<button class="nst${f?" on":""}" data-a="navFav" data-k="${k}" aria-pressed="${!!f}" aria-label="Favorite">★</button>${f?"":`<button class="neye" data-a="navHide" data-k="${k}" aria-pressed="${!p.hide.includes(k)}" aria-label="${p.hide.includes(k)?"Show":"Hide"}">${p.hide.includes(k)?"Hidden":"Shown"}</button>`}</div>`;
