@@ -7,12 +7,14 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 /* ===== School profile — every screen, email and page reads the dojang's details from here (Setup → School profile) ===== */
 /* which school’s space: ?s=<id> on public links and invites, or users/{uid}.sid after sign-in. "" = Alpha’s original space */
 const URLSID=(()=>{try{const x=new URLSearchParams(location.search).get("s")||"";return /^[a-z0-9][a-z0-9-]{2,39}$/.test(x)?x:""}catch(e){return ""}})();
-let TEN=URLSID?"schools/"+URLSID+"/":"";
-const SID=()=>TEN?TEN.split("/")[1]:"",SQ=()=>SID()?"?s="+SID():"";
+/* Alpha’s space is schools/alpha; links without ?s= open Alpha */
+const HOME="alpha",HOMET="schools/"+HOME+"/";
+let TEN=URLSID?"schools/"+URLSID+"/":HOMET;
+const SID=()=>TEN?TEN.split("/")[1]:"",SQ=()=>SID()&&SID()!==HOME?"?s="+SID():"";
 const ALPHA0={name:"Alpha Martial Arts",short:"Alpha",phone:"(925) 895-9337",email:"info@amatkdo.com",street:"1919 2nd St",city:"Livermore",state:"CA",zip:"94550",web:"https://www.alphataekwondo.com",tag:"The Best Leaders",logo:"logo.png",hub:"Staff Hub",tz:"America/Los_Angeles"};
 /* a new school starts blank (filled in at signup / School profile); Alpha’s older config has no school key, so it falls back to ALPHA0 */
 const SCHG={name:"Your School",short:"Your School",phone:"",email:"",street:"",city:"",state:"",zip:"",web:"",tag:"",logo:"logo.png",hub:"Staff Hub",tz:"America/Los_Angeles"};
-const SCH0B=()=>{const c=(typeof D!=="undefined"&&D&&D.cfg)||{};return !TEN&&c.school===undefined&&!c.starter?ALPHA0:SCHG};
+const SCH0B=()=>{const c=(typeof D!=="undefined"&&D&&D.cfg)||{};return SID()===HOME&&c.school===undefined&&!c.starter?ALPHA0:SCHG};
 let PUBS=null;
 const SCHL=()=>{const c=(typeof D!=="undefined"&&D&&D.cfg&&D.cfg.school)||PUBS||{},o=Object.assign({},SCH0B());for(const k in c)if(c[k]!==""&&c[k]!=null)o[k]=c[k];return o};
 const LOGO=()=>SCHL().logo||"logo.png";
@@ -4425,7 +4427,7 @@ function cloudStep(){if(CS.ready||!CS.staff)return;if(!CS.loaded.has("config")||
   CS.ready=true;migrate();setTimeout(()=>{try{chStart()}catch(e){console.warn(e)}setTimeout(()=>{try{if(me())chAutoOpen()}catch(e){}},600);try{bkStart()}catch(e){console.warn(e)}try{pcStart()}catch(e){console.warn(e)}},0);setTimeout(()=>{try{mailDue()}catch(e){}},3000);setTimeout(pushInit,2000);setTimeout(()=>{try{ptSync()}catch(e){}},8000);if(isBossRole())save();if(CS.pw){const m=me(),p=CS.pw;CS.pw=null;if(m)unlockKey(m,p).catch(()=>{})}route()}
 function stopListen(){try{chStop()}catch(e){}try{bkStop()}catch(e){}CS.unsub.forEach(u=>{try{u()}catch(e){}});CS.unsub=[];CS.base={};CS.loaded=new Set();CS.staffDocs={};CS.invites={}}
 async function tenFor(user){let us=null;try{const x=await FB.fs.getDoc(FB.fs.doc(FB.db,"users",user.uid));us=x.exists()?x.data():null}catch(e){}
-  const want=us&&us.sid?"schools/"+us.sid+"/":(isPubH(location.hash.slice(1))?TEN:"");if(want===TEN)return;TEN=want;PUBS=null;
+  const want=us&&us.sid?"schools/"+us.sid+"/":(isPubH(location.hash.slice(1))?TEN:HOMET);if(want===TEN)return;TEN=want;PUBS=null;
   try{const x=await FB.fs.getDoc(fdoc("site","school"));if(x.exists())PUBS=x.data()}catch(e){}try{logoPaint()}catch(e){}}
 async function loadUser(user){stopListen();D=emptyD();CS.ready=false;pubReset();await tenFor(user);if(isPubH(location.hash.slice(1)))loadPublic();
   let snap;try{snap=await FB.fs.getDoc(fdoc("staff",user.uid))}catch(e){snap=null}
@@ -4452,8 +4454,8 @@ function cloudBoot(){D=emptyD();gateScreen(`<h1>Kickly</h1><p class="mut">Connec
 /* cloud versions of account actions */
 if(CLOUD){
   const tkn=()=>FB.auth.currentUser;
-  const loginExtra=()=>`<p class="mut sm" style="margin:0"><a href="#" data-a="fbForgot">Forgot your password?</a></p>${!SID()?`<p class="mut sm" style="margin:0">New to Kickly? <a href="#" data-a="fbSignup">Start your school</a></p>`:""}${CS.ownerExists===false?`<p class="mut sm" style="margin:0">First time here? <a href="#" data-a="fbOwnerForm">Create the owner account</a></p>`:""}`;
-  loginRender=function(){if(location.hash==="#signup"&&!SID())return P.fbSignup();gateScreen(`<h1>Staff sign in</h1><form class="form" data-form="login"><label>Email<input name="e" type="email" inputmode="email" autocomplete="username"></label><label>Password<input name="p" type="password" autocomplete="current-password"></label><p class="err" id="gErr"></p><button class="btn pri">Sign in</button></form>${loginExtra()}`)};
+  const loginExtra=()=>`<p class="mut sm" style="margin:0"><a href="#" data-a="fbForgot">Forgot your password?</a></p>${!URLSID?`<p class="mut sm" style="margin:0">New to Kickly? <a href="#" data-a="fbSignup">Start your school</a></p>`:""}${CS.ownerExists===false?`<p class="mut sm" style="margin:0">First time here? <a href="#" data-a="fbOwnerForm">Create the owner account</a></p>`:""}`;
+  loginRender=function(){if(location.hash==="#signup"&&!URLSID)return P.fbSignup();gateScreen(`<h1>Staff sign in</h1><form class="form" data-form="login"><label>Email<input name="e" type="email" inputmode="email" autocomplete="username"></label><label>Password<input name="p" type="password" autocomplete="current-password"></label><p class="err" id="gErr"></p><button class="btn pri">Sign in</button></form>${loginExtra()}`)};
   P.fbOwnerForm=()=>gateScreen(`<h1>Create owner account</h1><p class="mut" style="margin:0">Do this once. Then invite staff from Team.</p><form class="form" data-form="ownerGo"><label>Your name<input name="n" placeholder="e.g. Master Woo" autocomplete="name"></label><label>Email<input name="e" type="email" inputmode="email" autocomplete="username"></label><label>Password (8+ characters)<input name="p" type="password" autocomplete="new-password"></label><label>Type it again<input name="p2" type="password" autocomplete="new-password"></label><p class="err" id="fErr"></p><button class="btn pri">Create owner account</button></form><p class="mut sm" style="margin:0"><a href="#" data-a="fbBack">Back to sign in</a></p>`);
   P.fbSignup=()=>gateScreen(`<h1>Start your school</h1><p class="mut" style="margin:0">Free to set up. You’ll be the owner, then invite your staff.</p><form class="form" data-form="signupGo"><label>School name<input name="s" placeholder="e.g. Tiger Taekwondo Academy" autocomplete="organization"></label><label>Your name<input name="n" placeholder="e.g. Master Kim" autocomplete="name"></label><label>Email<input name="e" type="email" inputmode="email" autocomplete="username"></label><label>Password (8+ characters)<input name="p" type="password" autocomplete="new-password"></label><label>Type it again<input name="p2" type="password" autocomplete="new-password"></label><label class="chk"><input type="checkbox" name="ok"> I agree to the <a href="terms.html" target="_blank">Terms</a> and <a href="privacy.html" target="_blank">Privacy Policy</a></label><p class="err" id="fErr"></p><button class="btn pri">Create my school</button></form><p class="mut sm" style="margin:0">Already have an account? <a href="#" data-a="fbBack">Sign in</a></p>`);
   const slugOf=t=>{let x=String(t||"").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,30).replace(/-+$/,"");return x.length>=3?x:("school-"+Math.random().toString(36).slice(2,7))};
@@ -4464,7 +4466,7 @@ if(CLOUD){
     const base=slugOf(sn);let ok=null;
     for(let i=0;i<6&&!ok;i++){const sid=i?base.slice(0,27)+"-"+(i<3?i+1:Math.random().toString(36).slice(2,6)):base;TEN="schools/"+sid+"/";
       try{const b=FB.fs.writeBatch(FB.db);b.set(FB.fs.doc(FB.db,"schools",sid),{owner:u.uid,at:Date.now()});b.set(fdoc("meta","owner"),{uid:u.uid});b.set(fdoc("staff",u.uid),{name:n,email:e,role:"owner",status:"active",joined:today(),vsalt:tok()});b.set(FB.fs.doc(FB.db,"users",u.uid),{sid,at:Date.now()});await b.commit();ok=sid}catch(x){console.warn("signup",sid,x)}}
-    if(!ok){TEN="";CS.creating=false;btn.disabled=false;btn.textContent="Create my school";return err("Couldn’t create your school. Please try again in a minute.")}
+    if(!ok){TEN=URLSID?"schools/"+URLSID+"/":HOMET;CS.creating=false;btn.disabled=false;btn.textContent="Create my school";return err("Couldn’t create your school. Please try again in a minute.")}
     window.__signupName=sn;history.replaceState(null,"","?s="+ok+"#home");CS.ownerExists=true;CS.creating=false;CS.pw=p;PUBS=null;await loadUser(u);toast("Welcome to Kickly! Let’s get your school ready.")};
   P.fbBack=()=>{if(location.hash==="#signup")history.replaceState(null,"","#home");loginRender()};
   P.fbForgot=()=>gateScreen(`<h1>Reset password</h1><form class="form" data-form="fbForgotGo"><label>Your email<input name="e" type="email" inputmode="email"></label><p class="err" id="gErr"></p><button class="btn pri">Email me a reset link</button></form><p class="mut sm" style="margin:0"><a href="#" data-a="fbBack">Back to sign in</a></p>`);

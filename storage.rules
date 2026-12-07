@@ -3,15 +3,16 @@ rules_version = '2';
 // AMA Hub file storage rules (Firebase Console > Storage > Rules > Publish)
 service firebase.storage {
   match /b/{bucket}/o {
+    // Files uploaded before Alpha moved into schools/alpha (checked against Alpha’s staff list there)
     function staff() {
       return request.auth != null
-        && firestore.get(/databases/(default)/documents/staff/$(request.auth.uid)).data.status == "active";
+        && firestore.get(/databases/(default)/documents/schools/alpha/staff/$(request.auth.uid)).data.status == "active";
     }
     function dmMember(c) {
-      return firestore.get(/databases/(default)/documents/dmconv/$(c)).data.mm[request.auth.uid] == true;
+      return firestore.get(/databases/(default)/documents/schools/alpha/dmconv/$(c)).data.mm[request.auth.uid] == true;
     }
     function boss() {
-      return staff() && firestore.get(/databases/(default)/documents/staff/$(request.auth.uid)).data.role in ["owner", "manager"];
+      return staff() && firestore.get(/databases/(default)/documents/schools/alpha/staff/$(request.auth.uid)).data.role in ["owner", "manager"];
     }
     // School logo (Setup → School profile). Shown on public pages and emails, so anyone can view it.
     match /site/{f} {
@@ -33,8 +34,8 @@ service firebase.storage {
     // Team Chat channel files: same people who can see the channel's messages.
     // Open channels: everyone on staff. 🔒 Private channels: only its members (and the owner). Kept forever (no delete).
     function chMember(c) {
-      let p = /databases/(default)/documents/chatch/$(c);
-      return firestore.get(/databases/(default)/documents/staff/$(request.auth.uid)).data.role == "owner"
+      let p = /databases/(default)/documents/schools/alpha/chatch/$(c);
+      return firestore.get(/databases/(default)/documents/schools/alpha/staff/$(request.auth.uid)).data.role == "owner"
         || !firestore.exists(p)
         || !("mem" in firestore.get(p).data)
         || firestore.get(p).data.mem.size() == 0
