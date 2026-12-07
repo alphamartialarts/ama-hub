@@ -1431,3 +1431,9 @@ button.mbt-d[aria-pressed=true]{box-shadow:inset 0 -3px 0 #1a73e8}
 .dgrid>.dblk>.card,.dgrid>.dblk>details,.dgrid>.dblk>.qabar,.dgrid>.dblk>div{margin-top:0;margin-bottom:0}
 @media(max-width:900px){.dgrid>.dblk.half{grid-column:1/-1}}
 .dcs .ncr b{flex:1}
+/* tasks ⇄ meeting agenda switch */
+.agseg{display:flex;gap:3px;margin:10px 12px 2px;padding:3px;border-radius:10px;background:var(--soft)}
+.agseg button{flex:1;border:0;background:transparent;padding:8px 6px;border-radius:8px;font:inherit;font-size:14px;color:var(--mut);cursor:pointer}
+.agseg button.on{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.agseg button b{font-size:12px;margin-left:4px;padding:1px 6px;border-radius:9px;background:var(--red,#d6262d);color:#fff}
+.agr .chtks{font-size:13px}

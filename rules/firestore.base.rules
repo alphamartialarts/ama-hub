@@ -435,6 +435,14 @@ service cloud.firestore {
       allow delete: if request.auth != null && request.auth.uid == uid;
       allow read: if false;
     }
+    // Meeting agenda "Only me" items: each person's own folder, nobody else (not even the owner) can read it
+    match /myag/{uid}/items/{id} {
+      allow read, delete: if isStaff() && request.auth.uid == uid;
+      allow create, update: if isStaff() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(["j", "by", "at"])
+        && request.resource.data.j is string && request.resource.data.j.size() < 20000
+        && request.resource.data.by == uid;
+    }
     // Phone notification tokens: each person writes their own; only the server reads them
     match /pushtok/{uid} {
       allow create, update, delete: if isStaff() && request.auth.uid == uid;
@@ -444,12 +452,12 @@ service cloud.firestore {
     // Everything else staff work with
     match /{col}/{id} {
       allow read: if isStaff() && colOk(col)
-        && col in ["students", "attendance", "leads", "events", "promotions", "mail", "media", "appointments", "shifts", "aone", "stasks", "meetings", "presence", "autos", "mtemplates"];
-      allow delete: if isStaff() && colOk(col) && col in ["students", "attendance", "leads", "events", "promotions", "mail", "media", "appointments", "shifts", "aone", "stasks", "meetings", "presence", "autos", "mtemplates"]
+        && col in ["students", "attendance", "leads", "events", "promotions", "mail", "media", "appointments", "shifts", "aone", "stasks", "agenda", "meetings", "presence", "autos", "mtemplates"];
+      allow delete: if isStaff() && colOk(col) && col in ["students", "attendance", "leads", "events", "promotions", "mail", "media", "appointments", "shifts", "aone", "stasks", "agenda", "meetings", "presence", "autos", "mtemplates"]
         && (isBoss() || !permOn("delBoss")
             || !(col in ["students", "leads", "events", "promotions", "mail", "media", "appointments", "shifts", "aone", "autos", "mtemplates"]));
       allow create, update: if isStaff() && colOk(col) && okRecord()
-        && col in ["students", "attendance", "leads", "events", "promotions", "mail", "media", "appointments", "shifts", "aone", "stasks", "meetings", "presence", "autos", "mtemplates"];
+        && col in ["students", "attendance", "leads", "events", "promotions", "mail", "media", "appointments", "shifts", "aone", "stasks", "agenda", "meetings", "presence", "autos", "mtemplates"];
     }
   }
 }
