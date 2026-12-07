@@ -1070,7 +1070,7 @@ const kbCheckout_ = async (req) => { await sch(); const me = await kbStaff(req, 
   const st = platform(), price = await kbPrice(st, plan, plan === "founding" ? "m" : iv);
   let cus = S.v.kb && S.v.kb.cus; if (!cus) { const c = await st.customers.create({ email: me.email || SC.email, name: SC.name, metadata: { sid: S.sid } }); cus = c.id; await S.r.set({ kb: { cus, status: "none" } }, { merge: true }); }
   const trialEnd = Math.floor(((+S.v.at || Date.now()) + KB_TRIAL_DAYS * 864e5) / 1000), back = SITE + SQ() + "#settings";
-  const ses = await st.checkout.sessions.create({ mode: "subscription", customer: cus, line_items: [{ price, quantity: 1 }], payment_method_collection: "always",
+  const ses = await st.checkout.sessions.create({ mode: "subscription", customer: cus, line_items: [{ price, quantity: 1 }], payment_method_collection: "always", allow_promotion_codes: true, /* discount codes made in Kickly’s Stripe dashboard (Product catalog → Coupons) */
     subscription_data: Object.assign({ metadata: { sid: S.sid, plan } }, trialEnd > Math.floor(Date.now() / 1000) + 3600 * 48 ? { trial_end: trialEnd } : {}),
     metadata: { sid: S.sid, plan, code: codeUse || "" }, success_url: SITE + (SQ() ? SQ() + "&" : "?") + "kb={CHECKOUT_SESSION_ID}#settings", cancel_url: back });
   return { url: ses.url }; };

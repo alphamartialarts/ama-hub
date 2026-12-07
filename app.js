@@ -279,6 +279,7 @@ function kbPlansHTML(){const own=CS.staff?.role==="owner",iv=KBT.iv;
     <button class="btn ${rec?"pri":""}" data-a="kbGo" data-p="${p.k}" ${!own||tooBig?"disabled":""}>${tooBig?"Too small":"Choose "+p.name}</button></div>`}).join("")}</div>
   <p class="mut sm" style="margin:8px 2px">Everything is included in every plan: staff app, family portal, translation, booking, automations. Texts: 500/month included. ${KB.sub&&KB.sub.status==="none"||!KB.sub?"Your card isn’t charged until the free trial ends.":""}</p>
   <div class="row kbcode"><input placeholder="Founding School code" value="${esc(KBT.code)}" data-in="kbCode" ${own?"":"disabled"}><button class="btn" data-a="kbGo" data-p="founding" ${own?"":"disabled"}>Apply code</button></div>
+  <p class="mut sm" style="margin:6px 2px 0">Have a discount code? You can enter it on the next page.</p>
   ${own?"":'<p class="mut sm">Only the owner can choose the plan.</p>'}`}
 function kbCard(){if(!CLOUD||SID()===HOME||!KB||KB.exempt||!isBossRole())return "";const s=KB.sub,on=s&&["active","trialing","past_due"].includes(s.status);
   return `<div class="card kbcard"><div class="ch"><h2>⭐ Your Kickly plan</h2>${on?`<span class="tag ${s.status==="past_due"?"r":"g"}">${kbPlanName(s.plan)}</span>`:`<span class="tag y">Free trial</span>`}</div>
