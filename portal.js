@@ -15,10 +15,12 @@ const errMsg=e=>/permission|insufficient/i.test((e&&(e.code||e.message))||"")?"T
 /* School profile (name, phone, logo): public copy at site/school, saved from Kickly → School profile */
 const PS={name:"Alpha Martial Arts",short:"Alpha",phone:"(925) 895-9337",email:"info@amatkdo.com",street:"1919 2nd St",city:"Livermore",logo:"logo.png",cls:null,lv:null};
 const GEN=()=>!!PS.lv;/* a school set up in Kickly (not Alpha’s hand-made pages) */
-async function psLoad(){try{const x=await Promise.race([FB.fs.getDoc(FB.fs.doc(FB.db,"site","school")),new Promise(r=>setTimeout(()=>r(null),2500))]);if(x&&x.exists()){const d=x.data();for(const k in PS)if(d[k])PS[k]=d[k];document.querySelectorAll(".boot img").forEach(i=>i.src=PS.logo);document.title=PS.short+" Family Portal"}}catch(e){}}
+async function psLoad(){try{const x=await Promise.race([FB.fs.getDoc(FB.fs.doc(FB.db,TEN+"site","school")),new Promise(r=>setTimeout(()=>r(null),2500))]);if(x&&x.exists()){const d=x.data();for(const k in PS)if(d[k])PS[k]=d[k];document.querySelectorAll(".boot img").forEach(i=>i.src=PS.logo);document.title=PS.short+" Family Portal"}}catch(e){}}
 async function fb(){if(FB)return FB;const base=window.AMA_FB_BASE||`https://www.gstatic.com/firebasejs/${FBV}/`;const [a,au,fs]=await Promise.all([import(base+"firebase-app.js"),import(base+"firebase-auth.js"),import(base+"firebase-firestore.js")]);
   const ap=a.initializeApp(window.AMA_FB);FB={ap,au,fs,auth:au.getAuth(ap),db:fs.getFirestore(ap)};await psLoad();return FB}
-const doc=(c,id)=>FB.fs.doc(FB.db,c,id);
+/* school data lives under TEN ("" = Alpha’s original root); plink is global */
+let TEN="";
+const doc=(c,id)=>FB.fs.doc(FB.db,c==="plink"?c:TEN+c,id);
 const shell=(inner,cls)=>`<div class="gate ${cls||""}"><div class="ghd"><img src="${esc(PS.logo)}" alt="${esc(PS.name)}"></div><div class="gin">${inner}</div><p class="foot">${esc(PS.name)}${PS.phone?" · "+esc(PS.phone):""}</p></div>`;
 const gBtn=`<button class="gbtn" data-a="google"><svg viewBox="0 0 48 48" width="20" height="20"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.3 0-9.7-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Continue with Google</button>`;
 /* ---------- screens ---------- */
@@ -130,8 +132,8 @@ function cycSt(anchorYmd,ymd,extra){const dn=x=>{const p=x.split("-");return Mat
   return SK.includes(mon)?{skip:true,cur:0,next:idx(nm)}:{skip:false,cur:idx(mon),next:idx(nm)}}
 const wst=F=>cycSt(F.cyc0||"2026-10-19",today(),F.skipw);const week=F=>wst(F).cur;
 const live=(q,map,cb)=>{const M=new Map();return FB.fs.onSnapshot(q,s=>{s.docChanges().forEach(x=>{if(x.type==="removed")M.delete(x.doc.id);else{const v=map(x.doc);if(v)M.set(x.doc.id,v)}});cb([...M.values()])},()=>{})};
-function vStart(fam){if(!ST.vun)ST.vun=live(FB.fs.collection(FB.db,"pvideos"),d=>{try{return JSON.parse(d.data().j)}catch(e){return null}},L=>{ST.vids=L;if(ST.fam&&ST.tab==="videos")draw()});
-  if(!ST.pun)ST.pun=live(FB.fs.query(FB.fs.collection(FB.db,"practice"),FB.fs.where("fam","==",fam)),d=>Object.assign({id:d.id},d.data()),L=>{ST.prac=L;if(ST.fam&&ST.tab==="videos")draw()})}
+function vStart(fam){if(!ST.vun)ST.vun=live(FB.fs.collection(FB.db,TEN+"pvideos"),d=>{try{return JSON.parse(d.data().j)}catch(e){return null}},L=>{ST.vids=L;if(ST.fam&&ST.tab==="videos")draw()});
+  if(!ST.pun)ST.pun=live(FB.fs.query(FB.fs.collection(FB.db,TEN+"practice"),FB.fs.where("fam","==",fam)),d=>Object.assign({id:d.id},d.data()),L=>{ST.prac=L;if(ST.fam&&ST.tab==="videos")draw()})}
 const pracOf=(k,vid)=>ST.prac.filter(p=>p.kid===k.id&&(!vid||p.vid===vid));
 const streak=k=>{const days=new Set(pracOf(k).map(p=>p.d));let n=0,d=new Date();if(!days.has(ymd(d)))d.setDate(d.getDate()-1);while(days.has(ymd(d))){n++;d.setDate(d.getDate()-1)}return n};
 function vRow(v,k,lock){const id=ytId(v.url),done=pracOf(k,v.id).some(p=>p.d===today()),n=pracOf(k,v.id).length;

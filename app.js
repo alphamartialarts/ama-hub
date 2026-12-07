@@ -9,7 +9,7 @@ const ALPHA0={name:"Alpha Martial Arts",short:"Alpha",phone:"(925) 895-9337",ema
 /* a new school starts blank (filled in at signup / School profile); Alpha’s older config has no school key, so it falls back to ALPHA0 */
 const SCHG={name:"Your School",short:"Your School",phone:"",email:"",street:"",city:"",state:"",zip:"",web:"",tag:"",logo:"logo.png",hub:"Staff Hub",tz:"America/Los_Angeles"};
 const SCH0B=()=>{const c=(typeof D!=="undefined"&&D&&D.cfg)||{};return c.school===undefined&&!c.starter?ALPHA0:SCHG};
-let PUBS=null;
+let PUBS=null,TEN="";
 const SCHL=()=>{const c=(typeof D!=="undefined"&&D&&D.cfg&&D.cfg.school)||PUBS||{},o=Object.assign({},SCH0B());for(const k in c)if(c[k]!==""&&c[k]!=null)o[k]=c[k];return o};
 const LOGO=()=>SCHL().logo||"logo.png";
 const logoPaint=()=>{const u=LOGO();document.querySelectorAll(".brand img,.mtop img").forEach(i=>{if(i.getAttribute("src")!==u)i.src=u})};
@@ -1828,7 +1828,7 @@ function aoLeftSync(force){if(!CLOUD||!FB||!CS.user)return;const u=tcMe(),st=aoS
   const worked=!!sh.length||SH().some(x=>x.uid===u&&(x.in||"").slice(0,10)===d)||P0.done>0;
   const doc={d,left:P0.left.length,done:P0.done,tot:P0.tot,items:P0.left.slice(0,6).map(x=>x.it.t.slice(0,80)),end:ends.length?ends[ends.length-1]:(st.end||""),on:worked,at:Date.now()};
   const j=JSON.stringify([doc.d,doc.left,doc.end,doc.on,doc.items]);if(!force&&j===AOL.j)return;AOL.j=j;
-  FB.fs.setDoc(FB.fs.doc(FB.db,"aoleft",CS.user.uid),doc).catch(e=>console.warn("aoleft",e))}
+  FB.fs.setDoc(FB.fs.doc(FB.db,TEN+"aoleft",CS.user.uid),doc).catch(e=>console.warn("aoleft",e))}
 setInterval(()=>{try{aoLeftSync()}catch(e){}},120000);
 /* how many work days in a row you finished everything */
 function aoStreak(u){let n=0;for(let i=0;i<60;i++){const d=addDays(today(),-i),worked=SH().some(x=>x.uid===u&&(x.in||"").slice(0,10)===d)||scShifts(u,d).length;if(!worked)continue;const p=aoLeftAll(u,d);if(!p.tot)continue;if(p.left.length){if(i===0)continue;break}n++}return n}
@@ -2522,7 +2522,7 @@ function chTotals(){let n=0,at=0;chConvs().forEach(c=>{n+=chUnread(c.k);if(chLis
 
 /* ---------- backend: Firestore (cloud) or this browser (prototype) ---------- */
 const CHB_CLOUD={
-  col:k=>chT(k)==="c"?FB.fs.collection(FB.db,"chatch",chI(k),"msgs"):FB.fs.collection(FB.db,"dmconv",chI(k),"msgs"),
+  col:k=>chT(k)==="c"?FB.fs.collection(FB.db,TEN+"chatch",chI(k),"msgs"):FB.fs.collection(FB.db,TEN+"dmconv",chI(k),"msgs"),
   ops(p){const o={};for(const [k,v] of Object.entries(p))o[k]=v&&v.$add!==undefined?FB.fs.arrayUnion(v.$add):v&&v.$rm!==undefined?FB.fs.arrayRemove(v.$rm):v&&v.$inc!==undefined?FB.fs.increment(v.$inc):v;return o},
   listen(k,cb){const f=FB.fs;return f.onSnapshot(f.query(this.col(k),f.orderBy("t","desc"),f.limit(120)),s=>cb(s.docChanges().map(x=>({type:x.type,id:x.doc.id,d:x.doc.data()}))),e=>{console.warn("chat",k,e);cb([])})},
   async older(k,t,n){const f=FB.fs;const s=await f.getDocs(f.query(this.col(k),f.where("t","<",t),f.orderBy("t","desc"),f.limit(n)));return s.docs.map(x=>Object.assign({id:x.id},x.data()))},
@@ -2530,15 +2530,15 @@ const CHB_CLOUD={
   async pinned(k){const f=FB.fs;const s=await f.getDocs(f.query(this.col(k),f.where("pin","==",1)));return s.docs.map(x=>Object.assign({id:x.id},x.data()))},
   add(k,id,d){return FB.fs.setDoc(FB.fs.doc(this.col(k),id),d)},
   upd(k,id,p){return FB.fs.updateDoc(FB.fs.doc(this.col(k),id),this.ops(p))},
-  listenDMs(cb){const f=FB.fs;return f.onSnapshot(f.query(f.collection(FB.db,"dmconv"),f.where("mm."+chMe(),"==",true)),s=>cb(s.docChanges().map(x=>({type:x.type,id:x.doc.id,d:x.doc.data()}))),e=>{console.warn("dm",e);cb([])})},
-  newDM(id,d){return FB.fs.setDoc(FB.fs.doc(FB.db,"dmconv",id),d)},
-  updDM(id,p){return FB.fs.updateDoc(FB.fs.doc(FB.db,"dmconv",id),p)},
-  listenRead(cb){return FB.fs.onSnapshot(FB.fs.doc(FB.db,"chread",chMe()),s=>cb(s.exists()?s.data():null),()=>cb({since:Date.now(),m:{}}))},
-  setRead(p){return FB.fs.setDoc(FB.fs.doc(FB.db,"chread",chMe()),p,{merge:true})},
-  listenUse(cb){return FB.fs.onSnapshot(FB.fs.doc(FB.db,"chmeta","usage"),s=>cb(s.exists()?s.data():{}),()=>{})},
-  addUse(b,n){return FB.fs.setDoc(FB.fs.doc(FB.db,"chmeta","usage"),{b:FB.fs.increment(b),n:FB.fs.increment(n)},{merge:true})},
-  setAlert(l){return FB.fs.setDoc(FB.fs.doc(FB.db,"chmeta","usage"),{al:l},{merge:true})},
-  async upload(path,file,type,prog){const base=window.AMA_FB_BASE||`https://www.gstatic.com/firebasejs/${FBV}/`;const st=await import(base+"firebase-storage.js");const S=st.getStorage(FB.app);if(window.AMA_FB_EMU&&!S.__emu){try{st.connectStorageEmulator(S,"127.0.0.1",9199)}catch(e){}S.__emu=1}const r=st.ref(S,path);
+  listenDMs(cb){const f=FB.fs;return f.onSnapshot(f.query(f.collection(FB.db,TEN+"dmconv"),f.where("mm."+chMe(),"==",true)),s=>cb(s.docChanges().map(x=>({type:x.type,id:x.doc.id,d:x.doc.data()}))),e=>{console.warn("dm",e);cb([])})},
+  newDM(id,d){return FB.fs.setDoc(FB.fs.doc(FB.db,TEN+"dmconv",id),d)},
+  updDM(id,p){return FB.fs.updateDoc(FB.fs.doc(FB.db,TEN+"dmconv",id),p)},
+  listenRead(cb){return FB.fs.onSnapshot(FB.fs.doc(FB.db,TEN+"chread",chMe()),s=>cb(s.exists()?s.data():null),()=>cb({since:Date.now(),m:{}}))},
+  setRead(p){return FB.fs.setDoc(FB.fs.doc(FB.db,TEN+"chread",chMe()),p,{merge:true})},
+  listenUse(cb){return FB.fs.onSnapshot(FB.fs.doc(FB.db,TEN+"chmeta","usage"),s=>cb(s.exists()?s.data():{}),()=>{})},
+  addUse(b,n){return FB.fs.setDoc(FB.fs.doc(FB.db,TEN+"chmeta","usage"),{b:FB.fs.increment(b),n:FB.fs.increment(n)},{merge:true})},
+  setAlert(l){return FB.fs.setDoc(FB.fs.doc(FB.db,TEN+"chmeta","usage"),{al:l},{merge:true})},
+  async upload(path,file,type,prog){const base=window.AMA_FB_BASE||`https://www.gstatic.com/firebasejs/${FBV}/`;const st=await import(base+"firebase-storage.js");const S=st.getStorage(FB.app);if(window.AMA_FB_EMU&&!S.__emu){try{st.connectStorageEmulator(S,"127.0.0.1",9199)}catch(e){}S.__emu=1}const r=st.ref(S,TEN+path);
     await new Promise((ok,no)=>{const t=st.uploadBytesResumable(r,file,{contentType:type||"application/octet-stream"});t.on("state_changed",s=>prog&&prog(s.bytesTransferred/(s.totalBytes||1)),no,ok)});return st.getDownloadURL(r)}
 };
 const CHL="amaHub.chat.v1";
@@ -2648,10 +2648,10 @@ function chPeople(k){const c=chConv(k);if(!c||c.self)return [];if(c.t==="d")retu
   const L=x&&x.mem&&x.mem.length?x.mem.filter(u=>act.includes(u)):act,own=TEAM().find(m=>m.role==="owner"&&m.status==="active");return [...new Set(own?[...L,own.id]:L)]}
 function chUnseen(k,m,ppl){if(m.t<CHSEEN0||m.del||m.u==="kickly")return null;const s=CH.seen[k];if(!s)return null;return (ppl||chPeople(k)).filter(u=>u!==m.u&&(s[u]||0)<m.t)}
 function chSeenWatch(k){if(!k||CH.seenU[k]||!CH.on)return;const c=chConv(k);if(!c||c.self)return;
-  if(CLOUD){const f=FB.fs;CH.seenU[k]=f.onSnapshot(f.doc(FB.db,chSeenCol(k),chI(k)),s=>{CH.seen[k]=Object.assign(CH.seen[k]||{},s.exists()?s.data():{});chSeenPaint(k)},()=>{})}
+  if(CLOUD){const f=FB.fs;CH.seenU[k]=f.onSnapshot(f.doc(FB.db,TEN+chSeenCol(k),chI(k)),s=>{CH.seen[k]=Object.assign(CH.seen[k]||{},s.exists()?s.data():{});chSeenPaint(k)},()=>{})}
   else{const key="amaHub.chseen."+k,rd=()=>{try{CH.seen[k]=JSON.parse(localStorage.getItem(key))||{}}catch(e){CH.seen[k]={}}chSeenPaint(k)};CH.seenU[k]=()=>{};setTimeout(rd,0);addEventListener("storage",e=>{if(e.key===key)rd()})}}
 function chSeenSet(k,t){const c=chConv(k);if(!c||c.self||!t)return;const s=CH.seen[k]||(CH.seen[k]={});if((s[chMe()]||0)>=t)return;s[chMe()]=t;chSeenPaint(k);
-  if(CLOUD)FB.fs.setDoc(FB.fs.doc(FB.db,chSeenCol(k),chI(k)),{[chMe()]:t},{merge:true}).catch(()=>{});
+  if(CLOUD)FB.fs.setDoc(FB.fs.doc(FB.db,TEN+chSeenCol(k),chI(k)),{[chMe()]:t},{merge:true}).catch(()=>{});
   else{const key="amaHub.chseen."+k;let x={};try{x=JSON.parse(localStorage.getItem(key))||{}}catch(e){}x[chMe()]=t;try{localStorage.setItem(key,JSON.stringify(x))}catch(e){}}}
 function chSeenPaint(k){const ppl=chPeople(k);document.querySelectorAll(`.chfeed[data-k="${k}"] .chrc`).forEach(el=>{const m=chMsg(k,el.dataset.id),L=m&&chUnseen(k,m,ppl),n=L?L.length:0;el.textContent=n||"";el.hidden=!n})}
 P.chSeenWho=d=>{const m=chMsg(d.k,d.id);if(!m)return;const s=CH.seen[d.k]||{},L=chPeople(d.k).filter(u=>u!==m.u),no=L.filter(u=>(s[u]||0)<m.t),yes=L.filter(u=>(s[u]||0)>=m.t);
@@ -2932,10 +2932,10 @@ function chWhen(s0){let txt=" "+s0+" ",day="",h=null,mi=0,ap="",rel=0;const t0=t
   const at=d=>{const x=parseD(d);x.setHours(h,mi,0,0);return x.getTime()};let t=at(day||t0);if(!day&&t<=Date.now())t=at(addDays(t0,1));
   return {at:t,txt:txt.replace(/\s+/g," ").trim()}}
 const chWhenFmt=t=>{const d=new Date(t),td=today(),dd=d.toLocaleDateString("en-CA");return (dd===td?"Today":dd===addDays(td,1)?"Tomorrow":d.toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"}))+" "+d.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})};
-function chSchedWatch(){if(!CLOUD)return;const f=FB.fs;CH.base.push(f.onSnapshot(f.query(f.collection(FB.db,"chsched"),f.where("by","==",chMe())),s=>{const M=new Map(CH.sched.map(x=>[x.id,x]));s.docChanges().forEach(c=>{if(c.type==="removed")M.delete(c.doc.id);else M.set(c.doc.id,Object.assign({id:c.doc.id},c.doc.data()))});CH.sched=[...M.values()].sort((a,b)=>a.at-b.at);chCompRefreshAll()},()=>{}))}
+function chSchedWatch(){if(!CLOUD)return;const f=FB.fs;CH.base.push(f.onSnapshot(f.query(f.collection(FB.db,TEN+"chsched"),f.where("by","==",chMe())),s=>{const M=new Map(CH.sched.map(x=>[x.id,x]));s.docChanges().forEach(c=>{if(c.type==="removed")M.delete(c.doc.id);else M.set(c.doc.id,Object.assign({id:c.doc.id},c.doc.data()))});CH.sched=[...M.values()].sort((a,b)=>a.at-b.at);chCompRefreshAll()},()=>{}))}
 function chCompRefreshAll(){document.querySelectorAll(".chschb[data-k]").forEach(b=>{const n=CH.sched.filter(x=>x.k===b.dataset.k).length;b.hidden=!n;b.textContent=`🕒 ${n} scheduled`})}
 async function chSchedSave(id,d){if(!CLOUD){toast("Scheduling works in the cloud version of Kickly.");return false}
-  const f=FB.fs;try{await f.setDoc(f.doc(FB.db,"chsched",id),d);return true}catch(e){console.warn(e);toast("Couldn’t schedule it. Check the internet and try again.");return false}}
+  const f=FB.fs;try{await f.setDoc(f.doc(FB.db,TEN+"chsched",id),d);return true}catch(e){console.warn(e);toast("Couldn’t schedule it. Check the internet and try again.");return false}}
 function chClearComp(k){const t=$("#chTx");CH.draft[k]="";if(t){t.value="";chGrow(t)}}
 async function chRemind(k,x){let body=x.replace(CHR_RE,""),to=chMentions(x);if(/@(all|everyone|전체)(?=\s|$)/i.test(body)){to=chTeam().map(m=>m.id);body=body.replace(/@(all|everyone|전체)/ig," ")}
   chTeam().forEach(m=>{if(m.name)body=body.replace(new RegExp("@"+m.name.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),"ig")," ")});if(!to.length)to=[chMe()];
@@ -2955,7 +2955,7 @@ P.chSchedGo=async f=>{const k=f.dataset.k,x=f.x.value.trim(),at=new Date(f.at.va
   if(!await chSchedSave(id,{k,kind:"msg",by:chMe(),to:[],x,at,mt:chMentions(x),made:Date.now()}))return;closeSheet();if(!f.dataset.id)chClearComp(k);toast("🕒 Scheduled · "+chWhenFmt(at))};
 P.chSchedList=d=>{const L=CH.sched.filter(x=>x.k===d.k);if(!L.length)return closeSheet();
   sheet(`<h3 style="font-size:20px">Scheduled</h3><p class="mut sm" style="margin:2px 0 10px">Only you see these until they go out.</p>${L.map(x=>`<div class="chscr"><span><small>${x.kind==="rem"?"⏰ Reminder for "+esc(x.to.map(u=>u===chMe()?"you":tcName(u)).join(", ")):"🕒 Message"} · <b>${chWhenFmt(x.at)}</b></small>${esc(x.x)}</span><span class="chscb">${x.kind==="msg"?`<button class="btn sm ghost" data-a="chSchedNew" data-k="${d.k}" data-id="${x.id}">Edit</button><button class="btn sm ghost" data-a="chSchedNow" data-k="${d.k}" data-id="${x.id}">Send now</button>`:""}<button class="btn sm ghost" data-a="chSchedDel" data-k="${d.k}" data-id="${x.id}">Cancel</button></span></div>`).join("")}`)};
-P.chSchedDel=async d=>{try{await FB.fs.deleteDoc(FB.fs.doc(FB.db,"chsched",d.id));CH.sched=CH.sched.filter(x=>x.id!==d.id);chCompRefreshAll();toast("Canceled.");P.chSchedList(d)}catch(e){toast("Couldn’t cancel.")}};
+P.chSchedDel=async d=>{try{await FB.fs.deleteDoc(FB.fs.doc(FB.db,TEN+"chsched",d.id));CH.sched=CH.sched.filter(x=>x.id!==d.id);chCompRefreshAll();toast("Canceled.");P.chSchedList(d)}catch(e){toast("Couldn’t cancel.")}};
 P.chSchedNow=async d=>{const e=CH.sched.find(x=>x.id===d.id);if(!e)return;await P.chSchedDel(d);closeSheet();const t=$("#chTx"),keep=CH.draft[d.k]||"";CH.draft[d.k]=e.x;if(t)t.value=e.x;await P.chSend({k:d.k});CH.draft[d.k]=keep;if(t){t.value=keep;chGrow(t)}};
 /* poll */
 function chPollParse(x){const b=x.replace(CHP_RE,"").trim();if(!b)return null;let q,o;
@@ -3061,11 +3061,11 @@ const aiAnsPct=m=>m.t<Date.parse("2026-12-06T08:00:00Z")&&Number.isInteger(m.pct
 const aiPctTxt=()=>{const r=aiPctRaw();return r>0&&r<10?(Math.round(r*10)/10)+"":Math.round(r)+""};
 const aiLeftPct=()=>Math.round(aiLeft()/aiPerMonth()*100);
 function aiStart(){if(AI.on||!CLOUD||!CS.staff||!aiOk())return;AI.on=true;const f=FB.fs,uidv=chMe();
-  AI.unsub.push(f.onSnapshot(f.query(f.collection(FB.db,"aichat",uidv,"msgs"),f.orderBy("t","desc"),f.limit(80)),s=>{s.docChanges().forEach(x=>{const i=AI.msgs.findIndex(m=>m.id===x.doc.id);if(x.type==="removed"){if(i>=0)AI.msgs.splice(i,1);return}const m=Object.assign({id:x.doc.id},x.doc.data());if(i>=0)AI.msgs[i]=m;else AI.msgs.push(m)});AI.msgs.sort((a,b)=>a.t-b.t);aiRefresh()},()=>{}));
-  AI.unsub.push(f.onSnapshot(f.doc(FB.db,"aiuse",aiDayKey()),d=>{AI.day=d.exists()?d.data():{c:0,n:0};aiRefresh(true)},()=>{}));
-  AI.unsub.push(f.onSnapshot(f.doc(FB.db,"aiuse","m-"+aiDayKey().slice(0,7)),d=>{AI.mon=d.exists()?d.data():{c:0,n:0};aiRefresh(true)},()=>{}));
-  {const y=aiDayKey().slice(0,8),n=+aiDayKey().slice(8,10);Promise.all(Array.from({length:n},(_,i)=>f.getDoc(f.doc(FB.db,"aiuse",y+String(i+1).padStart(2,"0"))))).then(L=>{AI.monSum=L.reduce((a,d)=>a+((d.exists()&&d.data().c)||0),0);aiRefresh(true)}).catch(()=>{})}
-  AI.unsub.push(f.onSnapshot(f.doc(FB.db,"aiuse","total"),d=>{AI.tot=d.exists()?(d.data().c||0):0;aiLowCheck();aiRefresh(true)},()=>{}))}
+  AI.unsub.push(f.onSnapshot(f.query(f.collection(FB.db,TEN+"aichat",uidv,"msgs"),f.orderBy("t","desc"),f.limit(80)),s=>{s.docChanges().forEach(x=>{const i=AI.msgs.findIndex(m=>m.id===x.doc.id);if(x.type==="removed"){if(i>=0)AI.msgs.splice(i,1);return}const m=Object.assign({id:x.doc.id},x.doc.data());if(i>=0)AI.msgs[i]=m;else AI.msgs.push(m)});AI.msgs.sort((a,b)=>a.t-b.t);aiRefresh()},()=>{}));
+  AI.unsub.push(f.onSnapshot(f.doc(FB.db,TEN+"aiuse",aiDayKey()),d=>{AI.day=d.exists()?d.data():{c:0,n:0};aiRefresh(true)},()=>{}));
+  AI.unsub.push(f.onSnapshot(f.doc(FB.db,TEN+"aiuse","m-"+aiDayKey().slice(0,7)),d=>{AI.mon=d.exists()?d.data():{c:0,n:0};aiRefresh(true)},()=>{}));
+  {const y=aiDayKey().slice(0,8),n=+aiDayKey().slice(8,10);Promise.all(Array.from({length:n},(_,i)=>f.getDoc(f.doc(FB.db,TEN+"aiuse",y+String(i+1).padStart(2,"0"))))).then(L=>{AI.monSum=L.reduce((a,d)=>a+((d.exists()&&d.data().c)||0),0);aiRefresh(true)}).catch(()=>{})}
+  AI.unsub.push(f.onSnapshot(f.doc(FB.db,TEN+"aiuse","total"),d=>{AI.tot=d.exists()?(d.data().c||0):0;aiLowCheck();aiRefresh(true)},()=>{}))}
 function aiStop(){AI.unsub.forEach(u=>{try{u()}catch(e){}});AI.unsub=[];AI.on=false;AI.msgs=[];AI.items=[]}
 function aiLowCheck(){const cr=D.cfg.aiCredit;if(!cr||!tcBoss())return;const left=cr.amt-(AI.tot-cr.base);if(left<5&&!cr.warned){cr.warned=1;save();staffMail(ownerMails(),"AMA AI credits are running low",`<p>About <b>$${Math.max(0,left).toFixed(2)}</b> of Claude credits are left.</p><p>Add credits at platform.claude.com → Billing, then update the amount in Team Chat → AMA AI → ⚙️.</p>`,"#chat")}}
 
@@ -3096,7 +3096,7 @@ function aiTool(n,a){a=a||{};const t=today();
 /* ---------- ask ---------- */
 async function aiCall(messages){const base=window.AMA_FB_BASE||`https://www.gstatic.com/firebasejs/${FBV}/`;const fn=await import(base+"firebase-functions.js");const F=fn.getFunctions(FB.app,"us-central1");if(window.AMA_FB_EMU&&!F.__emu){try{fn.connectFunctionsEmulator(F,"127.0.0.1",5001)}catch(e){}F.__emu=1}
   return (await fn.httpsCallable(F,"aiAsk",{timeout:120000})({messages})).data}
-async function aiSave(m){if(!CLOUD){AI.msgs.push(Object.assign({id:uid("a")},m));return}try{await FB.fs.setDoc(FB.fs.doc(FB.db,"aichat",chMe(),"msgs",uid("a")),m)}catch(e){AI.msgs.push(Object.assign({id:uid("a")},m))}}
+async function aiSave(m){if(!CLOUD){AI.msgs.push(Object.assign({id:uid("a")},m));return}try{await FB.fs.setDoc(FB.fs.doc(FB.db,TEN+"aichat",chMe(),"msgs",uid("a")),m)}catch(e){AI.msgs.push(Object.assign({id:uid("a")},m))}}
 P.aiSend=async()=>{const tx=$("#aiTx");const q=(tx?tx.value:"").trim();if(!q||AI.busy)return;if(tx){tx.value="";chGrow(tx)}
   if(!CLOUD){await aiSave({r:"u",x:q,t:Date.now()});await aiSave({r:"a",x:"AMA AI works on the live Kickly after the server is set up.",t:Date.now()});return aiRefresh()}
   if(aiPct()>=100||(aiLeft()<=0&&!tcBoss())){toast(aiPct()>=100?"This month’s AI budget is used up.":"Today’s AI budget is used up. More is added at midnight.");if(tx)tx.value=q;return}
@@ -3155,7 +3155,7 @@ function pushBtnHTML(){if(!pushCan())return "";const on=Notification.permission=
 P.pushTest=async()=>{toast("Sending… lock your phone or switch apps to see it.");try{const base=window.AMA_FB_BASE||`https://www.gstatic.com/firebasejs/${FBV}/`;const fn=await import(base+"firebase-functions.js");const r=(await fn.httpsCallable(fn.getFunctions(FB.app,"us-central1"),"pushTest")({})).data;if(!r.ok)toast("This account has no phone with alerts turned on yet.");else toast(`Test alert sent to ${r.devices} device${r.devices>1?"s":""}.`)}catch(e){console.warn(e);toast("Couldn’t send the test. Is the update deployed?")}};
 async function pushReg(){const reg=await navigator.serviceWorker.register("firebase-messaging-sw.js");await navigator.serviceWorker.ready;const base=window.AMA_FB_BASE||`https://www.gstatic.com/firebasejs/${FBV}/`;const ms=await import(base+"firebase-messaging.js");const M=ms.getMessaging(FB.app);
   const tk=await ms.getToken(M,{vapidKey:window.AMA_VAPID,serviceWorkerRegistration:reg});if(!tk)throw new Error("no token");
-  let old="";try{old=localStorage.getItem("amaHub.pushTok")||""}catch(e){}if(old!==tk){await FB.fs.setDoc(FB.fs.doc(FB.db,"pushtok",chMe()),{tokens:FB.fs.arrayUnion(tk),at:Date.now()},{merge:true});try{localStorage.setItem("amaHub.pushTok",tk)}catch(e){}}
+  let old="";try{old=localStorage.getItem("amaHub.pushTok")||""}catch(e){}if(old!==tk){await FB.fs.setDoc(FB.fs.doc(FB.db,TEN+"pushtok",chMe()),{tokens:FB.fs.arrayUnion(tk),at:Date.now()},{merge:true});try{localStorage.setItem("amaHub.pushTok",tk)}catch(e){}}
   if(!window.__pushFg){window.__pushFg=1;ms.onMessage(M,p=>{const d=p.data||{};reg.showNotification(d.title||"Kickly",{body:d.body||"",icon:"logo-192.png",badge:"badge-96.png",tag:d.k||"ama",data:{k:d.k||""}}).catch(()=>toast((d.title||"")+" — "+(d.body||"")))})}return tk}
 function pushInit(){try{if(pushCan()&&Notification.permission==="granted"&&pref("push")==="1")pushReg().catch(e=>console.warn("push",e))}catch(e){}}
 P.pushOn=async()=>{if(isIOS()&&!isStandalone())return sheet(`<h3 style="font-size:22px">Add Kickly to your Home Screen first</h3><p>On iPhone, alerts work only from the Home Screen app.</p><ol><li>Tap the <b>Share</b> button (square with ↑) in Safari</li><li>Tap <b>Add to Home Screen</b></li><li>Open Kickly from the new icon and tap 🔔 again</li></ol><button class="btn pri" style="width:100%" data-sx>OK</button>`);
@@ -3377,7 +3377,7 @@ async function staffMail(to,subject,body,link){if(!mailLive()||!FB)return;const 
 const ownerMails=()=>TEAM().filter(m=>m.role==="owner"&&m.status==="active").map(m=>m.email);
 const staffMailOf=u=>(TEAM().find(m=>m.id===u)||{}).email;
 P.mailTest=async()=>{const to=(CS.user&&CS.user.email)||"";if(!to)return toast("Sign in first.");try{await FB.fs.setDoc(fdoc("outbox","test_"+Date.now()),{to,replyTo:D.cfg.replyTo||((SCHL().email)),message:{subject:"Kickly test email",html:mailHTML({body:"<p>It works! 🎉 Kickly can send email now.</p>"})},by:CS.user.uid,at:nowTs()});toast("Test email sent to "+to+". Check your inbox (and spam) in a minute.")}catch(e){toast("Couldn’t send — check the Firebase rules for “outbox”.")}};
-async function mailUpload(f,id){const base=window.AMA_FB_BASE||`https://www.gstatic.com/firebasejs/${FBV}/`;const st=await import(base+"firebase-storage.js");const r=st.ref(st.getStorage(FB.app),`mail/${id}/${f.name.replace(/[^\w.\- ]+/g,"_")}`);await st.uploadBytes(r,f,{contentType:f.type||"application/octet-stream"});return st.getDownloadURL(r)}
+async function mailUpload(f,id){const base=window.AMA_FB_BASE||`https://www.gstatic.com/firebasejs/${FBV}/`;const st=await import(base+"firebase-storage.js");const r=st.ref(st.getStorage(FB.app),TEN+`mail/${id}/${f.name.replace(/[^\w.\- ]+/g,"_")}`);await st.uploadBytes(r,f,{contentType:f.type||"application/octet-stream"});return st.getDownloadURL(r)}
 async function famNotice(m){if(!CLOUD||!m||!m.sms)return null;const fids=[...new Set(recips_for(m).people.map(p=>p.pfam).filter(Boolean))];if(!fids.length)return {fams:0,devices:0};
   try{return await fnCall("famNotify",{fids,title:((SCHL().name)),body:m.sms})}catch(e){console.warn("famNotify",e);return null}}
 P.mGo=async()=>{const st=M.later?"sched":"sent",fo=M.fileObj;mSave(st);const m=D.mail[0];closeSheet();mClear();
@@ -3727,15 +3727,15 @@ function bkSlots(t,date,taken,c){c=c||bcfg();if((c.closed||[]).includes(date))re
 const BK={list:[],on:false,un:null,taken:[],tAt:0};
 const BKS=()=>CLOUD?BK.list:(D.bks||(D.bks=[]));
 const bkLocalTaken=()=>(D.bks||[]).filter(b=>b.status==="booked").flatMap(b=>(b.sl||[]).map(id=>{const [p,d,t]=id.split("_");return {id,p,d,t:t.slice(0,2)+":"+t.slice(2),b:b.id}}));
-async function bkTaken(){if(!CLOUD)return bkLocalTaken();await fbInit();const q=FB.fs.query(FB.fs.collection(FB.db,"bslot"),FB.fs.where("d",">=",today()));const r=await FB.fs.getDocs(q);const out=[];r.docs.forEach(x=>{const v=x.data();out.push({id:x.id,p:v.p,d:v.d,t:v.t,b:v.b})});return out}
+async function bkTaken(){if(!CLOUD)return bkLocalTaken();await fbInit();const q=FB.fs.query(FB.fs.collection(FB.db,TEN+"bslot"),FB.fs.where("d",">=",today()));const r=await FB.fs.getDocs(q);const out=[];r.docs.forEach(x=>{const v=x.data();out.push({id:x.id,p:v.p,d:v.d,t:v.t,b:v.b})});return out}
 async function bkCreate(b){if(!CLOUD){const t=bkLocalTaken();if(b.sl.some(id=>t.some(x=>x.id===id)))throw new Error("taken");(D.bks||(D.bks=[])).push(b);save();return}
-  await fbInit();const w=FB.fs.writeBatch(FB.db),{id,...data}=b;w.set(FB.fs.doc(FB.db,"bookings",id),data);b.sl.forEach(s=>{const [p,d,t]=s.split("_");w.set(FB.fs.doc(FB.db,"bslot",s),{d,t:t.slice(0,2)+":"+t.slice(2),p,b:id})});await w.commit()}
-async function bkGet(id){if(!CLOUD)return (D.bks||[]).find(b=>b.id===id)||null;await fbInit();const s=await FB.fs.getDoc(FB.fs.doc(FB.db,"bookings",id));return s.exists()?Object.assign({id},s.data()):null}
+  await fbInit();const w=FB.fs.writeBatch(FB.db),{id,...data}=b;w.set(FB.fs.doc(FB.db,TEN+"bookings",id),data);b.sl.forEach(s=>{const [p,d,t]=s.split("_");w.set(FB.fs.doc(FB.db,TEN+"bslot",s),{d,t:t.slice(0,2)+":"+t.slice(2),p,b:id})});await w.commit()}
+async function bkGet(id){if(!CLOUD)return (D.bks||[]).find(b=>b.id===id)||null;await fbInit();const s=await FB.fs.getDoc(FB.fs.doc(FB.db,TEN+"bookings",id));return s.exists()?Object.assign({id},s.data()):null}
 async function bkCancel(b,by){if(!CLOUD){b.status="cancelled";b.cAt=nowTs();b.cBy=by;save();return}
-  await FB.fs.updateDoc(FB.fs.doc(FB.db,"bookings",b.id),{status:"cancelled",cAt:nowTs(),cBy:by});for(const s of b.sl||[]){try{await FB.fs.deleteDoc(FB.fs.doc(FB.db,"bslot",s))}catch(e){}}b.status="cancelled"}
-function bkStart(){if(BK.on||!CLOUD||!CS.staff)return;BK.on=true;BK.un=FB.fs.onSnapshot(FB.fs.collection(FB.db,"bookings"),snap=>{snap.docChanges().forEach(x=>{const i=BK.list.findIndex(b=>b.id===x.doc.id);if(x.type==="removed"){if(i>=0)BK.list.splice(i,1);return}const v=Object.assign({id:x.doc.id},x.doc.data());if(i>=0)BK.list[i]=v;else BK.list.push(v)});bkProcAll();if(!isPubH(location.hash.slice(1))&&(view==="booking"||view==="calendar"||view==="home"))try{render()}catch(e){}},()=>{})}
+  await FB.fs.updateDoc(FB.fs.doc(FB.db,TEN+"bookings",b.id),{status:"cancelled",cAt:nowTs(),cBy:by});for(const s of b.sl||[]){try{await FB.fs.deleteDoc(FB.fs.doc(FB.db,TEN+"bslot",s))}catch(e){}}b.status="cancelled"}
+function bkStart(){if(BK.on||!CLOUD||!CS.staff)return;BK.on=true;BK.un=FB.fs.onSnapshot(FB.fs.collection(FB.db,TEN+"bookings"),snap=>{snap.docChanges().forEach(x=>{const i=BK.list.findIndex(b=>b.id===x.doc.id);if(x.type==="removed"){if(i>=0)BK.list.splice(i,1);return}const v=Object.assign({id:x.doc.id},x.doc.data());if(i>=0)BK.list[i]=v;else BK.list.push(v)});bkProcAll();if(!isPubH(location.hash.slice(1))&&(view==="booking"||view==="calendar"||view==="home"))try{render()}catch(e){}},()=>{})}
 function bkStop(){try{BK.un&&BK.un()}catch(e){}BK.on=false;BK.list=[];pcStop()}
-function pcStart(){if(PC.on||!CLOUD||!CS.staff||!canP("billing"))return;PC.on=true;PC.un=FB.fs.onSnapshot(FB.fs.collection(FB.db,"paycust"),snap=>{snap.docChanges().forEach(x=>{if(x.type==="removed"){delete PC.map[x.doc.id];return}try{PC.map[x.doc.id]=JSON.parse(x.doc.data().j)}catch(e){}});remoteChanged()},e=>console.warn("paycust",e))}
+function pcStart(){if(PC.on||!CLOUD||!CS.staff||!canP("billing"))return;PC.on=true;PC.un=FB.fs.onSnapshot(FB.fs.collection(FB.db,TEN+"paycust"),snap=>{snap.docChanges().forEach(x=>{if(x.type==="removed"){delete PC.map[x.doc.id];return}try{PC.map[x.doc.id]=JSON.parse(x.doc.data().j)}catch(e){}});remoteChanged()},e=>console.warn("paycust",e))}
 function pcStop(){try{PC.un&&PC.un()}catch(e){}PC.on=false;PC.map={}}
 async function fnCall(n,data,ms){const base=window.AMA_FB_BASE||`https://www.gstatic.com/firebasejs/${FBV}/`;const fn=await import(base+"firebase-functions.js");return (await fn.httpsCallable(fn.getFunctions(FB.app,"us-central1"),n,{timeout:ms||60000})(data||{})).data}
 /* staff: connect new bookings to students / leads */
@@ -3745,7 +3745,7 @@ function bkProcAll(){if(CLOUD&&!CS.staff)return;let ch=false;BKS().forEach(b=>{i
   else if(t.lead){const ph=normPhone(b.phone||""),em=(b.email||"").toLowerCase();let l=D.L.find(x=>(em&&(x.email||"").toLowerCase()===em)||(ph&&normPhone(x.phone||"")===ph));const nm=String(b.kid||"").trim().split(/\s+/);
     if(!l){l={id:uid("l"),first:nm[0]||"New",last:nm.slice(1).join(" "),parent:b.parent||"",phone:ph||b.phone||"",email:b.email||"",source:"Website",status:"Trial Booked",trial:b.date,trialTime:b.start,created:today(),notes:"Booked online"+(b.note?" · "+b.note:""),bk:b.id};if(b.sms)l.smsOk=true;l.pin=newPin();D.L.unshift(l)}
     else{l.trial=b.date;l.trialTime=b.start;l.bk=b.id;if(["New Lead","Follow Up","Lost"].includes(l.status))l.status="Trial Booked";if(!l.pin)l.pin=newPin()}upd.lid=l.id;ch=true}
-  Object.assign(b,upd);if(CLOUD)FB.fs.updateDoc(FB.fs.doc(FB.db,"bookings",b.id),upd).catch(()=>{});else ch=true});if(ch)save()}
+  Object.assign(b,upd);if(CLOUD)FB.fs.updateDoc(FB.fs.doc(FB.db,TEN+"bookings",b.id),upd).catch(()=>{});else ch=true});if(ch)save()}
 /* ---- public pages ---- */
 const BKP={};
 function bkPubRender(h,qs){const pq=new URLSearchParams(qs||"");document.body.classList.add("pub");const back=CLOUD&&!me()?"":`<a class="pubback" href="#booking">‹ Back to Kickly</a>`;
@@ -3937,7 +3937,7 @@ function ptData(fid){const K=ptKids(fid),t=today(),emails=[...new Set(K.flatMap(
   const last=(K[0]&&K[0].last)||"";const parents={};K.forEach(s=>{if(s.email)parents[s.email.trim().toLowerCase()]=(s.parent||"").trim().split(/\s+/)[0];if(s.g2e)parents[s.g2e.trim().toLowerCase()]=(s.g2n||"").trim().split(/\s+/)[0]});
   return {emails,j:JSON.stringify({name:last?last+" family":"Your family",kids:K.map(kid),ev,parents,cyc0:D.cfg.cyc0||"2026-10-19",news:(D.cfg.newsUrl&&!/claude\.ai\/artifact/.test(D.cfg.newsUrl))?D.cfg.newsUrl:"",belts:BL().map(x=>({id:x.id,n:x.name,c:x.color,c2:x.color2||""})),phone:((SCHL().phone))})}}
 function ptSoon(){if(!CLOUD||!CS.ready||!isBossRole())return;clearTimeout(PT.timer);PT.timer=setTimeout(ptSync,4000)}
-async function ptSync(force){if(!CLOUD||!CS.ready||!isBossRole())return;try{if(!PT.cache){PT.cache={};const r=await FB.fs.getDocs(FB.fs.collection(FB.db,"fam"));r.docs.forEach(x=>PT.cache[x.id]=x.data().j)}
+async function ptSync(force){if(!CLOUD||!CS.ready||!isBossRole())return;try{if(!PT.cache){PT.cache={};const r=await FB.fs.getDocs(FB.fs.collection(FB.db,TEN+"fam"));r.docs.forEach(x=>PT.cache[x.id]=x.data().j)}
   const fids=[...new Set(D.S.filter(s=>s.pfam&&s.portal).map(s=>s.pfam))];
   for(const fid of fids){const x=ptData(fid);if(!x.emails.length)continue;if(force!==fid&&PT.cache[fid]===x.j)continue;await FB.fs.setDoc(fdoc("fam",fid),{emails:x.emails,j:x.j,at:Date.now()});PT.cache[fid]=x.j}}catch(e){console.warn("portal sync",e)}}
 async function ptLinks(){if(!CLOUD)return {};try{const r=await FB.fs.getDocs(FB.fs.collection(FB.db,"plink"));const m={};r.docs.forEach(x=>{const v=x.data();(m[v.fam]||(m[v.fam]=[])).push(Object.assign({uid:x.id},v))});PT.links=m;return m}catch(e){return {}}}
@@ -3961,7 +3961,7 @@ P.ptInvite=async d=>{const s=byId(d.id),em=ptEmails(s);if(!em.length)return;if(!
 P.ptCopy=async d=>{const s=byId(d.id),em=ptEmails(s);if(!CLOUD)return toast("Invite links work in the live app.");ptAssign(s);ptKids(s.pfam).forEach(k=>{k.portal=Object.assign(k.portal||{},{inv:nowTs()})});save();await ptSync(s.pfam);const u=await ptMakeInv(s,em[0]);
   (navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>toast(`Copied — it works once, for ${em[0]}.`)).catch(()=>prompt("Copy this link:",u))};
 P.ptOut=async d=>{const s=byId(d.id),el=document.querySelector('[data-a="ptOut"]');if(el&&!el.dataset.sure){el.dataset.sure=1;el.textContent="Tap again — they’ll need a new invite";return}
-  try{const L=(await ptLinks())[s.pfam]||[];for(const l of L)await FB.fs.deleteDoc(fdoc("plink",l.uid));logH(s,"Family portal: all devices signed out");save();closeSheet();toast("Signed out. Send a new invite when they’re ready.")}catch(e){toast("Couldn’t sign them out.")}};
+  try{const L=(await ptLinks())[s.pfam]||[];for(const l of L)await FB.fs.deleteDoc(FB.fs.doc(FB.db,"plink",l.uid));logH(s,"Family portal: all devices signed out");save();closeSheet();toast("Signed out. Send a new invite when they’re ready.")}catch(e){toast("Couldn’t sign them out.")}};
 
 /* ==== Practice videos (staff side). Families watch them in the Family Portal. ==== */
 const VTOP=[["poomsae","Poomsae (forms)"],["oss","One-step sparring"],["sparring","Sparring"],["ht","Hand techniques"],["sd","Self-defense"],["td","Target drills"],["kicks","Kicks"],["falling","Falling techniques"],["review","Review & testing"],["other","Other"]];
@@ -3977,7 +3977,7 @@ function cycSt(anchorYmd,ymd,extra){const dn=x=>{const p=x.split("-");return Mat
   return SK.includes(mon)?{skip:true,cur:0,next:idx(nm)}:{skip:false,cur:idx(mon),next:idx(nm)}}
 const vWeek=d=>cycSt(D.cfg.cyc0||"2026-10-19",d||today()).cur;
 const VV={belt:"",ed:null,prac:null,un:null};
-function vPracStart(){if(VV.un||!CLOUD)return;VV.prac=[];VV.un=FB.fs.onSnapshot(FB.fs.query(FB.fs.collection(FB.db,"practice"),FB.fs.where("d",">=",addDays(today(),-60))),s=>{s.docChanges().forEach(x=>{const i=VV.prac.findIndex(p=>p.id===x.doc.id);if(x.type==="removed"){if(i>=0)VV.prac.splice(i,1);return}const v=Object.assign({id:x.doc.id},x.doc.data());if(i>=0)VV.prac[i]=v;else VV.prac.push(v)});if(view==="videos"&&!VV.ed)try{render()}catch(e){}},()=>{})}
+function vPracStart(){if(VV.un||!CLOUD)return;VV.prac=[];VV.un=FB.fs.onSnapshot(FB.fs.query(FB.fs.collection(FB.db,TEN+"practice"),FB.fs.where("d",">=",addDays(today(),-60))),s=>{s.docChanges().forEach(x=>{const i=VV.prac.findIndex(p=>p.id===x.doc.id);if(x.type==="removed"){if(i>=0)VV.prac.splice(i,1);return}const v=Object.assign({id:x.doc.id},x.doc.data());if(i>=0)VV.prac[i]=v;else VV.prac.push(v)});if(view==="videos"&&!VV.ed)try{render()}catch(e){}},()=>{})}
 const vPrac=()=>CLOUD?(VV.prac||[]):(D.prac||[]);
 const VLV_A=[["la","Little Alpha","Little Alpha"],["aw","Alpha Warrior","Alpha Warrior"],["int","Alpha Warrior INT","Alpha Intermediate"],["adv","Alpha Warrior ADV","Alpha Advanced"],["advp","Alpha Warrior ADV Plus","Alpha Advanced Plus"],["bbc","Alpha Black Belt Club","Black Belt Club"]],VLC_A={la:"#f25c2a",aw:"#e0b400",int:"#046b3a",adv:"#d1222b",advp:"#7b3f98",bbc:"#1e1e1e"};
 /* video levels: Alpha keeps its hand-made levels; a new school uses its own programs (in Setup order) */
@@ -4071,11 +4071,11 @@ function smsWho(p){const d=smsDig(p);if(!d)return null;const st=D.S.find(x=>smsD
 function smsSnap(M,s){s.docChanges().forEach(c=>{if(c.type==="removed")M.delete(c.doc.id);else M.set(c.doc.id,Object.assign({id:c.doc.id},c.doc.data()))});return [...M.values()]}
 const smsUnread=()=>(SX.list||[]).filter(x=>x.unread).length;
 function smsStart(){if(SX.on||!CLOUD||!CS.staff||!canP("inbox"))return;SX.on=true;const f=FB.fs;
-  SX.unsub.push(f.onSnapshot(f.query(f.collection(FB.db,"sms"),f.orderBy("last","desc"),f.limit(150)),s=>{SX.list=smsSnap(SX.lm||(SX.lm=new Map()),s).sort((a,b)=>(b.last||0)-(a.last||0));smsDraw()},e=>{SX.err=e.message;smsDraw()}));
+  SX.unsub.push(f.onSnapshot(f.query(f.collection(FB.db,TEN+"sms"),f.orderBy("last","desc"),f.limit(150)),s=>{SX.list=smsSnap(SX.lm||(SX.lm=new Map()),s).sort((a,b)=>(b.last||0)-(a.last||0));smsDraw()},e=>{SX.err=e.message;smsDraw()}));
   fnCall("smsStatus",{}).then(r=>{SX.st=r;smsDraw()}).catch(()=>{SX.st={keys:false,from:""};smsDraw()})}
 function smsOpen(id){if(SX.cur===id&&SX.mu)return;if(SX.mu)SX.mu();SX.cur=id;SX.msgs=null;if(!id){SX.mu=null;return}const f=FB.fs;SX.mm=new Map();
-  SX.mu=f.onSnapshot(f.query(f.collection(FB.db,"sms",id,"msgs"),f.orderBy("t","desc"),f.limit(200)),s=>{SX.msgs=smsSnap(SX.mm,s).sort((a,b)=>a.t-b.t);smsDraw();
-    const th=(SX.list||[]).find(x=>x.id===id);if(th&&th.unread&&view==="messages"&&M.tab==="texts"){th.unread=false;f.updateDoc(f.doc(FB.db,"sms",id),{unread:false}).catch(()=>{})}},()=>{})}
+  SX.mu=f.onSnapshot(f.query(f.collection(FB.db,TEN+"sms",id,"msgs"),f.orderBy("t","desc"),f.limit(200)),s=>{SX.msgs=smsSnap(SX.mm,s).sort((a,b)=>a.t-b.t);smsDraw();
+    const th=(SX.list||[]).find(x=>x.id===id);if(th&&th.unread&&view==="messages"&&M.tab==="texts"){th.unread=false;f.updateDoc(f.doc(FB.db,TEN+"sms",id),{unread:false}).catch(()=>{})}},()=>{})}
 function smsDraw(){if(view==="messages"&&M.tab==="texts"){const fx=$("#smsTx"),v=fx?fx.value:null,foc=document.activeElement===fx;render();const t=$("#smsTx");if(t&&v!=null){t.value=v;if(foc)t.focus()}const b=$("#smsFeed");if(b)b.scrollTop=b.scrollHeight}
   document.querySelectorAll(".smsbadge").forEach(e=>{const n=smsUnread();e.textContent=n||"";e.hidden=!n})}
 const smsReady=()=>SX.st&&SX.st.keys&&SX.st.from;
@@ -4300,7 +4300,7 @@ function pubFormHTML(f,o={}){const ag=o.page&&o.page.agree.on?`<div class="pf ag
   ${o.page&&o.page.fee?`<p class="fee">Fee: <b>${money(o.page.fee)}</b> <span>· pay at the front desk</span></p>`:""}
   <p class="perr" id="perr"></p><button class="pbtn" ${o.preview?'type="button"':""}>${o.page&&o.page.fee?"Sign up":"Submit"}</button></form>`}
 async function pubUpload(file,sid){if(!CLOUD)return file.size<1.5e6?await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(file)}):"";
-  await fbInit();const base=window.AMA_FB_BASE||`https://www.gstatic.com/firebasejs/${FBV}/`;const st=await import(base+"firebase-storage.js");const r=st.ref(st.getStorage(FB.app),`subs/${sid}/${file.name.replace(/[^\w.\- ]+/g,"_").slice(-80)}`);await st.uploadBytes(r,file,{contentType:file.type||"application/octet-stream"});return st.getDownloadURL(r)}
+  await fbInit();const base=window.AMA_FB_BASE||`https://www.gstatic.com/firebasejs/${FBV}/`;const st=await import(base+"firebase-storage.js");const r=st.ref(st.getStorage(FB.app),TEN+`subs/${sid}/${file.name.replace(/[^\w.\- ]+/g,"_").slice(-80)}`);await st.uploadBytes(r,file,{contentType:file.type||"application/octet-stream"});return st.getDownloadURL(r)}
 (()=>{let c=null,ctx=null;const pt=(e)=>{const r=c.getBoundingClientRect();return [(e.clientX-r.left)*c.width/r.width,(e.clientY-r.top)*c.height/r.height]};
   document.addEventListener("pointerdown",e=>{const t=e.target.closest&&e.target.closest(".sigpad");if(!t)return;e.preventDefault();c=t;ctx=c.getContext("2d");ctx.lineWidth=3.2;ctx.lineCap="round";ctx.lineJoin="round";ctx.strokeStyle="#111";const [x,y]=pt(e);ctx.beginPath();ctx.moveTo(x,y);c.setPointerCapture&&c.setPointerCapture(e.pointerId);c.dataset.ink="1";c.parentNode.classList.add("inked")});
   document.addEventListener("pointermove",e=>{if(!c)return;const [x,y]=pt(e);ctx.lineTo(x,y);ctx.stroke()});
@@ -4352,8 +4352,9 @@ const pref=(k,v)=>{try{if(v===undefined)return localStorage.getItem("amaHub."+k)
 async function fbInit(){if(FB)return FB;const base=window.AMA_FB_BASE||`https://www.gstatic.com/firebasejs/${FBV}/`;
   const [a,au,fs]=await Promise.all([import(base+"firebase-app.js"),import(base+"firebase-auth.js"),import(base+"firebase-firestore.js")]);
   const app=a.initializeApp(window.AMA_FB);let db;try{db=fs.initializeFirestore(app,{localCache:fs.persistentLocalCache({tabManager:fs.persistentMultipleTabManager()})})}catch(e){db=fs.getFirestore(app)}
-  FB={app,auth:au.getAuth(app),db,au,fs};fs.getDoc(fs.doc(db,"site","school")).then(x=>{if(!x.exists())return;PUBS=x.data();logoPaint();const b=document.body.classList;if(b.contains("pub")&&!b.contains("gate")&&!/^s-/.test(location.hash.slice(1)))try{pubRender()}catch(e){}else document.querySelectorAll(".gbox>img,.sghead>img").forEach(i=>i.src=LOGO())}).catch(()=>{});return FB}
-const fdoc=(c,id)=>FB.fs.doc(FB.db,c,id);
+  FB={app,auth:au.getAuth(app),db,au,fs};fs.getDoc(fs.doc(db,TEN+"site","school")).then(x=>{if(!x.exists())return;PUBS=x.data();logoPaint();const b=document.body.classList;if(b.contains("pub")&&!b.contains("gate")&&!/^s-/.test(location.hash.slice(1)))try{pubRender()}catch(e){}else document.querySelectorAll(".gbox>img,.sghead>img").forEach(i=>i.src=LOGO())}).catch(()=>{});return FB}
+/* every school’s data lives under TEN ("" = the original root, which is Alpha’s); global: plink, users */
+const fdoc=(c,id)=>FB.fs.doc(FB.db,TEN+c,id);
 /* brand-new school: a simple, generic setup they can edit (no Alpha programs, belts, prices or schedule) */
 function starterCfg(){return {starter:1,school:{},beltV2:1,mem26:1,sched26:1,sched27:1,
   programs:[{name:"Little Tigers",color:"#f08a24"},{name:"Kids",color:"#2f9e44"},{name:"Teens & Adults",color:"#1c5fd1"},{name:"Black Belt Club",color:"#111111"}],
@@ -4382,7 +4383,7 @@ function remoteChanged(){clearTimeout(CS.rt);CS.rt=setTimeout(()=>{if(!CS.ready)
   if(view==="checkin"||document.body.classList.contains("gate"))return;
   const a=document.activeElement;if($("#ov").classList.contains("on")||$("#sheet").classList.contains("on")||(a&&a.closest&&a.closest("#page")&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)))return remoteChanged();
   const y=scrollY;render();scrollTo(0,y)},300)}
-function listenCol(k,c){return FB.fs.onSnapshot(FB.fs.collection(FB.db,c),snap=>{const base=CS.base[c]||(CS.base[c]={});let ch=false;
+function listenCol(k,c){return FB.fs.onSnapshot(FB.fs.collection(FB.db,TEN+c),snap=>{const base=CS.base[c]||(CS.base[c]={});let ch=false;
     const chg=snap.docChanges(),arr=D[k]||(D[k]=[]);let pos=null,rm=null;
     if(chg.length>20){pos=new Map();arr.forEach((r,i)=>pos.set(r.id,i))}
     const idx=id=>{if(pos){const i=pos.get(id);return i===undefined?-1:i}return arr.findIndex(y=>y.id===id)};
@@ -4406,12 +4407,12 @@ async function loadUser(user){stopListen();D=emptyD();CS.ready=false;pubReset();
   CS.unsub.push(FB.fs.onSnapshot(fdoc("config","perm"),d=>{PERM=d.exists()?d.data():{}},()=>{}));
   CS.unsub.push(FB.fs.onSnapshot(fdoc("config","main"),d=>{const j=d.exists()?d.data().j:null;if(j&&CS.base.cfg!==j){CS.base.cfg=j;try{const pj=JSON.parse(j);D.cfg=Object.assign(D.cfg,pj);if(!pj.starter){delete D.cfg.starter;if(!("school" in pj))delete D.cfg.school}}catch(e){}try{buildNav()}catch(e){}remoteChanged()}
       if(!d.exists()&&!(d.metadata&&d.metadata.fromCache)&&isBossRole()&&!CS.loaded.has("config")){D.cfg=starterCfg();const s=seed();D.forms=s.forms||[];D.pages=s.pages||[]}CS.loaded.add("config");cloudStep()},()=>{CS.loaded.add("config");cloudStep()}));
-  CS.unsub.push(FB.fs.onSnapshot(FB.fs.collection(FB.db,"staff"),s=>{s.docChanges().forEach(x=>{if(x.type==="removed")delete CS.staffDocs[x.doc.id];else CS.staffDocs[x.doc.id]=x.doc.data()});
+  CS.unsub.push(FB.fs.onSnapshot(FB.fs.collection(FB.db,TEN+"staff"),s=>{s.docChanges().forEach(x=>{if(x.type==="removed")delete CS.staffDocs[x.doc.id];else CS.staffDocs[x.doc.id]=x.doc.data()});
       const mine=CS.staffDocs[user.uid];if(!mine||mine.status!=="active"){if(CS.ready){toast("Your account was turned off.");P.logout()}return}CS.staff=Object.assign({id:user.uid},mine);teamMirror();CS.loaded.add("staff");remoteChanged();cloudStep()},()=>{CS.loaded.add("staff");cloudStep()}));
-  if(isBossRole())CS.unsub.push(FB.fs.onSnapshot(FB.fs.collection(FB.db,"invites"),s=>{s.docChanges().forEach(x=>{if(x.type==="removed")delete CS.invites[x.doc.id];else CS.invites[x.doc.id]=x.doc.data()});teamMirror();remoteChanged()},()=>{}));
+  if(isBossRole())CS.unsub.push(FB.fs.onSnapshot(FB.fs.collection(FB.db,TEN+"invites"),s=>{s.docChanges().forEach(x=>{if(x.type==="removed")delete CS.invites[x.doc.id];else CS.invites[x.doc.id]=x.doc.data()});teamMirror();remoteChanged()},()=>{}));
   for(const [k,c] of Object.entries(CC)){if(((c==="payments"||c==="invoices")&&!isBossRole()&&!(CS.staff&&accOf(CS.staff).p.billing))||((c==="aopriv"||c==="evsub")&&CS.staff?.role!=="owner")){CS.loaded.add(c);continue}CS.unsub.push(listenCol(k,c))}
-  CS.unsub.push(FB.fs.onSnapshot(FB.fs.collection(FB.db,"signdone"),signDoneSnap,()=>{}))}
-function loadPublic(){if(CS.pubListening)return;CS.pubListening=1;CS.pubUn=[];["forms","pages","bookcfg"].forEach(c=>{const k=c==="bookcfg"?"bcfg":c;CS.pubUn.push(FB.fs.onSnapshot(FB.fs.collection(FB.db,c),snap=>{const arr=D[k]||(D[k]=[]),base=CS.base[c]||(CS.base[c]={});snap.docChanges().forEach(x=>{const j=x.doc.data().j;base[x.doc.id]=j;try{const r=JSON.parse(j),i=arr.findIndex(y=>y.id===r.id);if(i>=0)arr[i]=r;else arr.push(r)}catch(e){}});CS.loaded.add(c);if(pubReady()&&isPubH(location.hash.slice(1))){document.body.classList.remove("gate");pubRender()}},()=>{CS.loaded.add(c);if(pubReady()&&isPubH(location.hash.slice(1))){document.body.classList.remove("gate");pubRender()}}))})}
+  CS.unsub.push(FB.fs.onSnapshot(FB.fs.collection(FB.db,TEN+"signdone"),signDoneSnap,()=>{}))}
+function loadPublic(){if(CS.pubListening)return;CS.pubListening=1;CS.pubUn=[];["forms","pages","bookcfg"].forEach(c=>{const k=c==="bookcfg"?"bcfg":c;CS.pubUn.push(FB.fs.onSnapshot(FB.fs.collection(FB.db,TEN+c),snap=>{const arr=D[k]||(D[k]=[]),base=CS.base[c]||(CS.base[c]={});snap.docChanges().forEach(x=>{const j=x.doc.data().j;base[x.doc.id]=j;try{const r=JSON.parse(j),i=arr.findIndex(y=>y.id===r.id);if(i>=0)arr[i]=r;else arr.push(r)}catch(e){}});CS.loaded.add(c);if(pubReady()&&isPubH(location.hash.slice(1))){document.body.classList.remove("gate");pubRender()}},()=>{CS.loaded.add(c);if(pubReady()&&isPubH(location.hash.slice(1))){document.body.classList.remove("gate");pubRender()}}))})}
 function pubReset(){(CS.pubUn||[]).forEach(u=>{try{u()}catch(e){}});CS.pubUn=[];CS.pubListening=0;["forms","pages","bookcfg"].forEach(c=>CS.loaded&&CS.loaded.delete(c))}
 const fbErr=e=>({"auth/invalid-credential":"Wrong email or password.","auth/wrong-password":"Wrong password.","auth/user-not-found":"We couldn’t find an account with that email.","auth/email-already-in-use":"This email already has an account — sign in instead.","auth/weak-password":"Use at least 8 characters.","auth/too-many-requests":"Too many tries. Wait a minute and try again.","auth/network-request-failed":"No internet connection.","auth/invalid-email":"Please enter a valid email."}[e&&e.code]||"Something went wrong. Please try again.");
 function cloudBoot(){D=emptyD();gateScreen(`<h1>Kickly</h1><p class="mut">Connecting…</p>`);
