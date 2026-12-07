@@ -621,7 +621,7 @@ const stripeConnect_ = async (req) => { await sch();
   const l = await pf.accountLinks.create({ account: c.acct, type: "account_onboarding", refresh_url: back, return_url: back });
   return { url: l.url };
 };
-exports.stripeConnect = onCall({ region: REGION, secrets: PAYSEC }, (req) => tenCall(req, () => stripeConnect_(req), false));
+exports.stripeConnect = onCall({ region: REGION, secrets: PAYSEC }, (req) => tenCall(req, () => stripeConnect_(req).catch((e) => { if (e instanceof HttpsError) throw e; console.error("stripeConnect", e); throw new HttpsError("failed-precondition", "Stripe: " + ((e && e.raw && e.raw.message) || (e && e.message) || "couldn’t connect")); }), false));
 
 exports.payStatus = onCall({ region: REGION, secrets: PAYSEC }, (req) => tenCall(req, () => payStatus_(req), false));
 
