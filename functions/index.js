@@ -15,7 +15,7 @@ const HOME = "alpha", HOMET = `schools/${HOME}/`;
 const TEN = () => { const s = TCTX.getStore(); return s && s.ten != null ? s.ten : HOMET; };
 const SIDOF = () => (TEN() ? TEN().split("/")[1] : "");
 const SQ = () => (SIDOF() && SIDOF() !== HOME ? "?s=" + SIDOF() : "");
-const GLOBALC = new Set(["users", "schools", "outbox", "smsnum"]);
+const GLOBALC = new Set(["users", "schools", "outbox", "smsnum", "stripeacct"]);
 const tp = (p) => (GLOBALC.has(String(p).split("/")[0]) ? p : TEN() + p);
 const db = { doc: (p) => rdb.doc(tp(p)), collection: (p) => rdb.collection(tp(p)), getAll: (...a) => rdb.getAll(...a), runTransaction: (...a) => rdb.runTransaction(...a), batch: () => rdb.batch() };
 const inTen = (ten, fn) => (ten === null ? undefined /* old root-level triggers: the root is frozen, nothing to do */ : TCTX.run({ ten }, fn));
@@ -351,11 +351,25 @@ exports.portalClaim = onCall({ region: REGION }, (req) => tenCall(req, () => por
 
 /* ================= Online payments (Stripe) =================
    Card and bank numbers never touch Kickly: families enter them on Stripe's own page.
-   Secrets (set once in Cloud Shell): STRIPE_SECRET (sk_...), STRIPE_WHSEC (whsec_...). */
+   Secrets (set once in Cloud Shell):
+     STRIPE_SECRET, STRIPE_WHSEC              — Alpha's own Stripe account (used until Alpha connects through Kickly)
+     KICKLY_STRIPE_SECRET, KICKLY_CONNECT_WHSEC — Kickly's platform account (Stripe Connect): every other school
+   Each school connects its own Stripe account (Standard). Charges are made on the school's account; Kickly never holds the money. */
 const { onRequest } = require("firebase-functions/v2/https");
 const STRIPE_SECRET = defineSecret("STRIPE_SECRET");
 const STRIPE_WHSEC = defineSecret("STRIPE_WHSEC");
-const stripeOf = () => require("stripe")(STRIPE_SECRET.value());
+const KICKLY_STRIPE = defineSecret("KICKLY_STRIPE_SECRET");
+const KICKLY_CONNECT_WHSEC = defineSecret("KICKLY_CONNECT_WHSEC");
+const PAYSEC = [STRIPE_SECRET, KICKLY_STRIPE];
+/* this school's Stripe: its connected account (paycfg/stripe.acct) through Kickly's platform key, or Alpha's own key */
+async function payCfg() { try { const d = await db.doc("paycfg/stripe").get(); return d.exists ? d.data() : null; } catch (e) { return null; } }
+async function stripeFor() { const c = await payCfg(), st = TCTX.getStore() || {};
+  if (c && c.acct && c.ok) { const k = KICKLY_STRIPE.value(); st.live = /^(sk|rk)_live/.test(k); return require("stripe")(k, { stripeAccount: c.acct }); }
+  if (TEN() === HOMET) { const k = STRIPE_SECRET.value(); st.live = /^(sk|rk)_live/.test(k); return require("stripe")(k); }
+  return null; }
+const NO_STRIPE = "Online payments aren’t set up yet. The owner can connect Stripe in Memberships → Online payments.";
+async function needStripe() { const st = await stripeFor(); if (!st) throw new HttpsError("failed-precondition", NO_STRIPE); return st; }
+const platform = () => require("stripe")(KICKLY_STRIPE.value());
 const FN = "https://us-central1-ama-hub-6f6fc.cloudfunctions.net/";
 const fkOf = (email) => "e_" + Buffer.from(String(email || "").trim().toLowerCase()).toString("base64url");
 const money = (n) => "$" + (Math.round(n * 100) / 100).toFixed(2).replace(/\.00$/, "");
@@ -372,7 +386,7 @@ async function canBill(uid) {
   if (v.role === "owner" || v.role === "manager") return true; return !!(v.acc && v.acc.role === v.role && v.acc.p && v.acc.p.billing);
 }
 /* Test-mode (sandbox) customers and cards don't exist in live mode: ignore them once the live key is in. */
-const keyLive = () => { try { const k = String(process.env.STRIPE_SECRET || ""); if (!k) return null; return /^(sk|rk)_live/.test(k); } catch (e) { return null; } };
+const keyLive = () => { const s = TCTX.getStore(); return s && s.live != null ? s.live : null; };
 async function pcGet(fk) { const d = await db.doc(`paycust/${fk}`).get(); if (!d.exists) return null; const r = JSON.parse(d.data().j), L = keyLive();
   if (L !== null && r.cus && !!r.live !== L) { delete r.cus; delete r.pend; r.pm = null; r.status = ""; r.fail = ""; } return r; }
 async function pcSet(fk, patch) { const cur = (await pcGet(fk)) || { id: fk }; const L = keyLive(); const nx = Object.assign(cur, patch, { id: fk, at: Date.now() }, L === null ? {} : { live: L }); await db.doc(`paycust/${fk}`).set({ j: JSON.stringify(nx), by: "stripe", at: Date.now() }); return nx; }
@@ -384,7 +398,7 @@ async function familyOf(email) { const e = String(email || "").trim().toLowerCas
 function priceLines(kids, P) { return kids.filter((k) => P.base(k)).map((k) => P.d.on ? `${k.first}: ${money(P.base(k))}/mo with bank autopay (ACH) · ${money(P.cardP(P.base(k)))}/mo by card` : `${k.first}: ${money(P.base(k))}/mo`); }
 
 /* staff: make (and optionally email) a secure setup link for a family */
-const payLinkMake_ = async (req) => { await sch();
+const payLinkMake_ = async (req) => { await sch(); if (!(await stripeFor())) throw new HttpsError("failed-precondition", NO_STRIPE);
   if (!(await canBill(req.auth && req.auth.uid))) throw new HttpsError("permission-denied", "Only staff with billing access can do this.");
   const email = String((req.data || {}).email || "").trim().toLowerCase(); if (!/^\S+@\S+\.\S+$/.test(email)) throw new HttpsError("invalid-argument", "This family has no email.");
   const tk = require("crypto").randomBytes(18).toString("base64url");
@@ -401,14 +415,14 @@ const payLinkMake_ = async (req) => { await sch();
   }
   return { url };
 };
-exports.payLinkMake = onCall({ region: REGION }, (req) => tenCall(req, () => payLinkMake_(req), true));
+exports.payLinkMake = onCall({ region: REGION, secrets: PAYSEC }, (req) => tenCall(req, () => payLinkMake_(req), false));
 
 /* family taps the link → Stripe's secure page (card or bank) */
 const payLink_ = async (req, res) => { await sch();
   try {
     const tk = String(req.query.t || ""); const L = tk && (await db.doc(`paylink/${tk}`).get());
     if (!L || !L.exists || L.data().exp < Date.now()) { res.status(410).send(`<meta name=viewport content="width=device-width"><div style="font-family:Arial;max-width:420px;margin:60px auto;text-align:center"><h2>This link has expired</h2><p>Please ask ${esc(SC.name)} for a new one: ${esc(SC.phone)}</p></div>`); return; }
-    const { fk, email } = L.data(), st = stripeOf(); let pc = await pcGet(fk);
+    const { fk, email } = L.data(), st = await needStripe(); let pc = await pcGet(fk);
     const kids = await familyOf(email);
     if (!pc || !pc.cus) { const c = await st.customers.create({ email, name: (kids[0] && kids[0].parent) || email, metadata: { fk } }); pc = await pcSet(fk, { cus: c.id, email }); }
     const P = priceFns(await cfgOf()), lines = priceLines(kids, P);
@@ -419,7 +433,7 @@ const payLink_ = async (req, res) => { await sch();
     res.redirect(303, ses.url);
   } catch (e) { console.error(e); res.status(500).send(`Something went wrong. Please call ${SC.name} at ${SC.phone}.`); }
 };
-exports.payLink = onRequest({ region: REGION, secrets: [STRIPE_SECRET] }, (req, res) => tenReq(req, res, () => payLink_(req, res), true));
+exports.payLink = onRequest({ region: REGION, secrets: PAYSEC }, (req, res) => tenReq(req, res, () => payLink_(req, res), false));
 
 /* family taps "Pay now" in an invoice email → Stripe's secure checkout for what's still owed */
 const invPayUrl = (inv) => FN + "invPay?i=" + encodeURIComponent(inv.id) + "&k=" + encodeURIComponent(inv.pk || "") + (SIDOF() ? "&s=" + SIDOF() : "");
@@ -437,7 +451,7 @@ const invPay_ = async (req, res) => { await sch();
     let cardNote = ""; if (inv.pb === "bank" && left >= 50) { const P = priceFns(await cfgOf()); if (P.d.on) { const c = Math.round(P.cardP(left / 100) * 100); if (c > left) { cardNote = `Card price · bank (ACH) price is ${money(left / 100)}`; left = c; } } }
     if (left < 50) { res.send(invMsg("Already paid ✅", `Invoice #${inv.no} is paid. Thank you!`)); return; }
     const s = ((await readCol("students")).find((x) => x && x.id === inv.sid)) || {}, email = String(s.email || "").trim().toLowerCase(), fk = email ? fkOf(email) : "";
-    const st = stripeOf(); let pc = fk ? await pcGet(fk) : null;
+    const st = await needStripe(); let pc = fk ? await pcGet(fk) : null;
     if (fk && (!pc || !pc.cus)) { const c = await st.customers.create({ email, name: s.parent || email, metadata: { fk } }); pc = await pcSet(fk, { cus: c.id, email }); }
     const nm = `${s.first || ""} ${s.last || ""}`.trim(), mo = ((inv.items || []).find((x) => x.mo) || {}).mo;
     const ses = await st.checkout.sessions.create({ mode: "payment", customer: pc && pc.cus ? pc.cus : undefined, payment_method_types: ["card"],
@@ -447,14 +461,24 @@ const invPay_ = async (req, res) => { await sch();
     res.redirect(303, ses.url);
   } catch (e) { console.error(e); res.status(500).send(invMsg("Something went wrong", "We couldn’t open the payment page.") + `<p style="font-family:Arial;text-align:center;color:#9aa0aa;font-size:12px">${esc(String((e && e.message) || "").slice(0, 160))}</p>`); }
 };
-exports.invPay = onRequest({ region: REGION, secrets: [STRIPE_SECRET] }, (req, res) => tenReq(req, res, () => invPay_(req, res), true));
+exports.invPay = onRequest({ region: REGION, secrets: PAYSEC }, (req, res) => tenReq(req, res, () => invPay_(req, res), false));
 
 /* Stripe tells us what happened */
-const stripeHook_ = async (req, res) => { await sch();
-  let ev; const st = stripeOf();
-  try { ev = st.webhooks.constructEvent(req.rawBody, req.headers["stripe-signature"], STRIPE_WHSEC.value()); } catch (e) { res.status(400).send("bad signature"); return; }
+/* Two endpoints point here: Alpha's own account (STRIPE_WHSEC) and Kickly's Connect endpoint for every connected school
+   (KICKLY_CONNECT_WHSEC; the event says which account → stripeacct/{acct} says which school). */
+const stripeHook_ = async (req, res) => {
+  const sig = req.headers["stripe-signature"], S = require("stripe"); let ev = null;
+  try { ev = S(STRIPE_SECRET.value()).webhooks.constructEvent(req.rawBody, sig, STRIPE_WHSEC.value()); } catch (e) {
+    try { ev = S(KICKLY_STRIPE.value()).webhooks.constructEvent(req.rawBody, sig, KICKLY_CONNECT_WHSEC.value()); } catch (e2) { res.status(400).send("bad signature"); return; } }
+  let ten = HOMET;
+  if (ev.account) { const x = await rdb.doc(`stripeacct/${ev.account}`).get(); if (!x.exists || !okSid(x.data().sid)) { res.json({ ok: true, skip: "unknown account" }); return; } ten = `schools/${x.data().sid}/`; }
+  return inTen(ten, () => stripeEvent(ev, res));
+};
+const stripeEvent = async (ev, res) => { await sch();
   try {
     const o = ev.data.object;
+    if (ev.type === "account.updated" && ev.account) { await db.doc("paycfg/stripe").set({ ok: !!o.charges_enabled, at: Date.now() }, { merge: true }); res.json({ ok: true }); return; }
+    const st = await stripeFor(); if (!st) { res.json({ ok: true, skip: "no stripe" }); return; }
     const savePm = async (si, cus, fk) => { const pm = si.payment_method; if (!pm || typeof pm === "string") return;
       const ok = si.status === "succeeded";
       if (ok) await st.customers.update(cus, { invoice_settings: { default_payment_method: pm.id } });
@@ -486,29 +510,29 @@ const stripeHook_ = async (req, res) => { await sch();
     res.json({ ok: true });
   } catch (e) { console.error(e); res.status(500).send("error"); }
 };
-exports.stripeHook = onRequest({ region: REGION, secrets: [STRIPE_SECRET, STRIPE_WHSEC] }, (req, res) => tenReq(req, res, () => stripeHook_(req, res), true));
+exports.stripeHook = onRequest({ region: REGION, secrets: [STRIPE_SECRET, STRIPE_WHSEC, KICKLY_STRIPE, KICKLY_CONNECT_WHSEC] }, (req, res) => stripeHook_(req, res));
 
 /* one-time charge to the card / bank on file (staff with billing access) */
 const payCharge_ = async (req) => { await sch();
   if (!(await canBill(req.auth && req.auth.uid))) throw new HttpsError("permission-denied", "Only staff with billing access can do this.");
   const d = req.data || {}, amt = Math.round((+d.amount || 0) * 100), email = String(d.email || "").trim().toLowerCase();
   if (amt < 50) throw new HttpsError("invalid-argument", "The amount is too small.");
+  const st = await needStripe();
   const fk = fkOf(email), pc = await pcGet(fk); if (!pc || !pc.cus || !pc.pm) throw new HttpsError("failed-precondition", "This family hasn’t set up a payment method yet.");
-  const st = stripeOf();
   try {
     const pi = await st.paymentIntents.create({ amount: amt, currency: "usd", customer: pc.cus, payment_method: pc.pm.id, payment_method_types: [pc.pm.type === "us_bank_account" ? "us_bank_account" : "card"], off_session: true, confirm: true,
       description: String(d.note || SC.name).slice(0, 200), metadata: { sid: String(d.sid || ""), fk, inv: String(d.inv || ""), note: String(d.note || "").slice(0, 200), name: String(d.name || "").slice(0, 80), label: pmLabel(pc.pm) } }, { idempotencyKey: "one_" + String(d.key || "") });
     return { status: pi.status };
   } catch (e) { throw new HttpsError("aborted", (e && e.message) || "The payment didn’t go through."); }
 };
-exports.payCharge = onCall({ region: REGION, secrets: [STRIPE_SECRET] }, (req) => tenCall(req, () => payCharge_(req), true));
+exports.payCharge = onCall({ region: REGION, secrets: PAYSEC }, (req) => tenCall(req, () => payCharge_(req), false));
 
 /* monthly tuition autopay (only students with Autopay on, from the start month, on the billing day) */
 const payRun_ = async () => { await sch();
   const cfg = await cfgOf(), pay = cfg.pay || {}; if (!pay.on) return;
   const today = todayLA(), month = today.slice(0, 7), day = +today.slice(8, 10);
   if (pay.start && month < pay.start) return; if (day < (+pay.day || 1)) return;
-  const P = priceFns(cfg), st = stripeOf();
+  const P = priceFns(cfg), st = await stripeFor(); if (!st) return;
   const S = (await readCol("students")).filter((s) => s && s.auto && s.status === "active" && s.email && !recActive(s));
   const paid = {}; (await readCol("payments")).forEach((p) => { if (p && p.month === month && p.sid) paid[p.sid] = (paid[p.sid] || 0) + (+p.amount || 0); });
   for (const s of S) {
@@ -523,7 +547,7 @@ const payRun_ = async () => { await sch();
     } catch (e) { await r.set({ status: "failed", why: e.message }, { merge: true }); }
   }
 };
-exports.payRun = onSchedule({ schedule: "every day 07:00", timeZone: "America/Los_Angeles", region: REGION, timeoutSeconds: 540, secrets: [STRIPE_SECRET] }, () => inTen(HOMET, () => payRun_()));
+exports.payRun = onSchedule({ schedule: "every day 07:00", timeZone: "America/Los_Angeles", region: REGION, timeoutSeconds: 540, secrets: PAYSEC }, () => perTen(() => payRun_()));
 
 /* ================= Recurring billing (per student) =================
    s.rec = [{id, n, amt, every:"week"|"2week"|"month"|"year", start, ends:"never"|"count"|"date", count, until, how:"auto"|"invoice", dueIn, note, paused}]
@@ -541,7 +565,7 @@ async function nextInvNo() {
 }
 const recRun_ = async () => { await sch();
   const cfg = await cfgOf(); if (!(cfg.rec && cfg.rec.on)) return;
-  const today = todayLA(), from = ymdAdd(today, -6), P = priceFns(cfg); let st = null;
+  const today = todayLA(), from = ymdAdd(today, -6), P = priceFns(cfg); const st = await stripeFor();
   const S = (await readCol("students")).filter((s) => s && s.status === "active" && (s.rec || []).length);
   for (const s of S) for (const r of s.rec) {
     if (r.paused || !r.start || !(+r.amt > 0)) continue;
@@ -550,14 +574,13 @@ const recRun_ = async () => { await sch();
       try { await run.create({ at: Date.now(), status: "start" }); } catch (e) { continue; }
       try {
         const fk = s.email ? fkOf(s.email) : "", pc = fk ? await pcGet(fk) : null, pm = pc && pc.pm;
-        const auto = r.how === "auto" && pm, type = pm ? pm.type : (s.payBy === "card" ? "card" : "us_bank_account");
+        const auto = r.how === "auto" && pm && st, type = pm ? pm.type : (s.payBy === "card" ? "card" : "us_bank_account");
         const amt = type === "us_bank_account" ? +r.amt : P.cardP(+r.amt), no = await nextInvNo(), id = "rv_" + key;
         const per = r.every === "month" ? new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" }) : "week of " + new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
         const inv = { id, pk: require("crypto").randomBytes(12).toString("base64url"), pb: type === "us_bank_account" && P.d.on ? "bank" : "", no, sid: s.id, date: d, due: auto ? d : ymdAdd(d, +r.dueIn >= 0 ? +r.dueIn : 7), items: [Object.assign({ n: `${r.n || "Tuition"} · ${r.every === "year" ? d.slice(0, 4) : per}`, q: 1, p: amt }, r.every === "month" ? { mo: d.slice(0, 7) } : {})], disc: 0, note: r.note || "", by: "Recurring billing", at: today + "T07:00", rec: r.id };
         await db.doc(`invoices/${id}`).set({ j: JSON.stringify(inv), by: "recurring", at: Date.now() });
         const nm = `${s.first} ${s.last || ""}`.trim();
         if (auto) {
-          st = st || stripeOf();
           const pi = await st.paymentIntents.create({ amount: Math.round(amt * 100), currency: "usd", customer: pc.cus, payment_method: pm.id, payment_method_types: [pm.type === "us_bank_account" ? "us_bank_account" : "card"], off_session: true, confirm: true,
             description: `${r.n || "Tuition"} · ${nm} · Invoice #${no}`, metadata: { sid: s.id, inv: id, fk, name: nm, label: pmLabel(pm), note: `Invoice #${no}` } }, { idempotencyKey: "rec_" + key });
           await run.set({ status: pi.status, pi: pi.id, inv: id }, { merge: true });
@@ -573,31 +596,50 @@ const recRun_ = async () => { await sch();
     }
   }
 };
-exports.recRun = onSchedule({ schedule: "every day 06:30", timeZone: "America/Los_Angeles", region: REGION, timeoutSeconds: 540, secrets: [STRIPE_SECRET] }, () => inTen(HOMET, () => recRun_()));
+exports.recRun = onSchedule({ schedule: "every day 06:30", timeZone: "America/Los_Angeles", region: REGION, timeoutSeconds: 540, secrets: PAYSEC }, () => perTen(() => recRun_()));
 
 /* is Stripe connected? (owner/manager sees this in Memberships) */
 const payStatus_ = async (req) => { await sch();
   if (!(await canBill(req.auth && req.auth.uid))) throw new HttpsError("permission-denied", "No access.");
-  try { const a = await stripeOf().accounts.retrieve(); return { ok: true, live: !String(STRIPE_SECRET.value()).startsWith("sk_test"), name: (a.settings && a.settings.dashboard && a.settings.dashboard.display_name) || a.business_profile && a.business_profile.name || "" }; }
-  catch (e) { return { ok: false, why: e.message }; }
+  const c = await payCfg();
+  try {
+    if (c && c.acct) { const a = await platform().accounts.retrieve(c.acct), ok = !!a.charges_enabled;
+      if (ok !== !!c.ok) await db.doc("paycfg/stripe").set({ ok, at: Date.now() }, { merge: true });
+      return { ok, mode: "connect", connected: true, needs: !ok, live: /^(sk|rk)_live/.test(KICKLY_STRIPE.value()), name: (a.settings && a.settings.dashboard && a.settings.dashboard.display_name) || (a.business_profile && a.business_profile.name) || a.email || "" }; }
+    if (TEN() !== HOMET) return { ok: false, mode: "connect", connected: false };
+    const a = await require("stripe")(STRIPE_SECRET.value()).accounts.retrieve(); return { ok: true, mode: "own", live: !String(STRIPE_SECRET.value()).startsWith("sk_test"), name: (a.settings && a.settings.dashboard && a.settings.dashboard.display_name) || a.email || "" };
+  } catch (e) { return { ok: false, why: e.message }; }
 };
-exports.payStatus = onCall({ region: REGION, secrets: [STRIPE_SECRET] }, (req) => tenCall(req, () => payStatus_(req), true));
+/* owner connects the school's own Stripe account (new or existing) through Stripe's onboarding pages */
+const stripeConnect_ = async (req) => { await sch();
+  const uid = req.auth && req.auth.uid, me = uid && (await db.doc(`staff/${uid}`).get());
+  if (!me || !me.exists || me.data().role !== "owner" || me.data().status !== "active") throw new HttpsError("permission-denied", "Only the owner can connect Stripe.");
+  const pf = platform(); let c = await payCfg();
+  if (!c || !c.acct) { const a = await pf.accounts.create({ type: "standard", email: SC.email || me.data().email, business_profile: Object.assign({ name: SC.name }, SC.web ? { url: SC.web } : {}), metadata: { sid: SIDOF() } });
+    c = { acct: a.id, ok: false, at: Date.now() }; await db.doc("paycfg/stripe").set(c); await rdb.doc(`stripeacct/${a.id}`).set({ sid: SIDOF(), at: Date.now() }); }
+  const back = SITE + SQ() + "#memberships";
+  const l = await pf.accountLinks.create({ account: c.acct, type: "account_onboarding", refresh_url: back, return_url: back });
+  return { url: l.url };
+};
+exports.stripeConnect = onCall({ region: REGION, secrets: PAYSEC }, (req) => tenCall(req, () => stripeConnect_(req), false));
+
+exports.payStatus = onCall({ region: REGION, secrets: PAYSEC }, (req) => tenCall(req, () => payStatus_(req), false));
 
 /* staff removes a saved card or bank (detached in Stripe too) */
 const payRemove_ = async (req) => { await sch();
   if (!(await canBill(req.auth && req.auth.uid))) throw new HttpsError("permission-denied", "No access.");
   const email = String((req.data && req.data.email) || "").trim().toLowerCase(); if (!email) throw new HttpsError("invalid-argument", "No email.");
+  const st = await needStripe();
   const fk = fkOf(email), pc = await pcGet(fk); if (!pc) return { ok: true };
-  const st = stripeOf();
   for (const x of [pc.pm, pc.pend]) if (x && x.id) { try { await st.paymentMethods.detach(x.id); } catch (e) { console.warn(e.message); } }
   if (pc.cus) { try { await st.customers.update(pc.cus, { invoice_settings: { default_payment_method: "" } }); } catch (e) {} }
   await pcSet(fk, { pm: null, pend: null, status: "", fail: "" });
   return { ok: true };
 };
-exports.payRemove = onCall({ region: REGION, secrets: [STRIPE_SECRET] }, (req) => tenCall(req, () => payRemove_(req), true));
+exports.payRemove = onCall({ region: REGION, secrets: PAYSEC }, (req) => tenCall(req, () => payRemove_(req), false));
 
 /* family portal: signed-in parent gets their own setup link */
-const portalPayLink_ = async (req) => { await sch();
+const portalPayLink_ = async (req) => { await sch(); if (!(await stripeFor())) throw new HttpsError("failed-precondition", NO_STRIPE);
   if (!req.auth) throw new HttpsError("unauthenticated", "Please sign in first.");
   const pl = await db.doc(`plink/${req.auth.uid}`).get(); if (!pl.exists) throw new HttpsError("permission-denied", "No family linked.");
   const fam = await db.doc(`fam/${pl.data().fam}`).get(); if (!fam.exists) throw new HttpsError("not-found", "Family not found.");
@@ -607,7 +649,7 @@ const portalPayLink_ = async (req) => { await sch();
   await db.doc(`paylink/${tk}`).set({ fk: fkOf(use), email: use, exp: Date.now() + 864e5, by: "portal:" + req.auth.uid, at: Date.now() });
   return { url: FN + "payLink?t=" + tk + (SIDOF() ? "&s=" + SIDOF() : "") };
 };
-exports.portalPayLink = onCall({ region: REGION }, (req) => tenCall(req, () => portalPayLink_(req), true));
+exports.portalPayLink = onCall({ region: REGION, secrets: PAYSEC }, (req) => tenCall(req, () => portalPayLink_(req), false));
 
 /* ================= Inbox: info@ Gmail inside Kickly =================
    Keyless: the functions' own service account signs a JWT (IAM signJwt) and Google Workspace

@@ -3195,11 +3195,13 @@ P.pushOn=async()=>{if(isIOS()&&!isStandalone())return sheet(`<h3 style="font-siz
   document.addEventListener("touchend",()=>{if(tm){clearTimeout(tm);tm=0}})})();
 addEventListener("resize",()=>{if(view==="chat"&&$("#chW")){const w=$("#chW");w.classList.toggle("mlist",innerWidth<=900&&CH.mob==="list");w.classList.toggle("mconv",innerWidth<=900&&CH.mob!=="list")}chFab()});
 
+P.stConnect=async(d,el)=>{el.disabled=true;el.textContent="Opening Stripe…";try{const r=await fnCall("stripeConnect");location.href=r.url}catch(e){el.disabled=false;el.textContent="Connect Stripe";toast((e&&e.message)||"Couldn’t open Stripe. Try again.")}};
 function payCard(){const p=Object.assign({on:false,day:1,start:"",due:""},D.cfg.pay||{}),st=PC.st,withPm=ACT().filter(s=>pmOf(s)).length,need=ACT().filter(s=>s.email&&!pmOf(s)&&mDue(memOf(s))).length,auto=ACT().filter(s=>s.auto&&pmOf(s)).length;
   if(CLOUD&&!st){PC.st="…";fnCall("payStatus").then(r=>{PC.st=r;render()}).catch(()=>{PC.st={ok:false,why:"Payment functions aren’t deployed yet."};render()})}
   const S=st&&st!=="…"?st:null;
   return `<div class="card dpc"><div class="ch"><h2>🏦 Online payments</h2>${S?S.ok?`<span class="tag ${S.live?"g":"y"}">${S.live?"Live":"Test mode"}${S.name?" · "+esc(S.name):""}</span>`:'<span class="tag r">Not connected</span>':""}</div>
   <p class="mut sm" style="margin:-4px 0 10px">Families set up a card or bank account on Stripe’s secure page. Kickly never sees card or bank numbers.</p>
+  ${S&&S.mode==="connect"&&!S.ok?`<div class="stcon"><b>${S.connected?"Finish your Stripe setup":"Connect your Stripe account"}</b><small>${S.connected?"Stripe still needs a few details before you can take payments.":"Payments go straight to your school’s own Stripe account (a new one or one you already have). Stripe’s fees apply; Kickly never holds your money."}</small>${CS.staff?.role==="owner"?`<button class="btn pri" data-a="stConnect">${S.connected?"Continue on Stripe":"Connect Stripe"}</button>`:`<small class="mut">Only the owner can connect Stripe.</small>`}</div>`:""}
   <div class="dpex"><span>Families</span><b>${withPm} set up</b><b>${need} still need a link</b><b>${auto} on autopay</b></div>
   <div class="row" style="flex-wrap:wrap;margin:10px 0"><button class="btn pri" data-a="payLinkAll" ${CLOUD?"":"disabled"}>📨 Email setup links to ${need} famil${need===1?"y":"ies"}</button></div>
   <div class="two"><label class="sm">Charge tuition on day<input type="number" min="1" max="28" value="${p.day}" data-ch="payCfg" data-k="day"></label><label class="sm">First month to charge<input type="month" value="${esc(p.start)}" data-ch="payCfg" data-k="start"></label></div>
