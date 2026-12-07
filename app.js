@@ -350,23 +350,42 @@ V.home=()=>{
   const bd=act.map(s=>[s,bday(s)]).filter(([,b])=>b&&b.inDays<=7).sort((a,b)=>a[1].inDays-b[1].inDays);
   const trials=D.L.filter(l=>l.status==="Trial Booked"&&l.trial&&l.trial>=t&&l.trial<=addDays(t,7)).sort((a,b)=>a.trial.localeCompare(b.trial));
   const hr=new Date().getHours(),hi=hr<12?"Good morning":hr<17?"Good afternoon":"Good evening";
-  return ["Dashboard",`
-  ${kbBanner()}${onbCard()}${tcBar()}
-  <p class="mut" style="margin:0 0 14px">${hi}! Here’s ${fmtD(t,{weekday:"long",month:"long",day:"numeric"})}. ${CLOUD?"":`<span class="sm">· Sample data</span>`}</p>
-  <div class="qabar">${can("checkin")?'<a class="btn pri" href="#checkin">✅ Open check-in</a>':""}${can("people")?'<button class="btn" data-a="newStudent">+ Student</button><button class="btn" data-a="newLead">+ Lead</button>':""}${can("messages")?'<a class="btn" href="#messages">✉️ Communication</a>':""}${can("chat")?'<a class="btn" href="#chat">💬 Team Chat</a>':""}${can("belts")?'<a class="btn" href="#belts">🥋 Belt testing</a>':""}</div>
-  ${can("reports")||isBoss()?kpBox(1):""}
-  ${alertCardHTML()}
-  <div class="grid2 hgrid"><div class="col">
-    <div class="card"><div class="ch"><h2>Today’s classes</h2><a class="btn sm" href="#calendar">Schedule</a></div>
-      <div class="list">${cls.length?cls.map(c=>{const n=D.A.filter(a=>a.cid===c.id&&a.ts.slice(0,10)===t).length;return `<div class="li"><span class="dot" style="background:${cCol(c)}"></span><div class="t"><b>${esc(cName(c))}</b><small>${t12(c.start)} – ${t12(c.end)}</small></div><span class="tag ${n?"b":"n"}">${n} here</span></div>`}).join(""):'<p class="empty hempty">No classes today.</p>'}</div></div>
-    ${bd.length?`<div class="card"><div class="ch"><h2>🎂 Birthdays this week</h2><span class="mut sm">${bd.length}</span></div><div class="dbd">${[...new Set(bd.map(([,b])=>b.date))].map(d=>{const L=bd.filter(([,b])=>b.date===d);return `<div class="dbr"><span class="tag ${d===t?"g":"n"}">${d===t?"Today":fmtD(d,{weekday:"short",month:"short",day:"numeric"})}</span><div class="dbc">${L.map(([s,b])=>`<button class="dchip" data-a="openStudent" data-id="${s.id}">${esc(s.first)} ${esc(s.last.slice(0,1))}. <i>${b.age}</i></button>`).join("")}</div></div>`}).join("")}</div></div>`:""}
-    </div><div class="col">
-      <div class="card"><div class="ch"><h2>Coming up</h2></div><div class="list">
+  const qa={checkin:can("checkin")&&'<a class="btn pri" href="#checkin">✅ Open check-in</a>',student:can("people")&&'<button class="btn" data-a="newStudent">+ Student</button>',lead:can("people")&&'<button class="btn" data-a="newLead">+ Lead</button>',messages:can("messages")&&'<a class="btn" href="#messages">✉️ Communication</a>',chat:can("chat")&&'<a class="btn" href="#chat">💬 Team Chat</a>',belts:can("belts")&&'<a class="btn" href="#belts">🥋 Belt testing</a>',calendar:can("calendar")&&'<a class="btn" href="#calendar">📅 Calendar</a>',money:can("money")&&'<a class="btn" href="#money">💳 Billing</a>'};
+  const dp=dashP(),qaH=Object.keys(qa).filter(k=>qa[k]&&!dp.qa.includes(k)).map(k=>qa[k]).join("");
+  const B={
+    clock:tcBar(),
+    quick:qaH?`<div class="qabar">${qaH}</div>`:"",
+    kpi:can("reports")||isBoss()?kpBox(1):"",
+    alerts:alertCardHTML(),
+    classes:`<div class="card"><div class="ch"><h2>Today’s classes</h2><a class="btn sm" href="#calendar">Schedule</a></div>
+      <div class="list">${cls.length?cls.map(c=>{const n=D.A.filter(a=>a.cid===c.id&&a.ts.slice(0,10)===t).length;return `<div class="li"><span class="dot" style="background:${cCol(c)}"></span><div class="t"><b>${esc(cName(c))}</b><small>${t12(c.start)} – ${t12(c.end)}</small></div><span class="tag ${n?"b":"n"}">${n} here</span></div>`}).join(""):'<p class="empty hempty">No classes today.</p>'}</div></div>`,
+    birthdays:bd.length?`<div class="card"><div class="ch"><h2>🎂 Birthdays this week</h2><span class="mut sm">${bd.length}</span></div><div class="dbd">${[...new Set(bd.map(([,b])=>b.date))].map(d=>{const L=bd.filter(([,b])=>b.date===d);return `<div class="dbr"><span class="tag ${d===t?"g":"n"}">${d===t?"Today":fmtD(d,{weekday:"short",month:"short",day:"numeric"})}</span><div class="dbc">${L.map(([s,b])=>`<button class="dchip" data-a="openStudent" data-id="${s.id}">${esc(s.first)} ${esc(s.last.slice(0,1))}. <i>${b.age}</i></button>`).join("")}</div></div>`}).join("")}</div></div>`:"",
+    coming:`<div class="card"><div class="ch"><h2>Coming up</h2></div><div class="list">
         ${ev.map(e=>`<div class="li lib" data-a="openEvent" data-id="${e.id}"><span class="tag r">${fmtD(e.date)}</span><div class="t"><b>${esc(e.title)}</b><small>${t12(e.start)}${e.cap?` · ${e.rsvp.length}/${e.cap} signed up`:""}</small></div></div>`).join("")}
         ${trials.map(l=>`<div class="li lib" data-a="openLead" data-id="${l.id}"><span class="tag b">${fmtD(l.trial)}</span><div class="t"><b>Trial: ${esc(name(l))}</b><small>${esc(l.source)} lead</small></div></div>`).join("")}
-        ${ev.length+trials.length?"":'<p class="empty hempty">No events or trials in the next 3 weeks.</p>'}</div></div>
-    </div>
-  </div>`]};
+        ${ev.length+trials.length?"":'<p class="empty hempty">No events or trials in the next 3 weeks.</p>'}</div></div>`};
+  const blocks=dp.order.filter(k=>!dp.hide.includes(k)&&B[k]).map(k=>`<div class="dblk${dp.half[k]?" half":""}" data-blk="${k}">${B[k]}</div>`).join("");
+  return ["Dashboard",`
+  ${kbBanner()}${onbCard()}
+  <div class="dhead"><p class="mut" style="margin:0">${hi}! Here’s ${fmtD(t,{weekday:"long",month:"long",day:"numeric"})}. ${CLOUD?"":`<span class="sm">· Sample data</span>`}</p><button class="btn sm ghost" data-a="dashCust">⚙︎ Customize</button></div>
+  <div class="dgrid">${blocks}</div>`]};
+/* Dashboard layout: each person picks which blocks show, their order and size (saved on this device, like the menu). */
+const DASHB=[["clock","⏱ Time clock"],["quick","⚡ Quick buttons"],["kpi","📊 KPIs"],["alerts","🚨 Alert student list"],["classes","📋 Today’s classes"],["birthdays","🎂 Birthdays this week"],["coming","📅 Coming up"]];
+const DASHQ=[["checkin","✅ Open check-in"],["student","+ Student"],["lead","+ Lead"],["messages","✉️ Communication"],["chat","💬 Team Chat"],["belts","🥋 Belt testing"],["calendar","📅 Calendar"],["money","💳 Billing"]];
+const DPK=()=>"amaHub.dash."+(meId()||"local");
+const dashP=()=>{let p=null;try{p=JSON.parse(localStorage.getItem(DPK())||"null")}catch(e){}p=Object.assign({order:[],hide:[],half:{classes:1,birthdays:1,coming:1},qa:["calendar","money"]},p||{});
+  const ids=DASHB.map(b=>b[0]);p.order=p.order.filter(k=>ids.includes(k)).concat(ids.filter(k=>!p.order.includes(k)));return p};
+const dashSave=p=>{try{localStorage.setItem(DPK(),JSON.stringify(p))}catch(e){}render();P.dashCust()};
+P.dashCust=()=>{const p=dashP(),L=p.order;
+  sheet(`<div class="ncs dcs"><h3 style="font-size:22px;margin:0">Customize your dashboard</h3><p class="mut sm" style="margin:4px 0 0">Just for you on this device. Show or hide each block, move it up or down, and make it full width or half width (two half blocks sit side by side).</p>
+  <div class="ncsec"><div class="mgh">Blocks</div>${L.map((k,i)=>{const lb=(DASHB.find(b=>b[0]===k)||[k,k])[1],off=p.hide.includes(k);return `<div class="ncr${off?" off":""}"><b>${lb}</b><button class="btn sm ghost" data-a="dashMv" data-k="${k}" data-n="-1" ${i===0?"disabled":""} aria-label="Move up">↑</button><button class="btn sm ghost" data-a="dashMv" data-k="${k}" data-n="1" ${i===L.length-1?"disabled":""} aria-label="Move down">↓</button><button class="neye" data-a="dashHalf" data-k="${k}" aria-pressed="${!!p.half[k]}">${p.half[k]?"Half":"Full"}</button><button class="neye" data-a="dashHide" data-k="${k}" aria-pressed="${!off}">${off?"Hidden":"Shown"}</button></div>`}).join("")}</div>
+  <div class="ncsec"><div class="mgh">Quick buttons</div>${DASHQ.map(([k,l])=>{const off=p.qa.includes(k);return `<div class="ncr${off?" off":""}"><b>${l}</b><button class="neye" data-a="dashQa" data-k="${k}" aria-pressed="${!off}">${off?"Hidden":"Shown"}</button></div>`}).join("")}<p class="mut sm" style="margin:4px 2px 0">Buttons for screens you can’t open never show.</p></div>
+  <div class="row" style="justify-content:space-between;margin-top:6px"><button class="btn sm" data-a="dashReset">Reset to default</button><button class="btn pri" data-sx>Done</button></div></div>`)};
+P.dashMv=d=>{const p=dashP(),i=p.order.indexOf(d.k),j=i+ +d.n;if(i<0||j<0||j>=p.order.length)return;[p.order[i],p.order[j]]=[p.order[j],p.order[i]];dashSave(p)};
+P.dashHide=d=>{const p=dashP(),i=p.hide.indexOf(d.k);if(i>=0)p.hide.splice(i,1);else p.hide.push(d.k);dashSave(p)};
+P.dashHalf=d=>{const p=dashP();p.half[d.k]=p.half[d.k]?0:1;dashSave(p)};
+P.dashQa=d=>{const p=dashP(),i=p.qa.indexOf(d.k);if(i>=0)p.qa.splice(i,1);else p.qa.push(d.k);dashSave(p)};
+P.dashReset=()=>{try{localStorage.removeItem(DPK())}catch(e){}render();P.dashCust();toast("Dashboard reset.")};
 
 /* ================= CHECK-IN (kiosk) ================= */
 const K={step:"pad",q:"",done:[],cam:false,conf:null};let kt;

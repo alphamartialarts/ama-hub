@@ -1424,3 +1424,10 @@ button.mbt-d[aria-pressed=true]{box-shadow:inset 0 -3px 0 #1a73e8}
 .qsav{width:30px;height:30px;flex:none;border-radius:50%;background:var(--blue);color:#fff;display:grid;place-items:center;font-weight:700;font-size:13px}
 .qsnone{color:var(--mut,#7d8390);padding:14px 10px;margin:0}.qshint{color:var(--mut,#7d8390)}
 .sheet:has(.qs){z-index:90}
+/* Customizable dashboard */
+.dhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 14px}
+.dgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+.dgrid>.dblk{grid-column:1/-1;min-width:0}.dgrid>.dblk.half{grid-column:auto}
+.dgrid>.dblk>.card,.dgrid>.dblk>details,.dgrid>.dblk>.qabar,.dgrid>.dblk>div{margin-top:0;margin-bottom:0}
+@media(max-width:900px){.dgrid>.dblk.half{grid-column:1/-1}}
+.dcs .ncr b{flex:1}
