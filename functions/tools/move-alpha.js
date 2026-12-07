@@ -41,6 +41,8 @@ async function walk(col, rel, fn) {
 }
 
 async function count(col) {
+  // plain collections: let Firestore count (fast); chat-style collections: walk them to include the messages inside
+  if (!NESTED.has(col.id)) return (await col.count().get()).data().count;
   let n = 0;
   await walk(col, col.id, async () => { n++; });
   return n;
