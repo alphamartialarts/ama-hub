@@ -1029,10 +1029,10 @@ async function kbActiveCount() { return (await readCol("students")).filter((x) =
 const kbPlanFor = (n) => (n <= KB_PLANS.starter.max ? "starter" : n <= KB_PLANS.growth.max ? "growth" : "pro");
 async function kbSchool() { const sid = SIDOF(), r = rdb.doc(`schools/${sid}`), d = await r.get(); return { sid, r, v: d.exists ? d.data() : {} }; }
 function kbView(v, n) {
-  const exempt = SIDOF() === HOME || !!v.free; const at = +v.at || Date.now(), trialEnd = at + KB_TRIAL_DAYS * 864e5;
+  const exempt = SIDOF() === HOME || !!v.free; const at = +v.at || Date.now(), trialEnd = at + (+v.trialDays || KB_TRIAL_DAYS) * 864e5;
   const sub = v.kb || null, active = !!(sub && ["active", "trialing", "past_due"].includes(sub.status));
-  const locked = !exempt && !active && Date.now() > trialEnd + KB_GRACE_DAYS * 864e5;
-  return { exempt, trialEnd, sub, active, locked, students: n, suggest: kbPlanFor(n), founding: !!(sub && sub.plan === "founding") || !!v.founding,
+  const locked = (SIDOF() !== HOME && !!v.off) || (!exempt && !active && Date.now() > trialEnd + KB_GRACE_DAYS * 864e5);
+  return { exempt, trialEnd, sub, active, locked, paused: SIDOF() !== HOME && !!v.off, students: n, flags: v.flags || {}, suggest: kbPlanFor(n), founding: !!(sub && sub.plan === "founding") || !!v.founding,
     plans: Object.entries(KB_PLANS).filter(([k]) => k !== "founding").map(([k, p]) => ({ k, name: p.name, max: p.max, m: p.m / 100, y: p.y / 100 })) }; }
 async function kbSync(S, force) {
   const sub = S.v.kb; if (!sub || !sub.id) return S.v;
@@ -1048,10 +1048,10 @@ async function kbStaff(req, ownerOnly) { const uid = req.auth && req.auth.uid, m
   return me.data(); }
 
 /* status for the app (any staff of the school) */
-const kbState_ = async (req) => { await kbStaff(req, false);
-  const S = await kbSchool(); if (S.sid === HOME) return kbView(S.v, 0);
+const kbState_ = async (req) => { await kbStaff(req, false); const admin = await kxIsAdmin(req.auth.uid);
+  const S = await kbSchool(); if (S.sid === HOME) return Object.assign(kbView(S.v, 0), { admin });
   await kbSync(S, !!(req.data && req.data.force));
-  return kbView(S.v, await kbActiveCount()); };
+  return Object.assign(kbView(S.v, await kbActiveCount()), { admin }); };
 exports.kbState = onCall({ region: REGION, secrets: [KICKLY_STRIPE] }, (req) => tenCall(req, () => kbState_(req), false));
 
 /* owner picks a plan → Stripe Checkout on Kickly's account (card saved now, first charge when the trial ends) */
@@ -1069,7 +1069,7 @@ const kbCheckout_ = async (req) => { await sch(); const me = await kbStaff(req, 
   if (plan !== "founding" && KB_PLANS[plan].max && n > KB_PLANS[plan].max) throw new HttpsError("failed-precondition", `You have ${n} active students — the ${KB_PLANS[plan].name} plan is for up to ${KB_PLANS[plan].max}.`);
   const st = platform(), price = await kbPrice(st, plan, plan === "founding" ? "m" : iv);
   let cus = S.v.kb && S.v.kb.cus; if (!cus) { const c = await st.customers.create({ email: me.email || SC.email, name: SC.name, metadata: { sid: S.sid } }); cus = c.id; await S.r.set({ kb: { cus, status: "none" } }, { merge: true }); }
-  const trialEnd = Math.floor(((+S.v.at || Date.now()) + KB_TRIAL_DAYS * 864e5) / 1000), back = SITE + SQ() + "#settings";
+  const trialEnd = Math.floor(((+S.v.at || Date.now()) + (+S.v.trialDays || KB_TRIAL_DAYS) * 864e5) / 1000), back = SITE + SQ() + "#settings";
   const ses = await st.checkout.sessions.create({ mode: "subscription", customer: cus, line_items: [{ price, quantity: 1 }], payment_method_collection: "always", allow_promotion_codes: true, /* discount codes made in Kickly’s Stripe dashboard (Product catalog → Coupons) */
     subscription_data: Object.assign({ metadata: { sid: S.sid, plan } }, trialEnd > Math.floor(Date.now() / 1000) + 3600 * 48 ? { trial_end: trialEnd } : {}),
     metadata: { sid: S.sid, plan, code: codeUse || "" }, success_url: SITE + (SQ() ? SQ() + "&" : "?") + "kb={CHECKOUT_SESSION_ID}#settings", cancel_url: back });
@@ -1098,3 +1098,44 @@ exports.kbPortal = onCall({ region: REGION, secrets: [KICKLY_STRIPE] }, (req) =>
 
 /* nightly: refresh every school's plan status from Stripe */
 exports.kbNightly = onSchedule({ schedule: "every day 03:10", timeZone: "America/Los_Angeles", region: REGION, timeoutSeconds: 300, secrets: [KICKLY_STRIPE] }, () => perTen(async () => { if (SIDOF() === HOME) return; const S = await kbSchool(); await kbSync(S, true); }));
+
+
+/* ================= Kickly admin (Seong Woo): every school, plans, switches, codes =================
+   Admins: the owner of Alpha (schools/alpha.owner) plus anyone in kickly/admins.uids. Runs outside any one school. */
+async function kxIsAdmin(uid) { if (!uid) return false;
+  try { const a = await rdb.doc(`schools/${HOME}`).get(); if (a.exists && a.data().owner === uid) return true; } catch (e) {}
+  try { const k = await rdb.doc("kickly/admins").get(); return !!(k.exists && (k.data().uids || []).includes(uid)); } catch (e) { return false; } }
+async function kxNeed(req) { if (!(await kxIsAdmin(req.auth && req.auth.uid))) throw new HttpsError("permission-denied", "Kickly admins only."); }
+const kxList_ = async (req) => { await kxNeed(req);
+  const out = [];
+  for (const d of (await rdb.collection("schools").get()).docs) {
+    const v = d.data(), sid = d.id, base = `schools/${sid}/`;
+    let name = sid, email = "", students = 0, staff = 0;
+    try { const c = await rdb.doc(base + "config/main").get(); const sc = (JSON.parse((c.data() || {}).j || "{}").school) || {}; name = sc.name || name; email = sc.email || ""; } catch (e) {}
+    try { students = (await rdb.collection(base + "students").count().get()).data().count; } catch (e) {}
+    try { staff = (await rdb.collection(base + "staff").count().get()).data().count; } catch (e) {}
+    let ownerEmail = ""; try { if (v.owner) { const o = await rdb.doc(base + "staff/" + v.owner).get(); ownerEmail = (o.data() || {}).email || ""; } } catch (e) {}
+    const at = +v.at || 0, trialEnd = at + (+v.trialDays || KB_TRIAL_DAYS) * 864e5;
+    out.push({ sid, name, email, ownerEmail, at, trialEnd, trialDays: +v.trialDays || KB_TRIAL_DAYS, home: sid === HOME, free: !!v.free, off: !!v.off, flags: v.flags || {}, kb: v.kb || null, students, staff });
+  }
+  const f = (await rdb.doc("kickly/founding").get()).data() || {};
+  return { schools: out.sort((a, b) => (b.home - a.home) || (b.at - a.at)), codes: f.codes || {} }; };
+exports.kxList = onCall({ region: REGION, timeoutSeconds: 120 }, (req) => kxList_(req));
+const kxSet_ = async (req) => { await kxNeed(req);
+  const d = req.data || {}, sid = String(d.sid || ""); if (!okSid(sid) || !(await schoolExists(sid))) throw new HttpsError("invalid-argument", "No such school.");
+  const up = {};
+  if ("free" in d) up.free = !!d.free;
+  if ("off" in d && sid !== HOME) up.off = !!d.off;
+  if ("trialDays" in d) { const n = Math.round(+d.trialDays); if (!(n >= 1 && n <= 365)) throw new HttpsError("invalid-argument", "Trial must be 1–365 days."); up.trialDays = n; }
+  if (d.flag && /^[a-z][a-z0-9_]{1,30}$/.test(d.flag)) up.flags = { [d.flag]: !!d.on };
+  if (!Object.keys(up).length) return { ok: true };
+  await rdb.doc(`schools/${sid}`).set(up, { merge: true }); return { ok: true }; };
+exports.kxSet = onCall({ region: REGION }, (req) => kxSet_(req));
+const kxCode_ = async (req) => { await kxNeed(req);
+  const d = req.data || {}, c = String(d.code || "").trim().toUpperCase(); if (!/^[A-Z0-9-]{4,30}$/.test(c)) throw new HttpsError("invalid-argument", "Use 4–30 letters, numbers or dashes.");
+  const F = rdb.doc("kickly/founding");
+  if (d.del) { await F.set({ codes: { [c]: admin.firestore.FieldValue.delete() } }, { merge: true }); return { ok: true }; }
+  const n = Math.max(1, Math.min(500, Math.round(+d.left || 1)));
+  const cur = ((await F.get()).data() || {}).codes || {};
+  await F.set({ codes: { [c]: { left: n, used: (cur[c] && cur[c].used) || [] } } }, { merge: true }); return { ok: true }; };
+exports.kxCode = onCall({ region: REGION }, (req) => kxCode_(req));

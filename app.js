@@ -204,7 +204,7 @@ I.agreements='<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17c1.2-1.6
 I.chat='<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 10.5h7M8.5 14h4.5"/>';
 I.schedule='<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8 14h3v3H8z"/>';I.manual='<path d="M4 5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5M8 7h6M8 11h6"/>';
 const ico=k=>`<svg viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>`;
-const VIEWS=[["home","Dashboard"],["checkin","Check-in"],["timeclock","Time Clock"],["people","Students"],["attendance","Attendance"],["belts","Belts"],["videos","Videos"],["calendar","Calendar"],["booking","Booking"],["events","Events"],["aone","Alpha One"],["schedule","Schedule"],["manual","Manual & Kits"],["chat","Team Chat"],["messages","Communication"],["fams","Forms"],["forms","Lead Capture"],["agreements","Agreements"],["memberships","Memberships"],["programs","Programs"],["reports","Reports"],["money","Billing"],["team","Team"],["settings","Settings"],["account","My account"]];
+const VIEWS=[["home","Dashboard"],["checkin","Check-in"],["timeclock","Time Clock"],["people","Students"],["attendance","Attendance"],["belts","Belts"],["videos","Videos"],["calendar","Calendar"],["booking","Booking"],["events","Events"],["aone","Alpha One"],["schedule","Schedule"],["manual","Manual & Kits"],["chat","Team Chat"],["messages","Communication"],["fams","Forms"],["forms","Lead Capture"],["agreements","Agreements"],["memberships","Memberships"],["programs","Programs"],["reports","Reports"],["money","Billing"],["team","Team"],["settings","Settings"],["kadmin","Kickly Admin"],["account","My account"]];
 const TABS=["home","checkin","people","calendar"];
 document.addEventListener("click",e=>{if(e.target.closest("#moreBtn"))$("#more").classList.add("on")});
 $("#more").addEventListener("click",e=>{if(e.target.id==="more"||e.target.closest("a"))$("#more").classList.remove("on")});
@@ -232,7 +232,7 @@ addEventListener("hashchange",route);
 const V={};
 var ACCK="";
 function accWatch(){const m=me();if(!m)return;const k=accOf(m).v.join(",");if(k===ACCK)return;ACCK=k;buildNav();if(!can(view))route()}
-function render(){try{schSaveOnce()}catch(e){}try{vwSync()}catch(e){}try{kbLoad()}catch(e){}if(KB&&KB.locked&&CS.staff&&!/^s-/.test(location.hash.slice(1))&&!isPubH(location.hash.slice(1)))return kbLockScreen();setTimeout(()=>{tabHi();accWatch()},0);if(/^s-/.test(location.hash.slice(1)))return;if(isPubH(location.hash.slice(1))&&document.body.classList.contains("pub"))return;kCamStop();if(view!=="chat")window.__lastV=view;const [title,html,act]=V[view]();$("#title").textContent=title;$("#topAct").innerHTML=act||"";$("#page").innerHTML=html;if(view==="checkin")kRender();if(view==="messages"&&M.tab!=="auto"&&M.tab!=="inbox"&&M.tab!=="texts")mInit();if(view==="account")vRender();if(view==="agreements")agPrev();document.body.classList.toggle("chatv",view==="chat");if(CH.on&&CH.me!==chMe())chStop();if(!CH.on&&(!CLOUD||(CS.ready&&CS.staff)))chStart();if(view==="chat")chMount();chFab()}
+function render(){try{schSaveOnce()}catch(e){}try{vwSync()}catch(e){}try{kbLoad()}catch(e){}if(KB&&KB.locked&&SID()!==HOME&&CS.staff&&!/^s-/.test(location.hash.slice(1))&&!isPubH(location.hash.slice(1)))return kbLockScreen();setTimeout(()=>{tabHi();accWatch()},0);if(/^s-/.test(location.hash.slice(1)))return;if(isPubH(location.hash.slice(1))&&document.body.classList.contains("pub"))return;kCamStop();if(view!=="chat")window.__lastV=view;const [title,html,act]=V[view]();$("#title").textContent=title;$("#topAct").innerHTML=act||"";$("#page").innerHTML=html;if(view==="checkin")kRender();if(view==="messages"&&M.tab!=="auto"&&M.tab!=="inbox"&&M.tab!=="texts")mInit();if(view==="account")vRender();if(view==="agreements")agPrev();document.body.classList.toggle("chatv",view==="chat");if(CH.on&&CH.me!==chMe())chStop();if(!CH.on&&(!CLOUD||(CS.ready&&CS.staff)))chStart();if(view==="chat")chMount();chFab()}
 const P={};/* page click handlers: data-a="name" */
 const busyOn=el=>{if(!el||el.classList.contains("busy"))return null;el.classList.add("busy");el.setAttribute("aria-busy","true");return()=>{el.classList.remove("busy");el.removeAttribute("aria-busy")}};
 document.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(!b)return;const f=P[b.dataset.a];if(f){e.preventDefault();if(b.classList.contains("busy"))return;const r=f(b.dataset,b,e);if(r&&typeof r.then==="function"){const off=busyOn(b);r.finally(()=>off&&off())}}});
@@ -261,9 +261,9 @@ P.onbHide=()=>{D.cfg.onb=Object.assign({},D.cfg.onb,{hide:1});save();render()};
 /* ===== Kickly plan (what the school pays Kickly). Alpha never pays. ===== */
 let KB=null,KBT={iv:"m",code:"",busy:0};
 const kbDays=t=>Math.max(0,Math.ceil((t-Date.now())/864e5));
-function kbLoad(){if(!CLOUD||!CS.ready||!CS.staff||SID()===HOME||window.__kbAsk)return;window.__kbAsk=1;
+function kbLoad(){if(!CLOUD||!CS.ready||!CS.staff||window.__kbAsk)return;window.__kbAsk=1;
   const q=new URLSearchParams(location.search).get("kb");
-  (q?fnCall("kbDone",{session:q}).then(r=>{try{const u=new URL(location.href);u.searchParams.delete("kb");history.replaceState(null,"",u.pathname+u.search+u.hash)}catch(e){}toast("🎉 Your Kickly plan is set up. Thank you!");return r}):fnCall("kbState")).then(r=>{KB=r;render()}).catch(e=>console.warn("kb",e))}
+  (q?fnCall("kbDone",{session:q}).then(r=>{try{const u=new URL(location.href);u.searchParams.delete("kb");history.replaceState(null,"",u.pathname+u.search+u.hash)}catch(e){}toast("🎉 Your Kickly plan is set up. Thank you!");return r}):fnCall("kbState")).then(r=>{const nav=!KB||KB.admin!==r.admin;KB=r;if(nav)buildNav();if(location.hash==="#kadmin"&&view!=="kadmin"&&r.admin)return route();render()}).catch(e=>console.warn("kb",e))}
 const kbMoney=n=>"$"+(+n).toLocaleString();
 function kbStatusLine(){if(!KB)return "";const s=KB.sub;
   if(KB.exempt)return "Free for this school.";
@@ -281,21 +281,60 @@ function kbPlansHTML(){const own=CS.staff?.role==="owner",iv=KBT.iv;
   <div class="row kbcode"><input placeholder="Founding School code" value="${esc(KBT.code)}" data-in="kbCode" ${own?"":"disabled"}><button class="btn" data-a="kbGo" data-p="founding" ${own?"":"disabled"}>Apply code</button></div>
   <p class="mut sm" style="margin:6px 2px 0">Have a discount code? You can enter it on the next page.</p>
   ${own?"":'<p class="mut sm">Only the owner can choose the plan.</p>'}`}
-function kbCard(){if(!CLOUD||SID()===HOME||!KB||KB.exempt||!isBossRole())return "";const s=KB.sub,on=s&&["active","trialing","past_due"].includes(s.status);
+function kbCard(){if(!CLOUD||SID()===HOME||!KB||KB.exempt||!KB.plans||!isBossRole())return "";const s=KB.sub,on=s&&["active","trialing","past_due"].includes(s.status);
   return `<div class="card kbcard"><div class="ch"><h2>⭐ Your Kickly plan</h2>${on?`<span class="tag ${s.status==="past_due"?"r":"g"}">${kbPlanName(s.plan)}</span>`:`<span class="tag y">Free trial</span>`}</div>
   <p class="mut" style="margin:-4px 0 10px">${kbStatusLine()}</p>
   ${on?(CS.staff?.role==="owner"?`<button class="btn" data-a="kbPortal">Manage plan, card & invoices</button>`:""):kbPlansHTML()}</div>`}
-function kbBanner(){if(!KB||KB.exempt||!isBossRole())return "";const s=KB.sub;
+function kbBanner(){if(!KB||KB.exempt||SID()===HOME||!KB.plans||!isBossRole())return "";const s=KB.sub;
   if(s&&s.status==="past_due")return `<div class="card kbban r"><b>⚠️ Kickly payment failed</b><span>${kbStatusLine()}</span><a class="btn sm" href="#settings">Fix it</a></div>`;
   if(s&&["active","trialing"].includes(s.status))return "";const d=kbDays(KB.trialEnd);if(d>7)return "";
   return `<div class="card kbban"><b>${d>0?`⏳ ${d} day${d===1?"":"s"} left in your free trial`:"Your free trial has ended"}</b><span>Pick a plan to keep everything running.</span><a class="btn sm pri" href="#settings">See plans</a></div>`}
 function kbLockScreen(){const own=CS.staff?.role==="owner";
+  if(KB.paused)return gateScreen(`<h1>Kickly is paused for this school</h1><p class="mut">Please contact Kickly support. Your school’s data is safe.</p><p class="mut sm" style="margin:0"><a href="#" data-a="logout">Sign out</a></p>`);
   gateScreen(`<h1>Your free trial has ended</h1><p class="mut">${own?"Pick a plan to keep using Kickly. Your students, records and settings are all still here.":"Ask the owner to pick a Kickly plan. Your school’s data is safe."}</p>${own?kbPlansHTML():""}<p class="mut sm" style="margin:0"><a href="#" data-a="logout">Sign out</a></p>`)}
 P.kbIv=d=>{KBT.iv=d.v;render()};
 IN.kbCode=t=>{KBT.code=t.value.trim()};
 P.kbGo=async(d,el)=>{if(d.p==="founding"&&!KBT.code)return toast("Enter your Founding School code first.");el.disabled=true;const t=el.textContent;el.textContent="Opening checkout…";
   try{const r=await fnCall("kbCheckout",{plan:d.p,iv:KBT.iv,code:d.p==="founding"?KBT.code:""});location.href=r.url}catch(e){el.disabled=false;el.textContent=t;toast((e&&e.message)||"Couldn’t open checkout.")}};
 P.kbPortal=async(d,el)=>{el.disabled=true;try{const r=await fnCall("kbPortal");location.href=r.url}catch(e){el.disabled=false;toast((e&&e.message)||"Couldn’t open billing.")}};
+/* feature switches set per school in Kickly Admin */
+const feat=k=>!!(KB&&KB.flags&&KB.flags[k]);
+/* ===== Kickly Admin (Kickly’s own team): every school, plans, switches, Founding codes ===== */
+let KXA={data:null,busy:0,open:null};
+const KXFLAGS=[["beta","Beta features","New features we’re testing"],["sms","Texting","Two-way texts with families"],["ai","Kickly AI","AI assistant for the owner"]];
+function kxLoad(){if(KXA.busy)return;KXA.busy=1;fnCall("kxList",{},120000).then(r=>{KXA.data=r;KXA.busy=0;render()}).catch(e=>{KXA.busy=0;KXA.err=(e&&e.message)||"Couldn’t load.";render()})}
+const kxDate=t=>t?new Date(t).toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"}):"—";
+function kxStatus(x){if(x.home)return '<span class="tag n">Home · free</span>';if(x.off)return '<span class="tag r">Paused</span>';if(x.free)return '<span class="tag g">Free</span>';
+  const k=x.kb;if(k&&["active","trialing"].includes(k.status))return `<span class="tag g">${kbPlanName(k.plan)}${k.status==="trialing"?" · trial":""}</span>`;if(k&&k.status==="past_due")return '<span class="tag r">Past due</span>';
+  const d=kbDays(x.trialEnd);return d>0?`<span class="tag y">Trial · ${d}d left</span>`:'<span class="tag r">Trial ended</span>'}
+V.kadmin=()=>{if(!KXA.data&&!KXA.busy&&!KXA.err)kxLoad();const D0=KXA.data;
+  if(!D0)return ["Kickly Admin",`<div class="card"><p class="mut">${KXA.err?esc(KXA.err):"Loading every school…"}</p></div>`];
+  const S=D0.schools,paying=S.filter(x=>x.kb&&["active","trialing"].includes(x.kb.status)&&!x.home).length,trial=S.filter(x=>!x.home&&!x.free&&!(x.kb&&["active","trialing","past_due"].includes(x.kb.status))&&kbDays(x.trialEnd)>0).length;
+  const mrr=S.filter(x=>x.kb&&x.kb.status==="active"&&!x.home).reduce((a,x)=>a+(({starter:79,growth:129,pro:179,founding:49})[x.kb.plan]||0)/(x.kb.iv==="y"?1.2:1),0);
+  return ["Kickly Admin",`<div class="kxsum"><div><span>Schools</span><b>${S.length}</b></div><div><span>On a plan</span><b>${paying}</b></div><div><span>In free trial</span><b>${trial}</b></div><div><span>Monthly revenue</span><b>${kbMoney(Math.round(mrr))}</b></div></div>
+  <div class="card"><div class="ch"><h2>Schools</h2><button class="btn sm" data-a="kxRe">↻ Refresh</button></div><div class="list">${S.map(x=>{const op=KXA.open===x.sid;return `<div class="kxs${op?" on":""}">
+    <button class="li kxh" data-a="kxOpen" data-s="${esc(x.sid)}"><div class="t"><b>${esc(x.name)}</b><small>${esc(x.ownerEmail||x.email||"")} · ${esc(x.sid)} · joined ${kxDate(x.at)}</small></div><div class="kxr">${kxStatus(x)}<small class="mut">${x.students} students · ${x.staff} staff</small></div></button>
+    ${op?`<div class="kxbody">${x.home?'<p class="mut sm">Alpha is Kickly’s home school: always free.</p>':`
+      <div class="li"><div class="t"><b>Free for this school</b><small>No plan needed (friends, partners, demo schools).</small></div><label class="sw"><input type="checkbox" data-ch="kxSet" data-s="${esc(x.sid)}" data-k="free" ${x.free?"checked":""}><span></span></label></div>
+      <div class="li"><div class="t"><b>Pause this school</b><small>Staff see “Kickly is paused”. Data stays. Automations stop.</small></div><label class="sw"><input type="checkbox" data-ch="kxSet" data-s="${esc(x.sid)}" data-k="off" ${x.off?"checked":""}><span></span></label></div>
+      <div class="li"><div class="t"><b>Free trial length</b><small>Ends ${kxDate(x.trialEnd)}</small></div><div class="row" style="gap:6px"><input type="number" min="1" max="365" value="${x.trialDays}" style="width:80px" id="kxT_${esc(x.sid)}"><button class="btn sm" data-a="kxTrial" data-s="${esc(x.sid)}">Save</button></div></div>`}
+      <h4 style="margin:12px 0 4px">Feature switches</h4>
+      ${[...KXFLAGS,...Object.keys(x.flags).filter(k=>!KXFLAGS.some(f=>f[0]===k)).map(k=>[k,k,"Custom switch"])].map(([k,l,dsc])=>`<div class="li"><div class="t"><b>${esc(l)}</b><small>${esc(dsc)} · <code>${esc(k)}</code></small></div><label class="sw"><input type="checkbox" data-ch="kxFlag" data-s="${esc(x.sid)}" data-k="${esc(k)}" ${x.flags[k]?"checked":""}><span></span></label></div>`).join("")}
+      <div class="row" style="gap:6px;margin-top:6px"><input placeholder="new switch name, e.g. new_reports" id="kxF_${esc(x.sid)}" style="flex:1;min-width:0"><button class="btn sm" data-a="kxFlagAdd" data-s="${esc(x.sid)}">Add & turn on</button></div>
+      ${x.kb&&x.kb.cus?`<p class="mut sm" style="margin-top:10px">Stripe customer <code>${esc(x.kb.cus)}</code>${x.kb.end?" · next bill "+kxDate(x.kb.end):""}</p>`:""}</div>`:""}</div>`}).join("")}</div></div>
+  <div class="card"><div class="ch"><h2>Founding School codes</h2><span class="mut sm">$49/month for life, any size</span></div>
+    <div class="list">${Object.entries(D0.codes||{}).map(([c,v])=>`<div class="li"><div class="t"><b><code>${esc(c)}</code></b><small>${v.left} left · used by ${(v.used||[]).map(esc).join(", ")||"—"}</small></div><button class="btn sm" data-a="kxCodeDel" data-c="${esc(c)}">Delete</button></div>`).join("")||'<p class="mut sm">No codes yet.</p>'}</div>
+    <div class="row" style="gap:6px;margin-top:8px"><input placeholder="CODE, e.g. FOUNDING-TIGER" id="kxC" style="flex:1;min-width:0;text-transform:uppercase"><input type="number" min="1" value="1" id="kxCn" style="width:70px" title="How many schools can use it"><button class="btn pri sm" data-a="kxCodeAdd">Make code</button></div>
+    <p class="mut sm" style="margin:8px 2px 0">Discount codes for regular plans are made in Kickly’s Stripe dashboard (Product catalog → Coupons).</p></div>`]};
+const kxSave=async(data,msg)=>{try{await fnCall("kxSet",data);const x=KXA.data.schools.find(y=>y.sid===data.sid);if(x){if("free" in data)x.free=data.free;if("off" in data)x.off=data.off;if("trialDays" in data){x.trialDays=+data.trialDays;x.trialEnd=x.at+x.trialDays*864e5}if(data.flag)x.flags=Object.assign({},x.flags,{[data.flag]:data.on})}render();toast(msg||"Saved.")}catch(e){toast((e&&e.message)||"Couldn’t save.");render()}};
+P.kxOpen=d=>{KXA.open=KXA.open===d.s?null:d.s;render()};
+P.kxRe=()=>{KXA.data=null;KXA.err=null;kxLoad();render()};
+IN.kxSet=t=>{if(t.dataset.k==="off"&&t.checked&&!confirm("Pause this school? Its staff can’t use Kickly until you turn this off."))return t.checked=false;kxSave({sid:t.dataset.s,[t.dataset.k]:t.checked})};
+IN.kxFlag=t=>kxSave({sid:t.dataset.s,flag:t.dataset.k,on:t.checked});
+P.kxFlagAdd=d=>{const i=$("#kxF_"+d.s),k=(i.value||"").trim().toLowerCase().replace(/[^a-z0-9_]+/g,"_");if(!/^[a-z][a-z0-9_]{1,30}$/.test(k))return toast("Use letters, numbers and _ (start with a letter).");kxSave({sid:d.s,flag:k,on:true},"Switch added and turned on.")};
+P.kxTrial=d=>{const v=+$("#kxT_"+d.s).value;if(!(v>=1&&v<=365))return toast("1–365 days.");kxSave({sid:d.s,trialDays:v},"Trial updated.")};
+P.kxCodeAdd=async()=>{const c=($("#kxC").value||"").trim().toUpperCase(),n=+$("#kxCn").value||1;if(!/^[A-Z0-9-]{4,30}$/.test(c))return toast("Use 4–30 letters, numbers or dashes.");try{await fnCall("kxCode",{code:c,left:n});KXA.data.codes[c]={left:n,used:(KXA.data.codes[c]||{}).used||[]};render();toast(`Code ${c} is ready.`)}catch(e){toast((e&&e.message)||"Couldn’t make the code.")}};
+P.kxCodeDel=async d=>{if(!confirm(`Delete code ${d.c}? Schools already using it keep their price.`))return;try{await fnCall("kxCode",{code:d.c,del:1});delete KXA.data.codes[d.c];render()}catch(e){toast((e&&e.message)||"Couldn’t delete.")}};
 V.home=()=>{
   const t=today(),act=ACT(),here=D.A.filter(a=>a.ts.slice(0,10)===t).length;
   const mon=t.slice(0,7),newLeads=D.L.filter(l=>l.created.slice(0,7)===mon).length;
@@ -387,7 +426,7 @@ const STUC=new Set(["students","attendance","leads","promotions","appointments",
 const colOkC=c=>{const m=CS.staff;if(!m||isBossRole())return true;const v=vwOf(m);return c==="mail"?v.includes("messages"):!STUC.has(c)||v.some(x=>STUV.includes(x))};
 function vwSync(){if(!CLOUD||!FB||!isBossRole()||window.__vwDone)return;const T=TEAM().filter(m=>m.status==="active"&&m.id&&m.id!==CS.user?.uid);if(!T.length)return;window.__vwDone=1;
   T.forEach(m=>{if(m.role==="owner"||(m.role==="manager"&&CS.staff?.role!=="owner"))return;const v=vwOf(m);if(JSON.stringify(m.vw||null)!==JSON.stringify(v))FB.fs.updateDoc(fdoc("staff",m.id),{vw:v}).catch(e=>console.warn("vw",m.id,e))})}
-const can=v=>{if(v==="account")return !!me();if(v==="schedule"||v==="manual")v="aone";if(!hasAccounts())return true;const m=me();return !!m&&accOf(m).v.includes(v)};
+const can=v=>{if(v==="account")return !!me();if(v==="kadmin")return !!(CLOUD&&KB&&KB.admin);if(v==="schedule"||v==="manual")v="aone";if(!hasAccounts())return true;const m=me();return !!m&&accOf(m).v.includes(v)};
 const posBig=["Assistant Manager","General Manager","Master","Head Master"];
 /* Junior Instructors always get the simple staff view */
 const JUNV=["aone","schedule","manual","chat"],isJunior=()=>false;
@@ -404,7 +443,7 @@ const joinLink=m=>location.origin+location.pathname+SQ()+"#join-"+m.token;
 /* only the owner can make someone a manager (also checked by the database) */
 const roleOpts=(sel,owner)=>Object.entries(ROLES).filter(([k])=>owner||(k!=="owner"&&(k!=="manager"||sel==="manager"))).map(([k,r])=>`<option value="${k}" ${k===sel?"selected":""}>${r.l}</option>`).join("");
 function signIn(id){try{localStorage.setItem(ME,id)}catch(e){}}
-const NAVG=[["Daily",["home","checkin","calendar","booking","attendance"]],["Students",["people","belts","videos","events"]],["Team",["aone","schedule","manual","chat"]],["Engage",["messages","fams","forms","agreements"]],["Business",["memberships","programs","reports","money"]],["Admin",["team","settings"]]];
+const NAVG=[["Daily",["home","checkin","calendar","booking","attendance"]],["Students",["people","belts","videos","events"]],["Team",["aone","schedule","manual","chat"]],["Engage",["messages","fams","forms","agreements"]],["Business",["memberships","programs","reports","money"]],["Admin",["team","settings","kadmin"]]];
 const NPK=()=>"amaHub.nav."+(meId()||"local");
 const navP=()=>{let p=null;try{p=JSON.parse(localStorage.getItem(NPK())||"null")}catch(e){}return Object.assign({fav:[],hide:[],col:{}},p||{})};
 const navSave=p=>{try{localStorage.setItem(NPK(),JSON.stringify(p))}catch(e){}buildNav();route()};
