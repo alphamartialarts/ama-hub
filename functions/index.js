@@ -15,7 +15,7 @@ const HOME = "alpha", HOMET = `schools/${HOME}/`;
 const TEN = () => { const s = TCTX.getStore(); return s && s.ten != null ? s.ten : HOMET; };
 const SIDOF = () => (TEN() ? TEN().split("/")[1] : "");
 const SQ = () => (SIDOF() && SIDOF() !== HOME ? "?s=" + SIDOF() : "");
-const GLOBALC = new Set(["users", "schools", "outbox", "smsnum", "stripeacct"]);
+const GLOBALC = new Set(["users", "schools", "outbox", "smsnum", "stripeacct", "kickly"]);
 const tp = (p) => (GLOBALC.has(String(p).split("/")[0]) ? p : TEN() + p);
 const db = { doc: (p) => rdb.doc(tp(p)), collection: (p) => rdb.collection(tp(p)), getAll: (...a) => rdb.getAll(...a), runTransaction: (...a) => rdb.runTransaction(...a), batch: () => rdb.batch() };
 const inTen = (ten, fn) => (ten === null ? undefined /* old root-level triggers: the root is frozen, nothing to do */ : TCTX.run({ ten }, fn));
@@ -1005,3 +1005,96 @@ const famNotify_ = async (req) => { await sch();
   return await famPush(Array.isArray(d.fids) ? d.fids.slice(0, 2000) : [], title, body);
 };
 exports.famNotify = onCall({ region: REGION }, (req) => tenCall(req, () => famNotify_(req), false));
+
+
+/* ================= Kickly plans (what schools pay Kickly) =================
+   Billed on Kickly's own Stripe account (KICKLY_STRIPE_SECRET), not the school's.
+   30-day free trial with no card; then Starter / Growth / Pro by active students, monthly or yearly.
+   Founding schools: a code from kickly/founding gives $49/month for life, any size. Alpha (the home school) never pays. */
+const KB_TRIAL_DAYS = 30, KB_GRACE_DAYS = 3;
+const KB_PLANS = {
+  starter: { name: "Starter", max: 75, m: 7900, y: 79200 },
+  growth: { name: "Growth", max: 200, m: 12900, y: 129600 },
+  pro: { name: "Pro", max: 0, m: 17900, y: 178800 },
+  founding: { name: "Founding", max: 0, m: 4900, y: 0 } };
+const kbPriceKey = (plan, iv) => `kickly_${plan}_${iv}`;
+async function kbPrice(st, plan, iv) {
+  const key = kbPriceKey(plan, iv), P = KB_PLANS[plan], amt = iv === "y" ? P.y : P.m; if (!amt) throw new HttpsError("invalid-argument", "That plan isn’t available.");
+  const L = await st.prices.list({ lookup_keys: [key], active: true, limit: 1 }); if (L.data.length) return L.data[0].id;
+  const prods = await st.products.search({ query: `metadata['kickly_plan']:'${plan}'` }).catch(() => ({ data: [] }));
+  const prod = prods.data[0] || (await st.products.create({ name: "Kickly " + P.name, metadata: { kickly_plan: plan } }));
+  const pr = await st.prices.create({ product: prod.id, currency: "usd", unit_amount: amt, recurring: { interval: iv === "y" ? "year" : "month" }, lookup_key: key, transfer_lookup_key: true });
+  return pr.id; }
+async function kbActiveCount() { return (await readCol("students")).filter((x) => x && x.status === "active").length; }
+const kbPlanFor = (n) => (n <= KB_PLANS.starter.max ? "starter" : n <= KB_PLANS.growth.max ? "growth" : "pro");
+async function kbSchool() { const sid = SIDOF(), r = rdb.doc(`schools/${sid}`), d = await r.get(); return { sid, r, v: d.exists ? d.data() : {} }; }
+function kbView(v, n) {
+  const exempt = SIDOF() === HOME || !!v.free; const at = +v.at || Date.now(), trialEnd = at + KB_TRIAL_DAYS * 864e5;
+  const sub = v.kb || null, active = !!(sub && ["active", "trialing", "past_due"].includes(sub.status));
+  const locked = !exempt && !active && Date.now() > trialEnd + KB_GRACE_DAYS * 864e5;
+  return { exempt, trialEnd, sub, active, locked, students: n, suggest: kbPlanFor(n), founding: !!(sub && sub.plan === "founding") || !!v.founding,
+    plans: Object.entries(KB_PLANS).filter(([k]) => k !== "founding").map(([k, p]) => ({ k, name: p.name, max: p.max, m: p.m / 100, y: p.y / 100 })) }; }
+async function kbSync(S, force) {
+  const sub = S.v.kb; if (!sub || !sub.id) return S.v;
+  if (!force && sub.synced && Date.now() - sub.synced < 6 * 3600e3) return S.v;
+  try { const x = await platform().subscriptions.retrieve(sub.id);
+    const it = x.items.data[0], pk = (it && it.price && it.price.lookup_key) || "";
+    const kb = { id: x.id, cus: x.customer, status: x.status, plan: (pk.split("_")[1]) || sub.plan, iv: (pk.split("_")[2]) || sub.iv, end: (x.current_period_end || (it && it.current_period_end) || 0) * 1000, cancel: !!x.cancel_at_period_end, synced: Date.now() };
+    await S.r.set({ kb }, { merge: true }); S.v.kb = kb; } catch (e) { console.warn("kbSync", e.message); }
+  return S.v; }
+async function kbStaff(req, ownerOnly) { const uid = req.auth && req.auth.uid, me = uid && (await db.doc(`staff/${uid}`).get());
+  if (!me || !me.exists || me.data().status !== "active") throw new HttpsError("permission-denied", "No access.");
+  if (ownerOnly && me.data().role !== "owner") throw new HttpsError("permission-denied", "Only the owner can change the Kickly plan.");
+  return me.data(); }
+
+/* status for the app (any staff of the school) */
+const kbState_ = async (req) => { await kbStaff(req, false);
+  const S = await kbSchool(); if (S.sid === HOME) return kbView(S.v, 0);
+  await kbSync(S, !!(req.data && req.data.force));
+  return kbView(S.v, await kbActiveCount()); };
+exports.kbState = onCall({ region: REGION, secrets: [KICKLY_STRIPE] }, (req) => tenCall(req, () => kbState_(req), false));
+
+/* owner picks a plan → Stripe Checkout on Kickly's account (card saved now, first charge when the trial ends) */
+const kbCheckout_ = async (req) => { await sch(); const me = await kbStaff(req, true);
+  const S = await kbSchool(); if (S.sid === HOME) throw new HttpsError("failed-precondition", "This school doesn’t pay for Kickly.");
+  const d = req.data || {}, iv = d.iv === "y" ? "y" : "m", n = await kbActiveCount(); let plan = String(d.plan || "");
+  const code = String(d.code || "").trim().toUpperCase(); let codeUse = null;
+  if (code) { const F = rdb.doc("kickly/founding");
+    codeUse = await rdb.runTransaction(async (t) => { const f = await t.get(F), c = f.exists && f.data().codes && f.data().codes[code];
+      if (!c || !(c.left > 0)) return null; if ((c.used || []).includes(S.sid)) return code;
+      t.set(F, { codes: { [code]: { left: c.left - 1, used: (c.used || []).concat(S.sid) } } }, { merge: true }); return code; });
+    if (!codeUse) throw new HttpsError("invalid-argument", "That code isn’t valid or has been used up.");
+    plan = "founding"; }
+  if (!KB_PLANS[plan]) throw new HttpsError("invalid-argument", "Pick a plan.");
+  if (plan !== "founding" && KB_PLANS[plan].max && n > KB_PLANS[plan].max) throw new HttpsError("failed-precondition", `You have ${n} active students — the ${KB_PLANS[plan].name} plan is for up to ${KB_PLANS[plan].max}.`);
+  const st = platform(), price = await kbPrice(st, plan, plan === "founding" ? "m" : iv);
+  let cus = S.v.kb && S.v.kb.cus; if (!cus) { const c = await st.customers.create({ email: me.email || SC.email, name: SC.name, metadata: { sid: S.sid } }); cus = c.id; await S.r.set({ kb: { cus, status: "none" } }, { merge: true }); }
+  const trialEnd = Math.floor(((+S.v.at || Date.now()) + KB_TRIAL_DAYS * 864e5) / 1000), back = SITE + SQ() + "#settings";
+  const ses = await st.checkout.sessions.create({ mode: "subscription", customer: cus, line_items: [{ price, quantity: 1 }], payment_method_collection: "always",
+    subscription_data: Object.assign({ metadata: { sid: S.sid, plan } }, trialEnd > Math.floor(Date.now() / 1000) + 3600 * 48 ? { trial_end: trialEnd } : {}),
+    metadata: { sid: S.sid, plan, code: codeUse || "" }, success_url: SITE + (SQ() ? SQ() + "&" : "?") + "kb={CHECKOUT_SESSION_ID}#settings", cancel_url: back });
+  return { url: ses.url }; };
+exports.kbCheckout = onCall({ region: REGION, secrets: [KICKLY_STRIPE] }, (req) => tenCall(req, () => kbCheckout_(req).catch((e) => { if (e instanceof HttpsError) throw e; console.error("kbCheckout", e); throw new HttpsError("failed-precondition", "Stripe: " + ((e.raw && e.raw.message) || e.message)); }), false));
+
+/* back from Checkout: link the new subscription to the school */
+const kbDone_ = async (req) => { await kbStaff(req, false);
+  const S = await kbSchool(), id = String((req.data && req.data.session) || ""); if (!/^cs_/.test(id)) throw new HttpsError("invalid-argument", "No session.");
+  const ses = await platform().checkout.sessions.retrieve(id); if (!ses || (ses.metadata && ses.metadata.sid) !== S.sid || !ses.subscription) throw new HttpsError("failed-precondition", "That checkout isn’t finished.");
+  await S.r.set({ kb: { id: ses.subscription, cus: ses.customer, status: "active", plan: ses.metadata.plan } }, { merge: true }); S.v = (await S.r.get()).data();
+  await kbSync(S, true); return kbView(S.v, await kbActiveCount()); };
+exports.kbDone = onCall({ region: REGION, secrets: [KICKLY_STRIPE] }, (req) => tenCall(req, () => kbDone_(req), false));
+
+/* owner manages card, invoices, plan or cancels — Stripe's billing portal on Kickly's account */
+const kbPortal_ = async (req) => { await kbStaff(req, true);
+  const S = await kbSchool(), cus = S.v.kb && S.v.kb.cus; if (!cus) throw new HttpsError("failed-precondition", "Pick a plan first.");
+  const st = platform(), K = rdb.doc("kickly/config"); let cfg = (await K.get()).data() || {};
+  if (!cfg.portal) { const c = await st.billingPortal.configurations.create({ business_profile: { headline: "Kickly — manage your plan" },
+      features: { invoice_history: { enabled: true }, payment_method_update: { enabled: true }, customer_update: { enabled: true, allowed_updates: ["email", "address"] },
+        subscription_cancel: { enabled: true, mode: "at_period_end" } } });
+    cfg = { portal: c.id }; await K.set(cfg, { merge: true }); }
+  const p = await st.billingPortal.sessions.create({ customer: cus, configuration: cfg.portal, return_url: SITE + SQ() + "#settings" });
+  return { url: p.url }; };
+exports.kbPortal = onCall({ region: REGION, secrets: [KICKLY_STRIPE] }, (req) => tenCall(req, () => kbPortal_(req).catch((e) => { if (e instanceof HttpsError) throw e; console.error("kbPortal", e); throw new HttpsError("failed-precondition", "Stripe: " + ((e.raw && e.raw.message) || e.message)); }), false));
+
+/* nightly: refresh every school's plan status from Stripe */
+exports.kbNightly = onSchedule({ schedule: "every day 03:10", timeZone: "America/Los_Angeles", region: REGION, timeoutSeconds: 300, secrets: [KICKLY_STRIPE] }, () => perTen(async () => { if (SIDOF() === HOME) return; const S = await kbSchool(); await kbSync(S, true); }));

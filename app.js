@@ -232,7 +232,7 @@ addEventListener("hashchange",route);
 const V={};
 var ACCK="";
 function accWatch(){const m=me();if(!m)return;const k=accOf(m).v.join(",");if(k===ACCK)return;ACCK=k;buildNav();if(!can(view))route()}
-function render(){try{schSaveOnce()}catch(e){}try{vwSync()}catch(e){}setTimeout(()=>{tabHi();accWatch()},0);if(/^s-/.test(location.hash.slice(1)))return;if(isPubH(location.hash.slice(1))&&document.body.classList.contains("pub"))return;kCamStop();if(view!=="chat")window.__lastV=view;const [title,html,act]=V[view]();$("#title").textContent=title;$("#topAct").innerHTML=act||"";$("#page").innerHTML=html;if(view==="checkin")kRender();if(view==="messages"&&M.tab!=="auto"&&M.tab!=="inbox"&&M.tab!=="texts")mInit();if(view==="account")vRender();if(view==="agreements")agPrev();document.body.classList.toggle("chatv",view==="chat");if(CH.on&&CH.me!==chMe())chStop();if(!CH.on&&(!CLOUD||(CS.ready&&CS.staff)))chStart();if(view==="chat")chMount();chFab()}
+function render(){try{schSaveOnce()}catch(e){}try{vwSync()}catch(e){}try{kbLoad()}catch(e){}if(KB&&KB.locked&&CS.staff&&!/^s-/.test(location.hash.slice(1))&&!isPubH(location.hash.slice(1)))return kbLockScreen();setTimeout(()=>{tabHi();accWatch()},0);if(/^s-/.test(location.hash.slice(1)))return;if(isPubH(location.hash.slice(1))&&document.body.classList.contains("pub"))return;kCamStop();if(view!=="chat")window.__lastV=view;const [title,html,act]=V[view]();$("#title").textContent=title;$("#topAct").innerHTML=act||"";$("#page").innerHTML=html;if(view==="checkin")kRender();if(view==="messages"&&M.tab!=="auto"&&M.tab!=="inbox"&&M.tab!=="texts")mInit();if(view==="account")vRender();if(view==="agreements")agPrev();document.body.classList.toggle("chatv",view==="chat");if(CH.on&&CH.me!==chMe())chStop();if(!CH.on&&(!CLOUD||(CS.ready&&CS.staff)))chStart();if(view==="chat")chMount();chFab()}
 const P={};/* page click handlers: data-a="name" */
 const busyOn=el=>{if(!el||el.classList.contains("busy"))return null;el.classList.add("busy");el.setAttribute("aria-busy","true");return()=>{el.classList.remove("busy");el.removeAttribute("aria-busy")}};
 document.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(!b)return;const f=P[b.dataset.a];if(f){e.preventDefault();if(b.classList.contains("busy"))return;const r=f(b.dataset,b,e);if(r&&typeof r.then==="function"){const off=busyOn(b);r.finally(()=>off&&off())}}});
@@ -258,6 +258,43 @@ function onbCard(){if(!D.cfg.starter||(D.cfg.onb&&D.cfg.onb.hide)||!isBossRole()
 P.onbSchool=()=>{window.__aoTab="setup";location.hash="#aone"};
 P.onbProg=()=>{D.cfg.onb=Object.assign({},D.cfg.onb,{prog:1});save();location.hash="#programs"};
 P.onbHide=()=>{D.cfg.onb=Object.assign({},D.cfg.onb,{hide:1});save();render()};
+/* ===== Kickly plan (what the school pays Kickly). Alpha never pays. ===== */
+let KB=null,KBT={iv:"m",code:"",busy:0};
+const kbDays=t=>Math.max(0,Math.ceil((t-Date.now())/864e5));
+function kbLoad(){if(!CLOUD||!CS.ready||!CS.staff||SID()===HOME||window.__kbAsk)return;window.__kbAsk=1;
+  const q=new URLSearchParams(location.search).get("kb");
+  (q?fnCall("kbDone",{session:q}).then(r=>{try{const u=new URL(location.href);u.searchParams.delete("kb");history.replaceState(null,"",u.pathname+u.search+u.hash)}catch(e){}toast("🎉 Your Kickly plan is set up. Thank you!");return r}):fnCall("kbState")).then(r=>{KB=r;render()}).catch(e=>console.warn("kb",e))}
+const kbMoney=n=>"$"+(+n).toLocaleString();
+function kbStatusLine(){if(!KB)return "";const s=KB.sub;
+  if(KB.exempt)return "Free for this school.";
+  if(s&&s.status==="trialing")return `${kbPlanName(s.plan)} plan · free until ${new Date(KB.trialEnd).toLocaleDateString("en-US",{month:"short",day:"numeric"})}, then billed ${s.iv==="y"?"yearly":"monthly"}.`;
+  if(s&&s.status==="active")return `${kbPlanName(s.plan)} plan · ${s.cancel?"ends":"renews"} ${s.end?new Date(s.end).toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"}):""}.`;
+  if(s&&s.status==="past_due")return "⚠️ Your last Kickly payment didn’t go through. Update your card to keep using Kickly.";
+  const d=kbDays(KB.trialEnd);return d>0?`Free trial · ${d} day${d===1?"":"s"} left. No card needed until you pick a plan.`:"Your free trial has ended. Pick a plan to keep using Kickly."}
+const kbPlanName=k=>({starter:"Starter",growth:"Growth",pro:"Pro",founding:"Founding School"})[k]||"Kickly";
+function kbPlansHTML(){const own=CS.staff?.role==="owner",iv=KBT.iv;
+  return `<div class="kbiv"><button class="${iv==="m"?"on":""}" data-a="kbIv" data-v="m">Monthly</button><button class="${iv==="y"?"on":""}" data-a="kbIv" data-v="y">Yearly <small>2 months free</small></button></div>
+  <div class="kbplans">${KB.plans.map(p=>{const tooBig=p.max&&KB.students>p.max,rec=p.k===KB.suggest,price=iv==="y"?Math.round(p.y/12):p.m;
+    return `<div class="kbp${rec?" rec":""}${tooBig?" off":""}">${rec?'<span class="tag g">Fits your school</span>':""}<b>${p.name}</b><div class="kbpr">${kbMoney(price)}<small>/mo</small></div><small class="mut">${iv==="y"?kbMoney(p.y)+" billed yearly · ":""}${p.max?"Up to "+p.max+" active students":"Unlimited students"}</small>
+    <button class="btn ${rec?"pri":""}" data-a="kbGo" data-p="${p.k}" ${!own||tooBig?"disabled":""}>${tooBig?"Too small":"Choose "+p.name}</button></div>`}).join("")}</div>
+  <p class="mut sm" style="margin:8px 2px">Everything is included in every plan: staff app, family portal, translation, booking, automations. Texts: 500/month included. ${KB.sub&&KB.sub.status==="none"||!KB.sub?"Your card isn’t charged until the free trial ends.":""}</p>
+  <div class="row kbcode"><input placeholder="Founding School code" value="${esc(KBT.code)}" data-in="kbCode" ${own?"":"disabled"}><button class="btn" data-a="kbGo" data-p="founding" ${own?"":"disabled"}>Apply code</button></div>
+  ${own?"":'<p class="mut sm">Only the owner can choose the plan.</p>'}`}
+function kbCard(){if(!CLOUD||SID()===HOME||!KB||KB.exempt||!isBossRole())return "";const s=KB.sub,on=s&&["active","trialing","past_due"].includes(s.status);
+  return `<div class="card kbcard"><div class="ch"><h2>⭐ Your Kickly plan</h2>${on?`<span class="tag ${s.status==="past_due"?"r":"g"}">${kbPlanName(s.plan)}</span>`:`<span class="tag y">Free trial</span>`}</div>
+  <p class="mut" style="margin:-4px 0 10px">${kbStatusLine()}</p>
+  ${on?(CS.staff?.role==="owner"?`<button class="btn" data-a="kbPortal">Manage plan, card & invoices</button>`:""):kbPlansHTML()}</div>`}
+function kbBanner(){if(!KB||KB.exempt||!isBossRole())return "";const s=KB.sub;
+  if(s&&s.status==="past_due")return `<div class="card kbban r"><b>⚠️ Kickly payment failed</b><span>${kbStatusLine()}</span><a class="btn sm" href="#settings">Fix it</a></div>`;
+  if(s&&["active","trialing"].includes(s.status))return "";const d=kbDays(KB.trialEnd);if(d>7)return "";
+  return `<div class="card kbban"><b>${d>0?`⏳ ${d} day${d===1?"":"s"} left in your free trial`:"Your free trial has ended"}</b><span>Pick a plan to keep everything running.</span><a class="btn sm pri" href="#settings">See plans</a></div>`}
+function kbLockScreen(){const own=CS.staff?.role==="owner";
+  gateScreen(`<h1>Your free trial has ended</h1><p class="mut">${own?"Pick a plan to keep using Kickly. Your students, records and settings are all still here.":"Ask the owner to pick a Kickly plan. Your school’s data is safe."}</p>${own?kbPlansHTML():""}<p class="mut sm" style="margin:0"><a href="#" data-a="logout">Sign out</a></p>`)}
+P.kbIv=d=>{KBT.iv=d.v;render()};
+IN.kbCode=t=>{KBT.code=t.value.trim()};
+P.kbGo=async(d,el)=>{if(d.p==="founding"&&!KBT.code)return toast("Enter your Founding School code first.");el.disabled=true;const t=el.textContent;el.textContent="Opening checkout…";
+  try{const r=await fnCall("kbCheckout",{plan:d.p,iv:KBT.iv,code:d.p==="founding"?KBT.code:""});location.href=r.url}catch(e){el.disabled=false;el.textContent=t;toast((e&&e.message)||"Couldn’t open checkout.")}};
+P.kbPortal=async(d,el)=>{el.disabled=true;try{const r=await fnCall("kbPortal");location.href=r.url}catch(e){el.disabled=false;toast((e&&e.message)||"Couldn’t open billing.")}};
 V.home=()=>{
   const t=today(),act=ACT(),here=D.A.filter(a=>a.ts.slice(0,10)===t).length;
   const mon=t.slice(0,7),newLeads=D.L.filter(l=>l.created.slice(0,7)===mon).length;
@@ -268,7 +305,7 @@ V.home=()=>{
   const trials=D.L.filter(l=>l.status==="Trial Booked"&&l.trial&&l.trial>=t&&l.trial<=addDays(t,7)).sort((a,b)=>a.trial.localeCompare(b.trial));
   const hr=new Date().getHours(),hi=hr<12?"Good morning":hr<17?"Good afternoon":"Good evening";
   return ["Dashboard",`
-  ${onbCard()}${tcBar()}
+  ${kbBanner()}${onbCard()}${tcBar()}
   <p class="mut" style="margin:0 0 14px">${hi}! Here’s ${fmtD(t,{weekday:"long",month:"long",day:"numeric"})}. ${CLOUD?"":`<span class="sm">· Sample data</span>`}</p>
   <div class="qabar">${can("checkin")?'<a class="btn pri" href="#checkin">✅ Open check-in</a>':""}${can("people")?'<button class="btn" data-a="newStudent">+ Student</button><button class="btn" data-a="newLead">+ Lead</button>':""}${can("messages")?'<a class="btn" href="#messages">✉️ Communication</a>':""}${can("chat")?'<a class="btn" href="#chat">💬 Team Chat</a>':""}${can("belts")?'<a class="btn" href="#belts">🥋 Belt testing</a>':""}</div>
   ${can("reports")||isBoss()?kpBox(1):""}
@@ -3268,7 +3305,7 @@ P.lMv=d=>{const arr=D.cfg[d.k],i=+d.i,j=i+(+d.n);if(j<0||j>=arr.length)return;[a
 
 V.settings=()=>{const cnt=(k,v)=>k==="programs"?D.S.filter(s=>s.prog===v).length:k==="groups"?D.S.filter(s=>(s.groups||[]).includes(v)).length:D.S.filter(s=>s.mem===v).length;
   const media=D.media;
-  return ["Settings",`<div class="grid2"><div class="col">
+  return ["Settings",`${kbCard()}<div class="grid2"><div class="col">
   <div class="card"><div class="ch"><h2>Email</h2>${mailLive()?'<span class="tag g">Connected</span>':'<span class="tag n">Not connected</span>'}</div><div class="form">
     <label class="chk"><input type="checkbox" data-ch="cfgBool" data-k="mailOn" ${D.cfg.mailOn?"checked":""} ${CLOUD?"":"disabled"}> Email sending is set up (Brevo + Firebase “Trigger Email”)</label>
     <div class="two"><label>Sends from<input value="${esc(D.cfg.mailFrom||((SCHL().email)))}" data-ch="cfgText" data-k="mailFrom"></label><label>Replies go to<input value="${esc(D.cfg.replyTo||((SCHL().email)))}" data-ch="cfgText" data-k="replyTo"></label></div>
