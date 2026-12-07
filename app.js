@@ -241,6 +241,21 @@ document.addEventListener("change",e=>{const t=e.target.closest("[data-ch]");if(
 P.goLeads=()=>{PE.tab="leads";if(view==="people")render();else location.hash="people"};
 
 /* ================= HOME ================= */
+/* Getting started (new schools): a short checklist on the dashboard for the owner/manager */
+function onbSteps(){const sc=D.cfg.school||{},c=D.cfg;return [
+  ["School info","Name, phone and address families will see",!!(sc.phone&&sc.city),"onbSchool"],
+  ["Logo","Shows on the app, emails, booking pages and the Family Portal",!!(sc.logo&&sc.logo!=="logo.png"),"onbSchool"],
+  ["Programs & belts","Rename or add your programs and belt ranks",!!(c.onb&&c.onb.prog),"onbProg"],
+  ["Class schedule","Add your weekly classes",(c.classes||[]).length>0,"#schedule"],
+  ["Membership prices","Set what you charge",(c.mems||[]).some(m=>+m.price>0),"#memberships"],
+  ["Invite your staff","They get their own sign-in",TEAM().length>1,"#team"]]}
+function onbCard(){if(!D.cfg.starter||(D.cfg.onb&&D.cfg.onb.hide)||!isBossRole())return "";const L=onbSteps(),n=L.filter(x=>x[2]).length;if(n===L.length)return "";
+  return `<div class="card onb"><div class="ch"><h2>🚀 Get your school ready</h2><span class="mut sm">${n} of ${L.length}</span></div><div class="onbbar"><i style="width:${Math.round(n/L.length*100)}%"></i></div>
+  <div class="list">${L.map(([t,d,ok,a])=>`<${a[0]==="#"?`a href="${a}"`:`button data-a="${a}"`} class="li onbi${ok?" ok":""}"><span class="onbck">${ok?"✓":""}</span><div class="t"><b>${t}</b><small>${d}</small></div><span class="mut">›</span></${a[0]==="#"?"a":"button"}>`).join("")}</div>
+  <p class="mut sm" style="margin:8px 2px 0"><a href="#" data-a="onbHide">Hide this list</a></p></div>`}
+P.onbSchool=()=>{window.__aoTab="setup";location.hash="#aone"};
+P.onbProg=()=>{D.cfg.onb=Object.assign({},D.cfg.onb,{prog:1});save();location.hash="#programs"};
+P.onbHide=()=>{D.cfg.onb=Object.assign({},D.cfg.onb,{hide:1});save();render()};
 V.home=()=>{
   const t=today(),act=ACT(),here=D.A.filter(a=>a.ts.slice(0,10)===t).length;
   const mon=t.slice(0,7),newLeads=D.L.filter(l=>l.created.slice(0,7)===mon).length;
@@ -251,7 +266,7 @@ V.home=()=>{
   const trials=D.L.filter(l=>l.status==="Trial Booked"&&l.trial&&l.trial>=t&&l.trial<=addDays(t,7)).sort((a,b)=>a.trial.localeCompare(b.trial));
   const hr=new Date().getHours(),hi=hr<12?"Good morning":hr<17?"Good afternoon":"Good evening";
   return ["Dashboard",`
-  ${tcBar()}
+  ${onbCard()}${tcBar()}
   <p class="mut" style="margin:0 0 14px">${hi}! Here’s ${fmtD(t,{weekday:"long",month:"long",day:"numeric"})}. ${CLOUD?"":`<span class="sm">· Sample data</span>`}</p>
   <div class="qabar">${can("checkin")?'<a class="btn pri" href="#checkin">✅ Open check-in</a>':""}${can("people")?'<button class="btn" data-a="newStudent">+ Student</button><button class="btn" data-a="newLead">+ Lead</button>':""}${can("messages")?'<a class="btn" href="#messages">✉️ Communication</a>':""}${can("chat")?'<a class="btn" href="#chat">💬 Team Chat</a>':""}${can("belts")?'<a class="btn" href="#belts">🥋 Belt testing</a>':""}</div>
   ${can("reports")||isBoss()?kpBox(1):""}
@@ -4361,7 +4376,7 @@ async function fbInit(){if(FB)return FB;const base=window.AMA_FB_BASE||`https://
 const GLOBC=new Set(["users","schools","outbox","smsnum"]);
 const fdoc=(c,id)=>FB.fs.doc(FB.db,GLOBC.has(c)?c:TEN+c,id);
 /* brand-new school: a simple, generic setup they can edit (no Alpha programs, belts, prices or schedule) */
-function starterCfg(){return {starter:1,school:{},beltV2:1,mem26:1,sched26:1,sched27:1,
+function starterCfg(){const nm=window.__signupName||"";return {starter:1,school:nm?{name:nm,short:nm.length>16?nm.split(/\s+/)[0]:nm}:{},beltV2:1,mem26:1,sched26:1,sched27:1,
   programs:[{name:"Little Tigers",color:"#f08a24"},{name:"Kids",color:"#2f9e44"},{name:"Teens & Adults",color:"#1c5fd1"},{name:"Black Belt Club",color:"#111111"}],
   groups:["Demo Team","Competition Team","Leadership Team","Testing Candidates"],
   mems:[{name:"Monthly Membership",price:0,len:0,desc:"Set your price in Setup"}],req:20,mia:10,classes:[]}}
@@ -4431,10 +4446,21 @@ function cloudBoot(){D=emptyD();gateScreen(`<h1>Kickly</h1><p class="mut">Connec
 /* cloud versions of account actions */
 if(CLOUD){
   const tkn=()=>FB.auth.currentUser;
-  const loginExtra=()=>`<p class="mut sm" style="margin:0"><a href="#" data-a="fbForgot">Forgot your password?</a></p>${CS.ownerExists===false?`<p class="mut sm" style="margin:0">First time here? <a href="#" data-a="fbOwnerForm">Create the owner account</a></p>`:""}`;
-  loginRender=function(){gateScreen(`<h1>Staff sign in</h1><form class="form" data-form="login"><label>Email<input name="e" type="email" inputmode="email" autocomplete="username"></label><label>Password<input name="p" type="password" autocomplete="current-password"></label><p class="err" id="gErr"></p><button class="btn pri">Sign in</button></form>${loginExtra()}`)};
+  const loginExtra=()=>`<p class="mut sm" style="margin:0"><a href="#" data-a="fbForgot">Forgot your password?</a></p>${!SID()?`<p class="mut sm" style="margin:0">New to Kickly? <a href="#" data-a="fbSignup">Start your school</a></p>`:""}${CS.ownerExists===false?`<p class="mut sm" style="margin:0">First time here? <a href="#" data-a="fbOwnerForm">Create the owner account</a></p>`:""}`;
+  loginRender=function(){if(location.hash==="#signup"&&!SID())return P.fbSignup();gateScreen(`<h1>Staff sign in</h1><form class="form" data-form="login"><label>Email<input name="e" type="email" inputmode="email" autocomplete="username"></label><label>Password<input name="p" type="password" autocomplete="current-password"></label><p class="err" id="gErr"></p><button class="btn pri">Sign in</button></form>${loginExtra()}`)};
   P.fbOwnerForm=()=>gateScreen(`<h1>Create owner account</h1><p class="mut" style="margin:0">Do this once. Then invite staff from Team.</p><form class="form" data-form="ownerGo"><label>Your name<input name="n" placeholder="e.g. Master Woo" autocomplete="name"></label><label>Email<input name="e" type="email" inputmode="email" autocomplete="username"></label><label>Password (8+ characters)<input name="p" type="password" autocomplete="new-password"></label><label>Type it again<input name="p2" type="password" autocomplete="new-password"></label><p class="err" id="fErr"></p><button class="btn pri">Create owner account</button></form><p class="mut sm" style="margin:0"><a href="#" data-a="fbBack">Back to sign in</a></p>`);
-  P.fbBack=()=>loginRender();
+  P.fbSignup=()=>gateScreen(`<h1>Start your school</h1><p class="mut" style="margin:0">Free to set up. You’ll be the owner, then invite your staff.</p><form class="form" data-form="signupGo"><label>School name<input name="s" placeholder="e.g. Tiger Taekwondo Academy" autocomplete="organization"></label><label>Your name<input name="n" placeholder="e.g. Master Kim" autocomplete="name"></label><label>Email<input name="e" type="email" inputmode="email" autocomplete="username"></label><label>Password (8+ characters)<input name="p" type="password" autocomplete="new-password"></label><label>Type it again<input name="p2" type="password" autocomplete="new-password"></label><label class="chk"><input type="checkbox" name="ok"> I agree to the <a href="terms.html" target="_blank">Terms</a> and <a href="privacy.html" target="_blank">Privacy Policy</a></label><p class="err" id="fErr"></p><button class="btn pri">Create my school</button></form><p class="mut sm" style="margin:0">Already have an account? <a href="#" data-a="fbBack">Sign in</a></p>`);
+  const slugOf=t=>{let x=String(t||"").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,30).replace(/-+$/,"");return x.length>=3?x:("school-"+Math.random().toString(36).slice(2,7))};
+  P.signupGo=async f=>{const sn=f.s.value.trim(),n=f.n.value.trim(),e=f.e.value.trim().toLowerCase(),p=f.p.value,err=t=>$("#fErr").textContent=t;
+    if(sn.length<2)return err("Please enter your school’s name.");if(!n)return err("Please enter your name.");if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e))return err("Please enter a valid email.");if(p.length<8)return err("Use at least 8 characters.");if(p!==f.p2.value)return err("The two passwords don’t match.");if(!f.ok.checked)return err("Please agree to the Terms and Privacy Policy.");
+    const btn=f.querySelector("button.pri");btn.disabled=true;btn.textContent="Creating…";CS.creating=true;let u=null;
+    try{u=FB.auth.currentUser&&FB.auth.currentUser.email===e?FB.auth.currentUser:(await FB.au.createUserWithEmailAndPassword(FB.auth,e,p)).user}catch(x){CS.creating=false;btn.disabled=false;btn.textContent="Create my school";return err(fbErr(x))}
+    const base=slugOf(sn);let ok=null;
+    for(let i=0;i<6&&!ok;i++){const sid=i?base.slice(0,27)+"-"+(i<3?i+1:Math.random().toString(36).slice(2,6)):base;TEN="schools/"+sid+"/";
+      try{const b=FB.fs.writeBatch(FB.db);b.set(FB.fs.doc(FB.db,"schools",sid),{owner:u.uid,at:Date.now()});b.set(fdoc("meta","owner"),{uid:u.uid});b.set(fdoc("staff",u.uid),{name:n,email:e,role:"owner",status:"active",joined:today(),vsalt:tok()});b.set(FB.fs.doc(FB.db,"users",u.uid),{sid,at:Date.now()});await b.commit();ok=sid}catch(x){console.warn("signup",sid,x)}}
+    if(!ok){TEN="";CS.creating=false;btn.disabled=false;btn.textContent="Create my school";return err("Couldn’t create your school. Please try again in a minute.")}
+    window.__signupName=sn;history.replaceState(null,"","?s="+ok+"#home");CS.ownerExists=true;CS.creating=false;CS.pw=p;PUBS=null;await loadUser(u);toast("Welcome to Kickly! Let’s get your school ready.")};
+  P.fbBack=()=>{if(location.hash==="#signup")history.replaceState(null,"","#home");loginRender()};
   P.fbForgot=()=>gateScreen(`<h1>Reset password</h1><form class="form" data-form="fbForgotGo"><label>Your email<input name="e" type="email" inputmode="email"></label><p class="err" id="gErr"></p><button class="btn pri">Email me a reset link</button></form><p class="mut sm" style="margin:0"><a href="#" data-a="fbBack">Back to sign in</a></p>`);
   P.fbForgotGo=async f=>{try{await FB.au.sendPasswordResetEmail(FB.auth,f.e.value.trim());gateScreen(`<h1>Check your email</h1><p>If that email has an account, a reset link is on its way. Note: your locked private info will need to be entered again after a reset.</p><button class="btn" data-a="fbBack">Back to sign in</button>`)}catch(e){$("#gErr").textContent=fbErr(e)}};
   P.login=async f=>{const e=f.e.value.trim(),p=f.p.value;$("#gErr").textContent="";try{CS.pw=p;await FB.au.signInWithEmailAndPassword(FB.auth,e,p)}catch(x){CS.pw=null;$("#gErr").textContent=fbErr(x)}};
