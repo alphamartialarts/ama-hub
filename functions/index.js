@@ -370,6 +370,12 @@ async function stripeFor() { const c = await payCfg(), st = TCTX.getStore() || {
 const NO_STRIPE = "Online payments aren’t set up yet. The owner can connect Stripe in Memberships → Online payments.";
 async function needStripe() { const st = await stripeFor(); if (!st) throw new HttpsError("failed-precondition", NO_STRIPE); return st; }
 const platform = () => require("stripe")(KICKLY_STRIPE.value());
+/* Stripe's Accounts v2 API (new connected accounts must be created there; they still work with every v1 payments call) */
+async function stripeV2(path, body) {
+  const r = await fetch("https://api.stripe.com" + path, { method: "POST", headers: { Authorization: "Bearer " + KICKLY_STRIPE.value(), "Stripe-Version": "2026-11-18.endive", "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { console.error("stripe v2", path, r.status, JSON.stringify(j)); throw new HttpsError("failed-precondition", "Stripe: " + ((j.error && j.error.message) || "error " + r.status)); }
+  return j; }
 const FN = "https://us-central1-ama-hub-6f6fc.cloudfunctions.net/";
 const fkOf = (email) => "e_" + Buffer.from(String(email || "").trim().toLowerCase()).toString("base64url");
 const money = (n) => "$" + (Math.round(n * 100) / 100).toFixed(2).replace(/\.00$/, "");
@@ -614,11 +620,17 @@ const payStatus_ = async (req) => { await sch();
 const stripeConnect_ = async (req) => { await sch();
   const uid = req.auth && req.auth.uid, me = uid && (await db.doc(`staff/${uid}`).get());
   if (!me || !me.exists || me.data().role !== "owner" || me.data().status !== "active") throw new HttpsError("permission-denied", "Only the owner can connect Stripe.");
-  const pf = platform(); let c = await payCfg();
-  if (!c || !c.acct) { const a = await pf.accounts.create({ type: "standard", email: SC.email || me.data().email, business_profile: Object.assign({ name: SC.name }, SC.web ? { url: SC.web } : {}), metadata: { sid: SIDOF() } });
-    c = { acct: a.id, ok: false, at: Date.now() }; await db.doc("paycfg/stripe").set(c); await rdb.doc(`stripeacct/${a.id}`).set({ sid: SIDOF(), at: Date.now() }); }
+  let c = await payCfg();
+  if (!c || !c.acct) {
+    // the school's own Stripe account: full Stripe Dashboard, Stripe charges its fees and covers losses (like a "Standard" account)
+    const a = await stripeV2("/v2/core/accounts", { contact_email: SC.email || me.data().email, display_name: SC.name, dashboard: "full",
+      identity: { country: "us" },
+      configuration: { merchant: { capabilities: { card_payments: { requested: true }, ach_debit_payments: { requested: true } } } },
+      defaults: { currency: "usd", responsibilities: { fees_collector: "stripe", losses_collector: "stripe" } },
+      metadata: { sid: SIDOF() } });
+    c = { acct: a.id, ok: false, v: 2, at: Date.now() }; await db.doc("paycfg/stripe").set(c); await rdb.doc(`stripeacct/${a.id}`).set({ sid: SIDOF(), at: Date.now() }); }
   const back = SITE + SQ() + "#memberships";
-  const l = await pf.accountLinks.create({ account: c.acct, type: "account_onboarding", refresh_url: back, return_url: back });
+  const l = await stripeV2("/v2/core/account_links", { account: c.acct, use_case: { type: "account_onboarding", account_onboarding: { configurations: ["merchant"], return_url: back, refresh_url: back } } });
   return { url: l.url };
 };
 exports.stripeConnect = onCall({ region: REGION, secrets: PAYSEC }, (req) => tenCall(req, () => stripeConnect_(req).catch((e) => { if (e instanceof HttpsError) throw e; console.error("stripeConnect", e); throw new HttpsError("failed-precondition", "Stripe: " + ((e && e.raw && e.raw.message) || (e && e.message) || "couldn’t connect")); }), false));
