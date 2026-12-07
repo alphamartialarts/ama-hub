@@ -630,7 +630,7 @@ const stripeConnect_ = async (req) => { await sch();
       metadata: { sid: SIDOF() } });
     c = { acct: a.id, ok: false, v: 2, at: Date.now() }; await db.doc("paycfg/stripe").set(c); await rdb.doc(`stripeacct/${a.id}`).set({ sid: SIDOF(), at: Date.now() }); }
   const back = SITE + SQ() + "#memberships";
-  const l = await stripeV2("/v2/core/account_links", { account: c.acct, use_case: { type: "account_onboarding", account_onboarding: { configurations: ["merchant"], return_url: back, refresh_url: back } } });
+  const l = await stripeV2("/v2/core/account_links", { account: c.acct, use_case: { type: "account_onboarding", account_onboarding: { return_url: back, refresh_url: back } } });
   return { url: l.url };
 };
 exports.stripeConnect = onCall({ region: REGION, secrets: PAYSEC }, (req) => tenCall(req, () => stripeConnect_(req).catch((e) => { if (e instanceof HttpsError) throw e; console.error("stripeConnect", e); throw new HttpsError("failed-precondition", "Stripe: " + ((e && e.raw && e.raw.message) || (e && e.message) || "couldn’t connect")); }), false));
