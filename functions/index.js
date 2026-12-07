@@ -1120,7 +1120,8 @@ const kxList_ = async (req) => { await kxNeed(req);
     out.push({ sid, name, email, ownerEmail, at, trialEnd, trialDays: +v.trialDays || KB_TRIAL_DAYS, home: sid === HOME, free: !!v.free, off: !!v.off, flags: v.flags || {}, kb: v.kb || null, students, staff });
   }
   const f = (await rdb.doc("kickly/founding").get()).data() || {};
-  return { schools: out.sort((a, b) => (b.home - a.home) || (b.at - a.at)), codes: f.codes || {} }; };
+  const inv = (await rdb.collection("kickly/invites/list").orderBy("at", "desc").limit(100).get()).docs.map((x) => Object.assign({ code: x.id }, x.data()));
+  return { schools: out.sort((a, b) => (b.home - a.home) || (b.at - a.at)), codes: f.codes || {}, invites: inv }; };
 exports.kxList = onCall({ region: REGION, timeoutSeconds: 120 }, (req) => kxList_(req));
 const kxSet_ = async (req) => { await kxNeed(req);
   const d = req.data || {}, sid = String(d.sid || ""); if (!okSid(sid) || !(await schoolExists(sid))) throw new HttpsError("invalid-argument", "No such school.");
@@ -1140,3 +1141,36 @@ const kxCode_ = async (req) => { await kxNeed(req);
   const cur = ((await F.get()).data() || {}).codes || {};
   await F.set({ codes: { [c]: { left: n, used: (cur[c] && cur[c].used) || [] } } }, { merge: true }); return { ok: true }; };
 exports.kxCode = onCall({ region: REGION }, (req) => kxCode_(req));
+
+/* ================= Kickly website (kickly.pro): "Request a demo" =================
+   Public form on the marketing site. Saves the request in kickly/demos/list and emails the Kickly owner.
+   A hidden "website" field catches bots; one request per email address per day. */
+const DEMO_TO = "masterwoo@amatkdo.com";
+exports.demoReq = onRequest({ region: REGION, cors: ["https://kickly.pro", "https://www.kickly.pro"], maxInstances: 2 }, async (req, res) => {
+  if (req.method !== "POST") { res.status(405).json({ error: "POST only" }); return; }
+  const b = req.body || {}; if (b.website) { res.json({ ok: true }); return; }
+  const s = (v, n) => String(v || "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n);
+  const d = { name: s(b.name, 80), school: s(b.school, 120), email: s(b.email, 160).toLowerCase(), phone: s(b.phone, 40),
+    students: s(b.students, 20), uses: s(b.uses, 200), note: s(b.note, 1000), at: Date.now() };
+  if (!d.name || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email)) { res.status(400).json({ error: "Please add your name and a valid email." }); return; }
+  const day = new Date().toISOString().slice(0, 10), id = require("crypto").createHash("sha256").update(d.email + "|" + day).digest("hex").slice(0, 32);
+  const ref = rdb.doc(`kickly/demos/list/${id}`);
+  try { await ref.create(d); } catch (e) { res.json({ ok: true, dup: true }); return; }
+  const row = (k, v) => v ? `<tr><td style="padding:4px 12px 4px 0;color:#646a78">${k}</td><td style="padding:4px 0"><b>${esc(v)}</b></td></tr>` : "";
+  await rdb.collection("outbox").add({ to: DEMO_TO, replyTo: d.email, from: "Kickly <no-reply@kickly.pro>", by: "system", at: Date.now(),
+    message: { subject: `Kickly demo request: ${d.school || d.name}`,
+      html: `<div style="font-family:Arial,sans-serif;font-size:15px;color:#121318"><h2 style="margin:0 0 12px">New demo request from kickly.pro</h2><table>${row("Name", d.name)}${row("School", d.school)}${row("Email", d.email)}${row("Phone", d.phone)}${row("Students", d.students)}${row("Uses today", d.uses)}${row("Note", d.note)}</table><p style="color:#646a78">Reply to this email to answer them directly.</p></div>` } });
+  res.json({ ok: true });
+});
+
+/* Kickly is invite-only: a new school can sign up only with a one-time invite link made here by a Kickly admin.
+   kickly/invites/list/{code}: {note, by, at, used, usedBy, sid, usedAt}. The sign-up page marks it used (rules check it). */
+const kxInvite_ = async (req) => { await kxNeed(req);
+  const d = req.data || {};
+  if (d.del) { const c = String(d.del); if (!/^[a-z0-9]{24}$/.test(c)) throw new HttpsError("invalid-argument", "Bad code.");
+    const r = rdb.doc(`kickly/invites/list/${c}`), x = await r.get(); if (x.exists && x.data().used) throw new HttpsError("failed-precondition", "Already used.");
+    await r.delete(); return { ok: true }; }
+  const code = require("crypto").randomBytes(18).toString("base64").replace(/[^a-z0-9]/gi, "").toLowerCase().slice(0, 24).padEnd(24, "k");
+  const v = { note: String(d.note || "").trim().slice(0, 120), by: req.auth.uid, at: Date.now(), used: false };
+  await rdb.doc(`kickly/invites/list/${code}`).set(v); return Object.assign({ code }, v); };
+exports.kxInvite = onCall({ region: REGION }, (req) => kxInvite_(req));
