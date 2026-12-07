@@ -5,11 +5,15 @@ const CLOUD=!!window.AMA_FB;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 /* ===== School profile — every screen, email and page reads the dojang's details from here (Setup → School profile) ===== */
+/* which school’s space: ?s=<id> on public links and invites, or users/{uid}.sid after sign-in. "" = Alpha’s original space */
+const URLSID=(()=>{try{const x=new URLSearchParams(location.search).get("s")||"";return /^[a-z0-9][a-z0-9-]{2,39}$/.test(x)?x:""}catch(e){return ""}})();
+let TEN=URLSID?"schools/"+URLSID+"/":"";
+const SID=()=>TEN?TEN.split("/")[1]:"",SQ=()=>SID()?"?s="+SID():"";
 const ALPHA0={name:"Alpha Martial Arts",short:"Alpha",phone:"(925) 895-9337",email:"info@amatkdo.com",street:"1919 2nd St",city:"Livermore",state:"CA",zip:"94550",web:"https://www.alphataekwondo.com",tag:"The Best Leaders",logo:"logo.png",hub:"Staff Hub",tz:"America/Los_Angeles"};
 /* a new school starts blank (filled in at signup / School profile); Alpha’s older config has no school key, so it falls back to ALPHA0 */
 const SCHG={name:"Your School",short:"Your School",phone:"",email:"",street:"",city:"",state:"",zip:"",web:"",tag:"",logo:"logo.png",hub:"Staff Hub",tz:"America/Los_Angeles"};
-const SCH0B=()=>{const c=(typeof D!=="undefined"&&D&&D.cfg)||{};return c.school===undefined&&!c.starter?ALPHA0:SCHG};
-let PUBS=null,TEN="";
+const SCH0B=()=>{const c=(typeof D!=="undefined"&&D&&D.cfg)||{};return !TEN&&c.school===undefined&&!c.starter?ALPHA0:SCHG};
+let PUBS=null;
 const SCHL=()=>{const c=(typeof D!=="undefined"&&D&&D.cfg&&D.cfg.school)||PUBS||{},o=Object.assign({},SCH0B());for(const k in c)if(c[k]!==""&&c[k]!=null)o[k]=c[k];return o};
 const LOGO=()=>SCHL().logo||"logo.png";
 const logoPaint=()=>{const u=LOGO();document.querySelectorAll(".brand img,.mtop img").forEach(i=>{if(i.getAttribute("src")!==u)i.src=u})};
@@ -335,7 +339,7 @@ const canP=k=>{if(!hasAccounts())return true;const m=me();return !!m&&!!accOf(m)
 const isBoss=()=>!hasAccounts()||["owner","manager"].includes(me()?.role);
 const tok=()=>{const a=new Uint8Array(16);crypto.getRandomValues(a);return Array.from(a,b=>b.toString(16).padStart(2,"0")).join("")};
 async function hashPw(pw,salt){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(salt+"|"+pw));return Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,"0")).join("")}
-const joinLink=m=>location.href.split("#")[0]+"#join-"+m.token;
+const joinLink=m=>location.origin+location.pathname+SQ()+"#join-"+m.token;
 /* only the owner can make someone a manager (also checked by the database) */
 const roleOpts=(sel,owner)=>Object.entries(ROLES).filter(([k])=>owner||(k!=="owner"&&(k!=="manager"||sel==="manager"))).map(([k,r])=>`<option value="${k}" ${k===sel?"selected":""}>${r.l}</option>`).join("");
 function signIn(id){try{localStorage.setItem(ME,id)}catch(e){}}
@@ -1342,7 +1346,7 @@ P.agSignSave=f=>{const s=byId(f.dataset.id),x=s.agr.find(y=>y.id===f.dataset.x),
   const o=agOv();o.innerHTML=`<div class="agpaper agdone"><div class="big">✓</div><h2>Thank you, ${esc(who.split(" ")[0])}!</h2><p class="mut">“${esc(x.title)}” is signed.</p><button class="btn pri" data-a="agClose">Done — hand back to staff</button></div>`};
 /* ---- link signing ---- */
 const sgTok=()=>{const a=new Uint8Array(18);crypto.getRandomValues(a);return btoa(String.fromCharCode(...a)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")};
-const signUrl=t=>location.origin+location.pathname+"#s-"+t;
+const signUrl=t=>location.origin+location.pathname+SQ()+"#s-"+t;
 const SIGN_DAYS=30;
 async function signReqPut(s,x){const t=x.tok||(x.tok=sgTok());x.linkAt=today();const req={title:x.title,body:x.body,sig:x.sig||"box",first:s.first,parent:s.parent||"",exp:addDays(today(),SIGN_DAYS)};
   if(CLOUD){await fbInit();await FB.fs.setDoc(fdoc("signreq",t),{j:JSON.stringify(req),by:CS.user?CS.user.uid:"",at:nowTs()})}else{(D.signreq||(D.signreq={}))[t]=req}save();return t}
@@ -3480,7 +3484,7 @@ function mkTpl(k){ensureForms();const T=FTPL[k],fid=uid("f"),q=()=>uid("q");
 P.foTplGo=d=>{mkTpl(d.k);closeSheet();FO.tab="pages";render();toast(`“${FTPL[d.k].t}” is ready. Tap Share to copy its link.`)};
 /* ---- send a request form to a family ---- */
 const tplPage=k=>{ensureForms();const t=FTPL[k].t;return D.pages.filter(p=>p.title===t&&p.status==="active").sort((a,b)=>(b.created||"").localeCompare(a.created||""))[0]};
-const sfLink=(k,s,pid)=>{if(String(k).startsWith("bk:"))return BK_SITE+"#bk-"+k.slice(3)+"?"+new URLSearchParams({s:s.id,n:name(s),pn:s.parent||"",e:s.email||"",ph:s.phone||""});const q=new URLSearchParams({s:s.id,n:name(s),pn:s.parent||"",e:s.email||"",ph:s.phone||""});return "https://alphamartialarts.github.io/ama-hub/#p-"+pid+"?"+q.toString()};
+const sfLink=(k,s,pid)=>{if(String(k).startsWith("bk:"))return BK_SITE+SQ()+"#bk-"+k.slice(3)+"?"+new URLSearchParams({s:s.id,n:name(s),pn:s.parent||"",e:s.email||"",ph:s.phone||""});const q=new URLSearchParams({s:s.id,n:name(s),pn:s.parent||"",e:s.email||"",ph:s.phone||""});return BK_SITE+SQ()+"#p-"+pid+"?"+q.toString()};
 const SFK={inact:{ic:"📝",l:"Inactivation request",v:"end"},freeze:{ic:"⏸️",l:"Freeze request",v:"freeze"}};
 const sfItems=s=>{const tt=famT(),out=(stat(s)==="active"?["freeze","inact"]:["inact"]).map(k=>{const p=tplPage(k);return {key:k,k,pid:p?p.id:"",ic:SFK[k].ic,l:SFK[k].l}});
   famPages().filter(p=>p.status==="active"&&!tt.has(p.title)).forEach(p=>out.push({key:p.id,pid:p.id,ic:"🗒️",l:p.title}));
@@ -3504,7 +3508,7 @@ P.foBack=()=>{FO.open=null;FO.edit=null;render();scrollTo(0,0)};
 P.foGo=d=>{location.hash=d.h};
 
 /* ---- share ---- */
-P.foShare=d=>{const base="https://alphamartialarts.github.io/ama-hub/",h=(d.k==="p"?"p-":"f-")+d.id,x=d.k==="p"?pageOf(d.id):formOf(d.id);
+P.foShare=d=>{const base=BK_SITE+SQ(),h=(d.k==="p"?"p-":"f-")+d.id,x=d.k==="p"?pageOf(d.id):formOf(d.id);
   const link=base+"#"+h,emb=`<iframe src="${base}#f-${d.k==="p"?x.formId:d.id}" style="width:100%;min-height:640px;border:0" title="${esc(x.title)}"></iframe>`;
   sheet(`<div class="ch"><h2>Share “${esc(x.title)}”</h2><button class="btn sm" data-sx>Close</button></div>
   <label class="sm" style="font-weight:600">Link — for texts, emails and Instagram<div class="row" style="margin-top:4px"><input class="inp" readonly value="${esc(link)}" style="flex:1" id="shL"><button class="btn" data-a="copy" data-t="shL">Copy</button></div></label>
@@ -3783,7 +3787,7 @@ P.bkGo=async f=>{const t=bkType(BKP.tid),err=m=>{$("#perr").textContent=m;const 
   try{try{await bkCreate(b)}catch(e0){if(!b.sms)throw e0;delete b.sms;await bkCreate(b)}}catch(e){console.warn(e);BKP.taken=await bkTaken().catch(()=>BKP.taken);BKP.slot=null;bkDraw();return toast("Sorry — that time was just taken. Please pick another.")}
   if(b.re){try{const o=await bkGet(b.re);if(o&&o.status==="booked")await bkCancel(o,"family (rescheduled)")}catch(e){}}
   if(!CLOUD)bkProcAll();BKP.tid=null;history.replaceState(null,"","#bm-"+b.id);bkManage(b.id,BKP.wrap,true)};
-const bkG=b=>{const z=x=>x.replace(/[-:]/g,""),s=b.date.replace(/-/g,"")+"T"+z(b.start)+"00",e=b.date.replace(/-/g,"")+"T"+z(b.end)+"00";return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(b.tname+(" · "+(SCHL().name)))}&dates=${s}/${e}&ctz=America/Los_Angeles&location=${encodeURIComponent(((SCHL().name+", "+schAddr())))}&details=${encodeURIComponent("Student: "+b.kid+"\nManage: "+BK_SITE+"#bm-"+b.id)}`};
+const bkG=b=>{const z=x=>x.replace(/[-:]/g,""),s=b.date.replace(/-/g,"")+"T"+z(b.start)+"00",e=b.date.replace(/-/g,"")+"T"+z(b.end)+"00";return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(b.tname+(" · "+(SCHL().name)))}&dates=${s}/${e}&ctz=America/Los_Angeles&location=${encodeURIComponent(((SCHL().name+", "+schAddr())))}&details=${encodeURIComponent("Student: "+b.kid+"\nManage: "+BK_SITE+SQ()+"#bm-"+b.id)}`};
 P.bkIcs=d=>{const b=BKP.cur;if(!b)return;const z=x=>x.replace(/[-:]/g,"");const ics=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Kickly//EN","BEGIN:VEVENT","UID:"+b.id+"@amahub","DTSTAMP:"+new Date().toISOString().replace(/[-:]/g,"").slice(0,15)+"Z","DTSTART;TZID=America/Los_Angeles:"+z(b.date)+"T"+z(b.start)+"00","DTEND;TZID=America/Los_Angeles:"+z(b.date)+"T"+z(b.end)+"00","SUMMARY:"+b.tname+(" · "+(SCHL().name)),("LOCATION:"+(schIcsLoc())),"DESCRIPTION:Student: "+b.kid,"END:VEVENT","END:VCALENDAR"].join("\r\n");
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([ics],{type:"text/calendar"}));a.download=SCHL().short+" booking.ics";document.body.appendChild(a);a.click();a.remove()};
 async function bkManage(id,wrap,fresh){$("#page").innerHTML=wrap('<p class="mut">Loading…</p>');let b=null;try{b=await bkGet(id)}catch(e){}BKP.cur=b;
@@ -3798,7 +3802,7 @@ P.bkCx=async d=>{const b=BKP.cur;if(!b)return;const el=document.querySelector('[
 /* ---- staff: Booking view ---- */
 const BKV={tab:"up",ed:null};
 const bkHoursTxt=t=>{const g={};Object.entries(t.hours||{}).forEach(([d,w])=>{if(!w.length)return;const k=w.map(([a,b])=>t12(a).replace(":00","")).join(", ");(g[k]||(g[k]=[])).push(BKDOW[d])});return Object.entries(g).map(([k,ds])=>ds.join("/")+" "+k).join(" · ")||"No hours set"};
-const bkLink=t=>BK_SITE+"#bk-"+t.id;
+const bkLink=t=>BK_SITE+SQ()+"#bk-"+t.id;
 V.booking=()=>{const c=CLOUD?bcfg():bcfgEnsure();{const m=(D.bcfg||[]).find(x=>x.id==="main");if(m&&!m.bday1&&(isBoss()||!CLOUD)){m.bday1=1;if(!m.types.some(t=>t.id==="bday")){const d=bkDefTypes().find(t=>t.id==="bday");const i=m.types.findIndex(t=>t.id==="boost");m.types.splice(i<0?m.types.length:i,0,d)}save()}}if(BKV.ed)return bkTypeEd();if(CLOUD&&!(D.bcfg||[]).some(x=>x.id==="main")&&isBoss())bcfgEnsure();
   const seg=`<div class="seg" style="margin-bottom:14px">${[["up","Upcoming"],["types","Types & hours"],["closed","Closed days"]].map(([k,l])=>`<button data-a="bkTab" data-t="${k}" aria-pressed="${BKV.tab===k}">${l}</button>`).join("")}</div>`;
   let body="";
@@ -3813,7 +3817,7 @@ V.booking=()=>{const c=CLOUD?bcfg():bcfgEnsure();{const m=(D.bcfg||[]).find(x=>x
 P.bkTab=d=>{BKV.tab=d.t;render()};
 const bkCfgSave=()=>{const c=bcfgEnsure();save();return c};
 P.bkCopy=d=>{const t=bcfg().types[+d.i];const u=bkLink(t);(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>toast(t.members?"Link copied. Students-only links need the student’s name — use “Send form” on their profile.":"Link copied.")).catch(()=>prompt("Copy this link:",u))};
-P.bkAll=()=>{const u=BK_SITE+"#bk";(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>toast("Copied — this page lists everything anyone can book.")).catch(()=>prompt("Copy this link:",u))};
+P.bkAll=()=>{const u=BK_SITE+SQ()+"#bk";(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>toast("Copied — this page lists everything anyone can book.")).catch(()=>prompt("Copy this link:",u))};
 P.bkClAdd=f=>{const c=bcfgEnsure();const d=f.d.value;if(!d)return;c.closed=[...new Set([...(c.closed||[]).filter(x=>x>=today()),d])].sort();save();render();toast("Closed day added.")};
 P.bkClRm=d=>{const c=bcfgEnsure();c.closed=(c.closed||[]).filter(x=>x!==d.d);save();render()};
 P.bkNewT=()=>{BKV.ed={i:-1,t:{id:uid("bt"),name:"",ic:"📅",min:40,cap:1,members:false,excl:false,pool:"",lead:false,on:true,notice:12,ahead:21,desc:"",hours:{}}};render();scrollTo(0,0)};
@@ -3852,13 +3856,13 @@ P.bkOpen=d=>{const b=BKS().find(x=>x.id===d.id);if(!b)return;const s=b.sid&&byId
   <dl class="dl"><dt>Student</dt><dd>${esc(b.kid)}</dd><dt>Parent</dt><dd>${esc(b.parent)}</dd><dt>Phone</dt><dd><a href="tel:${esc(b.phone)}">${esc(b.phone)}</a></dd><dt>Email</dt><dd>${esc(b.email)}</dd>${b.note?`<dt>Note</dt><dd>${esc(b.note)}</dd>`:""}<dt>Booked</dt><dd>${fmtD(b.at.slice(0,10),{month:"short",day:"numeric"})}</dd></dl>
   <div class="row" style="flex-wrap:wrap">${s?`<button class="btn" data-a="openStu" data-id="${s.id}">Open ${esc(s.first)}</button>`:""}${l?`<button class="btn" data-a="bkLead" data-id="${l.id}">Open lead</button>`:""}<button class="btn" data-a="bkCopyM" data-id="${b.id}">Copy family’s link</button>${b.status==="booked"?`<button class="btn ghost sp" style="color:var(--red)" data-a="bkStaffCx" data-id="${b.id}">Cancel booking</button>`:""}</div>`)};
 P.bkLead=d=>{closeSheet();leadPanel(d.id)};
-P.bkCopyM=d=>{const u=BK_SITE+"#bm-"+d.id;(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>toast("Copied the family’s manage link.")).catch(()=>prompt("Copy:",u))};
+P.bkCopyM=d=>{const u=BK_SITE+SQ()+"#bm-"+d.id;(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>toast("Copied the family’s manage link.")).catch(()=>prompt("Copy:",u))};
 P.bkStaffCx=async d=>{const b=BKS().find(x=>x.id===d.id),el=document.querySelector('[data-a="bkStaffCx"]');if(el&&!el.dataset.sure){el.dataset.sure=1;el.textContent="Tap again — the family gets an email";return}
   try{await bkCancel(b,who())}catch(e){console.warn(e);return toast("Couldn’t cancel.")}if(b.sid&&byId(b.sid)){logH(byId(b.sid),`${b.tname} on ${fmtD(b.date)} cancelled`);save()}closeSheet();render();toast("Booking cancelled.")};
 /* lead: send a booking link */
 P.bkLeadSend=d=>{const l=lead(d.id),L=bcfg().types.filter(t=>t.on&&!t.members);
   sheet(`<h3 style="font-size:22px">Send a booking link to ${esc(l.first)}’s family</h3>${l.email?`<div class="sfto"><span class="mut sm">To</span> <b>${esc(l.email)}</b></div>`:'<p class="err">No email on file — copy the link and text it.</p>'}<div class="col" style="gap:8px">${L.map(t=>`<div class="sfrow"><b>${t.ic} ${esc(t.name)}</b><span class="row" style="gap:6px"><button class="btn sm" data-a="bkLCopy" data-t="${t.id}" data-id="${l.id}">Copy link</button><button class="btn sm pri" data-a="bkLGo" data-t="${t.id}" data-id="${l.id}" ${l.email?"":"disabled"}>Send</button></span></div>`).join("")||'<p class="mut">No open booking types. Turn one on in Booking.</p>'}</div>`)};
-const bkLeadLink=(t,l)=>BK_SITE+"#bk-"+t+"?"+new URLSearchParams({n:name(l),pn:l.parent||"",e:l.email||"",ph:l.phone||""});
+const bkLeadLink=(t,l)=>BK_SITE+SQ()+"#bk-"+t+"?"+new URLSearchParams({n:name(l),pn:l.parent||"",e:l.email||"",ph:l.phone||""});
 P.bkLCopy=d=>{const u=bkLeadLink(d.t,lead(d.id));(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>toast("Link copied — paste it in a text.")).catch(()=>prompt("Copy:",u))};
 P.bkLGo=async d=>{const l=lead(d.id),t=bkType(d.t),u=bkLeadLink(d.t,l),pf=(l.parent||"").trim().split(" ")[0]||"there";
   const body=`<p>Hi ${esc(pf)},</p><p>Thanks for your interest in ${esc(SCHL().name)}! Pick a time for ${esc(l.first)}’s ${esc(t.name.toLowerCase())} here:</p><p style="text-align:center;margin:24px 0"><a href="${esc(u)}" style="background:#d42a2f;color:#fff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:bold;display:inline-block">Pick a time</a></p><p>See you soon!<br>${esc(SCHL().name)}</p>`;
@@ -3923,13 +3927,13 @@ function ptData(fid){const K=ptKids(fid),t=today(),emails=[...new Set(K.flatMap(
   const kid=s=>{const b=bOf(s.belt),nb=bNext(s.belt),days=[];for(let i=0;i<7;i++){const d=addDays(t,i);classesOn(d).filter(c=>cProgs(c).includes(s.prog)).forEach(c=>days.push({d,t:c.start,e:c.end,n:cName(c)}))}
     const att=[...new Set(attOf(s.id).filter(a=>a.ts.slice(0,10)>=addDays(t,-365)).map(a=>a.ts.slice(0,10)))].sort().reverse(),attN=attOf(s.id).length,since=s.since||"";
     const fz=s.freeze&&!s.freeze.ended&&(s.freeze.started||s.freeze.from>t)?{from:s.freeze.from,to:s.freeze.to||""}:null;
-    const pg=k=>{const p=tplPage(k);return p?BK_SITE+"#p-"+p.id+"?"+ptQ(s):""};
+    const pg=k=>{const p=tplPage(k);return p?BK_SITE+SQ()+"#p-"+p.id+"?"+ptQ(s):""};
     const mm=memOf(s),mb=mDue(mm);
     return {id:s.id,first:s.first,last:s.last,prog:s.prog||"",mem:s.mem||"",plan:mm&&mb?{n:mm.name,bank:mb,card:DP().on?cardP(mb):mb,dual:DP().on,by:payBy(s)}:null,status:stat(s),dob:s.dob||"",
       belt:{id:b.id,n:b.name,c:b.color,c2:b.color2||""},next:nb?{id:nb.id,n:nb.name,c:nb.color,c2:nb.color2||""}:null,prev:BL().slice(0,Math.max(0,bIx(s.belt))).map(x=>x.id),cnt:sinceCount(s),req:reqOf(s),ready:isReady(s),
       hist:(s.hist||[]).slice().reverse().map(h=>{const x=bOf(h.belt);return {n:x.name,c:x.color,c2:x.color2||"",d:h.date}}),att,attN,since,classes:days,
       books:BKS().filter(b=>b.sid===s.id&&b.status==="booked"&&b.date>=t).map(b=>({id:b.id,n:b.tname,d:b.date,t:b.start})),
-      agr:(s.agr||[]).filter(x=>!x.void).map(x=>({t:x.title,signed:x.signed||"",u:!x.signed&&x.tok?BK_SITE+"#s-"+x.tok:""})),
+      agr:(s.agr||[]).filter(x=>!x.void).map(x=>({t:x.title,signed:x.signed||"",u:!x.signed&&x.tok?BK_SITE+SQ()+"#s-"+x.tok:""})),
       inv:INV().filter(i=>i.sid===s.id&&!i.void&&invLeft(i)>0).map(i=>({no:i.no,t:invTitle(i),left:invLeft(i),due:i.due||i.date})),credit:crOf(s),
       frz:fz,leave:s.offPlan&&!s.offPlan.done?s.offPlan.date:"",
 }};
@@ -3951,7 +3955,7 @@ P.ptOpen=async d=>{const s=byId(d.id),em=ptEmails(s);sheet(`<p class="mut">Loadi
   <p class="mut sm" style="margin:8px 0 0">Second parent? Add their email as Guardian 2 in Edit → More details.</p>
   ${isBoss()?`<label class="sm" style="display:grid;gap:4px;margin-top:12px;font-weight:600">Newsletter link (banner on every family’s portal home)<input data-ch="ptNews" value="${esc(D.cfg.newsUrl||"https://alphamartialarts.github.io/alpha-weekly/")}" placeholder="https://…"></label>`:""}
   <div class="row" style="margin-top:12px;flex-wrap:wrap">${em.length?`<button class="btn pri" data-a="ptInvite" data-id="${s.id}">${s.portal&&s.portal.inv?"Send invite again":"Send invite"}</button><button class="btn" data-a="ptCopy" data-id="${s.id}">Copy invite link</button>`:""}${L.length?`<button class="btn ghost sp" style="color:var(--red)" data-a="ptOut" data-id="${s.id}">Sign out all devices</button>`:""}</div>`)};
-async function ptMakeInv(s,email){const t=tok();await FB.fs.setDoc(fdoc("pinv",t),{email,fam:s.pfam,exp:Date.now()+7*864e5,used:false,by:CS.user?.uid||"",at:Date.now()});return PORTAL_URL+"#i="+t}
+async function ptMakeInv(s,email){const t=tok();await FB.fs.setDoc(fdoc("pinv",t),{email,fam:s.pfam,exp:Date.now()+7*864e5,used:false,by:CS.user?.uid||"",at:Date.now()});return PORTAL_URL+SQ()+"#i="+t}
 P.ptInvite=async d=>{const s=byId(d.id),em=ptEmails(s);if(!em.length)return;if(!CLOUD)return toast("Invites work in the live app.");
   ptAssign(s);ptKids(s.pfam).forEach(k=>{k.portal=Object.assign(k.portal||{},{inv:nowTs()})});s.portal=Object.assign(s.portal||{},{inv:nowTs()});save();
   try{await ptSync(s.pfam);const kids=ptKids(s.pfam).map(k=>k.first);for(const e of em){const u=await ptMakeInv(s,e);
@@ -4028,7 +4032,7 @@ const autoOf=k=>(D.autos||[]).find(a=>a.id===k);
 const autoGet=k=>{const t=AUTOT.find(x=>x.k===k),a=autoOf(k);return Object.assign({id:k,on:false,sub:t.sub,body:t.body,hour:9,days:t.days||0},a||{})};
 const AU={ed:null};
 const autoWhen=(t,a)=>t.when==="now"?"Right away":t.when==="fixed"?t.fixed:`${t.days&&t.k!=="absent"?"Next day":t.k==="absent"?`After ${a.days} days away`:"That day"} · ${t12(String(a.hour).padStart(2,"0")+":00")}`;
-const autoSample={first_name:"Mia",parent_name:"Jenny",date:"Tuesday, December 8",time:"3:30 PM",booking:"Private Class",belt:"Blue",days:"14",trial_link:BK_SITE+"#bk-trial"};
+const autoSample={first_name:"Mia",parent_name:"Jenny",date:"Tuesday, December 8",time:"3:30 PM",booking:"Private Class",belt:"Blue",days:"14",trial_link:BK_SITE+SQ()+"#bk-trial"};
 const autoFill=(s,v)=>String(s||"").replace(/\{(\w+)\}/g,(m,k)=>v[k]!=null?v[k]:m);
 const autoHTML=b=>String(b||"").split(/\n{2,}/).map(p=>`<p>${esc(p).replace(/\n/g,"<br>")}</p>`).join("");
 function autoView(seg){const L=AUTOT.map(t=>{const a=autoGet(t.k);return `<div class="li auli"><div class="auhit lib" data-a="auEd" data-k="${t.k}"><span class="bki">${t.ic}</span><div class="t"><b>${esc(t.l)}</b><small>${esc(autoWhen(t,a))} · to ${t.to==="lead"?"new families":t.to==="both"?"everyone who booked":"student families"}</small></div></div>${canP("autos")?`<label class="sw"><input type="checkbox" data-ch="auOn" data-k="${t.k}" ${a.on?"checked":""}><span></span></label>`:`<span class="tag ${a.on?"g":"n"}">${a.on?"On":"Off"}</span>`}</div>`}).join("");
@@ -4398,7 +4402,10 @@ function autoLeads(){if(!CS.staff)return;let n=0;(D.subs||[]).forEach(s=>{const 
 function cloudStep(){if(CS.ready||!CS.staff)return;if(!CS.loaded.has("config")||!CS.loaded.has("students")||!CS.loaded.has("staff"))return;
   CS.ready=true;migrate();setTimeout(()=>{try{chStart()}catch(e){console.warn(e)}setTimeout(()=>{try{if(me())chAutoOpen()}catch(e){}},600);try{bkStart()}catch(e){console.warn(e)}try{pcStart()}catch(e){console.warn(e)}},0);setTimeout(()=>{try{mailDue()}catch(e){}},3000);setTimeout(pushInit,2000);setTimeout(()=>{try{ptSync()}catch(e){}},8000);if(isBossRole())save();if(CS.pw){const m=me(),p=CS.pw;CS.pw=null;if(m)unlockKey(m,p).catch(()=>{})}route()}
 function stopListen(){try{chStop()}catch(e){}try{bkStop()}catch(e){}CS.unsub.forEach(u=>{try{u()}catch(e){}});CS.unsub=[];CS.base={};CS.loaded=new Set();CS.staffDocs={};CS.invites={}}
-async function loadUser(user){stopListen();D=emptyD();CS.ready=false;pubReset();if(isPubH(location.hash.slice(1)))loadPublic();
+async function tenFor(user){let us=null;try{const x=await FB.fs.getDoc(FB.fs.doc(FB.db,"users",user.uid));us=x.exists()?x.data():null}catch(e){}
+  const want=us&&us.sid?"schools/"+us.sid+"/":(isPubH(location.hash.slice(1))?TEN:"");if(want===TEN)return;TEN=want;PUBS=null;
+  try{const x=await FB.fs.getDoc(fdoc("site","school"));if(x.exists())PUBS=x.data()}catch(e){}try{logoPaint()}catch(e){}}
+async function loadUser(user){stopListen();D=emptyD();CS.ready=false;pubReset();await tenFor(user);if(isPubH(location.hash.slice(1)))loadPublic();
   let snap;try{snap=await FB.fs.getDoc(fdoc("staff",user.uid))}catch(e){snap=null}
   if(!snap||!snap.exists()){if(CS.creating)return;CS.staff=null;CS.ready=true;if(isPubH(location.hash.slice(1)))return route();return gateScreen(`<h1>No staff profile</h1><p>This sign-in isn’t linked to Kickly staff yet. Ask the owner for an invite link.</p><button class="btn" data-a="logout">Sign out</button>`)}
   const st=snap.data();if(st.status!=="active"){CS.staff=null;CS.ready=true;if(isPubH(location.hash.slice(1)))return route();return gateScreen(`<h1>Account turned off</h1><p>Ask the owner to turn your account back on.</p><button class="btn" data-a="logout">Sign out</button>`)}
@@ -4434,7 +4441,7 @@ if(CLOUD){
   P.ownerGo=async f=>{const n=f.n.value.trim(),e=f.e.value.trim().toLowerCase(),p=f.p.value,err=t=>$("#fErr").textContent=t;
     if(!n)return err("Please enter your name.");if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e))return err("Please enter a valid email.");if(p.length<8)return err("Use at least 8 characters.");if(p!==f.p2.value)return err("The two passwords don’t match.");
     CS.creating=true;try{const c=await FB.au.createUserWithEmailAndPassword(FB.auth,e,p);const u=c.user,b=FB.fs.writeBatch(FB.db);
-      b.set(fdoc("meta","owner"),{uid:u.uid});b.set(fdoc("staff",u.uid),{name:n,email:e,role:"owner",status:"active",joined:today(),vsalt:tok()});await b.commit();
+      b.set(fdoc("meta","owner"),{uid:u.uid});b.set(fdoc("staff",u.uid),{name:n,email:e,role:"owner",status:"active",joined:today(),vsalt:tok()});if(SID()){b.set(FB.fs.doc(FB.db,"schools",SID()),{owner:u.uid,at:Date.now()});b.set(FB.fs.doc(FB.db,"users",u.uid),{sid:SID(),at:Date.now()})}await b.commit();
       CS.ownerExists=true;CS.creating=false;CS.pw=p;await loadUser(u);toast("Owner account created. Invite staff from Team.")}catch(x){CS.creating=false;err(x.code?fbErr(x):"Couldn’t finish setup. Is the database set up with the Kickly rules?")}};
   joinRender=async function(t){gateScreen(`<h1>Loading invite…</h1>`);await fbInit();let s;try{s=await FB.fs.getDoc(fdoc("invites",t))}catch(e){s=null}
     if(!s||!s.exists())return gateScreen(`<h1>Link expired</h1><p>This invite link isn’t valid anymore. Ask the owner or a manager to send a new one.</p><a class="btn" href="#home">Go to sign in</a>`);
@@ -4444,7 +4451,7 @@ if(CLOUD){
   P.join=async f=>{const err=t=>$("#gErr").textContent=t,t=f.dataset.t,n=f.n.value.trim(),p=f.p.value;if(!n)return err("Please enter your name.");if(p.length<8)return err("Use at least 8 characters.");if(p!==f.p2.value)return err("The two passwords don’t match.");
     let inv;try{inv=(await FB.fs.getDoc(fdoc("invites",t))).data()}catch(e){}if(!inv)return err("This link isn’t valid anymore.");
     CS.creating=true;try{let u;try{u=(await FB.au.createUserWithEmailAndPassword(FB.auth,inv.email,p)).user}catch(x){if(x.code==="auth/email-already-in-use")u=(await FB.au.signInWithEmailAndPassword(FB.auth,inv.email,p)).user;else throw x}
-      await FB.fs.setDoc(fdoc("staff",u.uid),Object.assign({name:n,email:inv.email,role:inv.role,status:"active",joined:today(),invite:t,vsalt:tok()},inv.acc?{acc:inv.acc}:{},inv.pos?{pos:inv.pos}:{}));try{await FB.fs.deleteDoc(fdoc("invites",t))}catch(e){}
+      await FB.fs.setDoc(fdoc("staff",u.uid),Object.assign({name:n,email:inv.email,role:inv.role,status:"active",joined:today(),invite:t,vsalt:tok()},inv.acc?{acc:inv.acc}:{},inv.pos?{pos:inv.pos}:{}));if(SID())await FB.fs.setDoc(FB.fs.doc(FB.db,"users",u.uid),{sid:SID(),at:Date.now()});try{await FB.fs.deleteDoc(fdoc("invites",t))}catch(e){}
       CS.creating=false;CS.pw=p;history.replaceState(null,"","#home");await loadUser(u);toast("You’re all set, "+n.split(" ")[0]+"!")}catch(x){CS.creating=false;err(x.code?fbErr(x):"Couldn’t finish. Ask the owner for a new invite link.")}};
   P.tmInviteGo=async f=>{const n=f.n.value.trim(),e=f.e.value.trim().toLowerCase(),err=t=>$("#fErr").textContent=t;if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e))return err("Please enter a valid email.");
     if(TEAM().some(x=>x.email.toLowerCase()===e))return err("Someone with this email is already on the team.");const id=tok(),g=taInv(),x={email:e,name:n,role:g.role,acc:g.acc,pos:g.pos,by:me()?.name||((SCHL().name)),invited:today()};
