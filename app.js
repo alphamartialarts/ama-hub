@@ -3768,7 +3768,6 @@ function grEv(id){const e=gEv(id);if(!e)return;const r=e.r||{},T=TEAM().filter(m
   const ppl=k=>`<input name="r_${k}" list="grStaffL" value="${esc(gPName(r[k]))}" placeholder="Name" autocomplete="off">`;
   panel(`<div class="ch"><h2>${e.slot} · ${GMON[e.mo-1]}</h2><button class="btn sm" data-close>Close</button></div>
   <div class="grst ${s.k}" style="margin-bottom:10px">${esc(s.l)}</div>
-  <div class="grkbox"><b>📣 Marketing kit</b>${gKit(e.id)?`<div class="card" style="padding:10px 14px;margin:0"><small class="mut">Emails, texts, social posts, in-class announcement and flyer — each on its day.</small><div class="row" style="gap:8px;margin-top:8px"><button class="btn blu" data-a="grKitV" data-id="${e.id}">📣 Open the kit</button>${aiOk()?`<button class="btn" data-a="grKit" data-id="${e.id}">↻ Write again</button>`:""}</div></div>`:aiOk()?`<button class="btn blu" style="width:100%" data-a="grKit" data-id="${e.id}">✨ Write the emails, texts & in-class announcement</button><p class="mut sm" style="margin:4px 0 0">Answer a few questions about the event — Kickly AI writes every touch for this event type, on the right days.</p>`:'<p class="mut sm" style="margin:0">Someone with Kickly AI (like the owner) can write this event’s emails, texts and announcement here.</p>'}</div>
   <form class="form" data-form="grEvSave" data-id="${e.id}">
     <label>Event title<input name="title" value="${esc(e.title)}" placeholder="${esc(gSlotL(e))}"></label>
     <div class="two"><label>Type<select name="type"><option value="">—</option>${gCfg().types.map(t=>`<option ${t[0]===e.type?"selected":""}>${esc(t[0])}</option>`).join("")}</select></label><label>Event date<input name="date" type="date" value="${esc(e.date)}"></label></div>
@@ -3778,9 +3777,12 @@ function grEv(id){const e=gEv(id);if(!e)return;const r=e.r||{},T=TEAM().filter(m
     <label>Message <span class="mut sm">"[Event] helps kids build ___ so they can ___"</span><textarea name="msg" rows="2">${esc(e.msg)}</textarea></label>
     <label>Offer details<textarea name="offer" rows="2" placeholder="e.g. Friends come free + 1-month Beginner Package; 10 spots; ends at the event">${esc(e.offer)}</textarea></label>
     <div><span style="font-size:14px;font-weight:600">Offer check</span><div class="grchk">${GOFFER.map(([k,l])=>`<label class="chk"><input type="checkbox" name="o_${k}" ${(e.oc||{})[k]?"checked":""}> ${l}</label>`).join("")}</div></div>
+    <h3 class="grh" id="grAbout">About this event <small class="mut" style="font-weight:500">for the marketing kit</small></h3>
+    ${GKQ.filter(([k])=>k!=="offer").map(([k,l,ph])=>`<label>${l}<textarea name="k_${k}" rows="2" placeholder="${esc(ph)}">${esc((e.q||(gKit(e.id)||{}).q||{})[k]||"")}</textarea></label>`).join("")}
     <label>Lead goal<input name="goal" type="number" min="0" inputmode="numeric" value="${e.goal===""||e.goal==null?"":esc(e.goal)}" placeholder="${ty?ty[6]+" (default for "+esc(e.type)+")":"0"}"></label>
     <label class="chk"><input type="checkbox" name="ann" ${e.ann?"checked":""} ${ok||e.ann?"":"disabled"}> 📣 Announced ${ok?"":'<small class="mut">— only once it is READY</small>'}</label>
     <button class="btn pri" style="width:100%">Save</button></form>
+  <div class="grkbox" style="margin-top:10px"><b>📣 Marketing kit</b>${gKit(e.id)?`<button class="btn" data-a="grKitV" data-id="${e.id}">📣 Open the marketing kit</button>`:""}${aiOk()?`<button class="btn blu" data-a="grKitRun" data-id="${e.id}">${gKit(e.id)?"↻ Save & write it again":"✨ Save & write it with Kickly AI"}</button><p class="err" id="grkErr" style="margin:0"></p><p class="mut sm" id="grkSt" style="margin:0;text-align:center"></p><small class="mut">Uses the answers above. Kickly AI writes every email, text, social post, the in-class announcement and a flyer for this event type, each on its day.</small>`:'<small class="mut">Someone with Kickly AI (like the owner) can write this event’s emails, texts and announcement from the answers above.</small>'}</div>
   <button class="btn ghost" style="width:100%;margin-top:12px;color:var(--red)" data-a="grEvDel" data-id="${e.id}">🗑 Delete this event</button>
   ${e.date?`<h3 class="grh">21-Day Clock</h3><div class="list">${gTasks(e.id).sort((a,b)=>a.gs-b.gs).map(grTkRow).join("")}</div>`:""}`)}
 P.grEv=d=>grEv(d.id);
@@ -3791,12 +3793,14 @@ P.grEvDel=d=>{const e=gEv(d.id);if(!e)return;const T=gTasks(e.id),L=D.L.filter(l
 P.grEvDelGo=d=>{const e=gEv(d.id);if(!e)return;const i=GRO().indexOf(e),T=gTasks(e.id).filter(t=>!gTkDone(t)),Ls=D.L.filter(l=>l.gev===e.id);
   GRO().splice(i,1);const K=gKit(e.id);if(K)GRO().splice(GRO().indexOf(K),1);D.stk=STK().filter(t=>!T.includes(t));Ls.forEach(l=>delete l.gev);save();closeSheet();closePanel();render();
   toast(`${gEvName(e)} deleted.`,()=>{GRO().splice(i,0,e);if(K)GRO().push(K);D.stk=[...STK(),...T];Ls.forEach(l=>l.gev=e.id);save();render()})};
-P.grEvSave=f=>{const e=gEv(f.dataset.id);if(!e)return;const old=JSON.stringify(e),v=k=>f[k].value.trim();
+function grEvApply(f){const e=gEv(f.dataset.id);if(!e)return null;const old=JSON.stringify(e),v=k=>f[k].value.trim();
+  e.q={};GKQ.forEach(([k])=>{if(k!=="offer"&&f["k_"+k])e.q[k]=f["k_"+k].value.trim().slice(0,1500)});
   e.title=v("title");e.type=f.type.value;e.date=f.date.value;e.msg=v("msg");e.offer=v("offer");e.goal=f.goal.value===""?"":Math.max(0,+f.goal.value||0);
   const T0=TEAM().filter(m=>m.status==="active");e.r={};GROLES.forEach(([k])=>{const v=f["r_"+k].value.trim().slice(0,60);if(!v)return;const m=T0.find(x=>(x.name||x.email||"").toLowerCase()===v.toLowerCase());e.r[k]=m?m.id:"n:"+v});e.oc={};GOFFER.forEach(([k])=>{if(f["o_"+k].checked)e.oc[k]=true});
   if(e.date&&+e.date.slice(0,4)===e.y&&+e.date.slice(5,7)!==e.mo){const nm=+e.date.slice(5,7);if(gEvs().some(x=>x!==e&&x.mo===nm&&x.slot===e.slot))e.slot=gNextSlot(nm);e.mo=nm;GR.mo=nm}
-  const want=!!f.ann.checked;if(want&&!gReady(e)){e.ann=false;save();grEv(e.id);return toast("It can be announced once it is READY. Fill in what’s missing first.")}e.ann=want&&gReady(e);
-  const n=gClockSync(e);save();render();grEv(e.id);toast(e.date?`Saved. ${n?n+" clock task"+(n>1?"s":"")+" updated.":"Clock tasks are up to date."}`:"Saved.",()=>{Object.assign(e,JSON.parse(old));gClockSync(e);save();render();grEv(e.id)})};
+  const want=!!f.ann.checked,annNo=want&&!gReady(e);e.ann=want&&gReady(e);
+  const n=gClockSync(e);save();return {e,n,old,annNo}}
+P.grEvSave=f=>{const r=grEvApply(f);if(!r)return;const {e,n,old}=r;render();grEv(e.id);if(r.annNo)return toast("It can be announced once it is READY. Fill in what’s missing first.");toast(e.date?`Saved. ${n?n+" clock task"+(n>1?"s":"")+" updated.":"Clock tasks are up to date."}`:"Saved.",()=>{Object.assign(e,JSON.parse(old));gClockSync(e);save();render();grEv(e.id)})};
 /* 21-Day Clock list */
 function grTkRow(t){const e=gEv(t.gev),s=gTkStat(t),off=GSTEPS[t.gs]?GSTEPS[t.gs][0]:0,dn=gTkDone(t),mine=t.to===tcMe();
   return `<div class="li grtk"><div class="t"><b>${t.nn?'<span class="redc">(no name!)</span> ':""}${esc(GSTEPS[t.gs]?GSTEPS[t.gs][2]:t.t)}</b><small>${gDay(off)} · due ${fmtD(t.due,{weekday:"short",month:"short",day:"numeric"})} · ${esc(e?gEvName(e):"")} · ${t.nn?"owner (until someone is picked)":(()=>{const pp=e&&GSTEPS[t.gs]?(e.r||{})[GSTEPS[t.gs][1]]:"";return gIsN(pp)?`${esc(pp.slice(2))} (reminders go to ${esc(tcName(t.to))})`:esc(tcName(t.to))})()}</small></div><span class="tag ${gStCls(s)}">${s}</span>${e&&gKit(e.id)&&[-18,-14,-10,-7,-5,-3,-1].includes(off)?`<button class="btn sm" data-a="grKitV" data-id="${e.id}" data-d="${off}" title="The words to use">📣</button>`:""}${dn?"":`<button class="btn sm${mine?" blu":""}" data-a="grTkDone" data-id="${t.id}">Done</button>`}</div>`}
@@ -4026,11 +4030,15 @@ function grKitQ(id){const e=gEv(id);if(!e)return;if(!aiOk())return toast("Kickly
   sheet(`<h3 style="font-size:22px">✨ Marketing kit · ${esc(gEvName(e))}</h3><p class="mut sm" style="margin:2px 0 10px">${e.date?fmtD(e.date,{weekday:"short",month:"short",day:"numeric"})+" · ":""}${esc(e.type||"Other")}${ty?` · ${ty[1]} emails · ${ty[2]} texts · ${ty[3]} social posts · in-class: ${esc(ty[4])}`:""}. Answer what you can — Kickly writes the rest.</p>
   <form class="form" data-form="grKitGo" data-id="${e.id}">${GKQ.map(([k0,l,ph,req])=>`<label>${l}${req?' <span class="req">*</span>':""}<textarea name="${k0}" rows="2" placeholder="${esc(ph)}" ${req?"required":""}>${esc(q[k0]||"")}</textarea></label>`).join("")}
   <p class="err" id="grkErr"></p><button class="btn pri" style="width:100%">✨ Write the emails, texts & announcement</button><p class="mut sm" id="grkSt" style="text-align:center;margin:6px 0 0"></p></form>`)}
-P.grKit=d=>grKitQ(d.id);
+P.grKit=d=>{grEv(d.id);setTimeout(()=>{const x=$("#grAbout");if(x)x.scrollIntoView({block:"start"})},60)};
 /* parse the AI's JSON; if a line break was left raw inside a text, escape it and try again */
 const gkFix=j=>{let o="",q=false,esc=false;for(const ch of j){if(q){if(esc){esc=false;o+=ch;continue}if(ch==="\\"){esc=true;o+=ch;continue}if(ch==='"'){q=false;o+=ch;continue}if(ch==="\n"){o+="\\n";continue}if(ch==="\r")continue;if(ch==="\t"){o+=" ";continue}o+=ch}else{if(ch==='"')q=true;o+=ch}}return o};
 const gkJSON=r=>{const tx=(r.content||[]).filter(c=>c.type==="text").map(c=>c.text).join("");const m=tx.match(/\{[\s\S]*\}/);if(!m)throw new Error("no JSON in the reply");try{return JSON.parse(m[0])}catch(e){return JSON.parse(gkFix(m[0]))}};
-P.grKitGo=async f=>{const e=gEv(f.dataset.id);if(!e)return;const q={};GKQ.forEach(([k])=>q[k]=f[k].value.trim().slice(0,1500));if(!q.what)return $("#grkErr").textContent="Please describe the event.";
+P.grKitRun=async d=>{const f=$("#pan form[data-form=grEvSave]");if(!f)return;const r=grEvApply(f);if(!r)return;const e=r.e;render();grEv(e.id);
+  const q=Object.assign({},e.q,{offer:e.offer});if(!q.what){$("#grkErr").textContent="Please fill in “What happens at this event?” first.";const x=$("#pan [name=k_what]");if(x){x.scrollIntoView({block:"center"});x.focus()}return}
+  const b=$("#pan [data-a=grKitRun]");if(b)b.disabled=true;try{await grKitGen(e,q)}finally{const b2=$("#pan [data-a=grKitRun]");if(b2)b2.disabled=false}};
+P.grKitGo=async f=>{const e=gEv(f.dataset.id);if(!e)return;const q={};GKQ.forEach(([k])=>q[k]=f[k].value.trim().slice(0,1500));if(!q.what)return $("#grkErr").textContent="Please describe the event.";return grKitGen(e,q)};
+async function grKitGen(e,q){
   const ty=gType(e.type)||["Other",2,2,3,"Last week","As needed",10],ED=gkDays("e",ty[1]),TD=gkDays("t",ty[2]),PD=gkDays("p",ty[3]),st=m=>{const x=$("#grkSt");if(x)x.textContent=m};$("#grkErr").textContent="";
   const S=SCHL(),ctx=`School: ${S.name||"our martial arts school"}${D.cfg.phone?" · phone "+D.cfg.phone:""}. Event: "${e.title||gEvName(e)}" (${e.type||"event"}) on ${e.date?fmtD(e.date,{weekday:"long",month:"long",day:"numeric",year:"numeric"}):"(date to be set)"}.
 What happens: ${q.what}\nWho it's for: ${q.who||"-"}\nWhat kids build/get: ${q.why||"-"}\nOffer for new families: ${q.offer||"-"}\nTime/place/price/sign-up: ${q.info||"-"}\nMust say / avoid: ${q.note||"-"}`;
