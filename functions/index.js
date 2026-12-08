@@ -191,11 +191,17 @@ const pushTask_ = async (ev) => { await sch();
   const b = ev.data.before && ev.data.before.exists ? ev.data.before.data() : null;
   let t, pt = null; try { t = JSON.parse(a.j); if (b) pt = JSON.parse(b.j); } catch (e) { return; }
   if (!t || !t.to || (pt && pt.to === t.to)) return;
+  if (t.quiet) return; /* Growth 21-Day Clock checkpoints: made in batches of 12, so no push each (the daily task alert covers them) */
+  /* The task's own "by" (the name of the person who made it) is the sender. The doc's "by" is only whoever's app last saved it,
+     which can be someone else (that is how a task Master Woo made showed up as "from Master Buck"). */
+  const from = String(t.by || "").trim() || (a.by ? await nameOf(a.by) : "") || (await sch()).hub;
   let who = [t.to];
   if (t.to === "all") { const q = await db.collection("staff").where("status", "==", "active").get(); who = q.docs.map((d) => d.id); }
-  who = who.filter((u) => u && u !== a.by); if (!who.length) return;
+  who = who.filter((u) => u && u !== a.by && u !== t.bu);
+  if (t.by) { const nm = await Promise.all(who.map((u) => nameOf(u))); who = who.filter((u, i) => nm[i] !== t.by); } /* never tell the maker about their own task */
+  if (!who.length) return;
   const due = t.due ? " · due " + new Date(t.due + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "";
-  await pushTo(who, { title: `New task from ${a.by ? await nameOf(a.by) : "Kickly"}`, body: (t.t || "").slice(0, 160) + due, k: "h:aone" });
+  await pushTo(who, { title: `New task from ${from}`, body: (t.t || "").slice(0, 160) + due, k: "h:aone" });
 };
 exports.pushTask = onDocumentWritten({ document: "stasks/{id}", region: REGION }, (ev) => inTen(null, () => pushTask_(ev)));
 exports.pushTaskT = onDocumentWritten({ document: "schools/{sid}/stasks/{id}", region: REGION }, (ev) => inTen(`schools/${ev.params.sid}/`, () => pushTask_(ev)));

@@ -208,13 +208,13 @@ addEventListener("popstate",e=>{if(OVIGN){OVIGN=false;e.stopImmediatePropagation
 const chPush=()=>{if(innerWidth<=900&&!(history.state&&history.state.chc))history.pushState({chc:1},"","#chat")};
 
 /* ================= navigation ================= */
-const I={videos:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4.5-2.5z"/>',booking:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M9 15l2 2 4-4"/>',fams:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/>',home:'<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>',checkin:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 12l2 2 4-4"/>',people:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14.6c2.6.2 4.4 2 5 5.4"/>',attendance:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',belts:'<path d="M2 10h20v4H2z"/><path d="M10 14l-2 7M14 14l2 7"/>',calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',events:'<path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/>',messages:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',money:'<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',forms:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/>',more:'<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>'};
+const I={growth:'<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',videos:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4.5-2.5z"/>',booking:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M9 15l2 2 4-4"/>',fams:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/>',home:'<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>',checkin:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 12l2 2 4-4"/>',people:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14.6c2.6.2 4.4 2 5 5.4"/>',attendance:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',belts:'<path d="M2 10h20v4H2z"/><path d="M10 14l-2 7M14 14l2 7"/>',calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',events:'<path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/>',messages:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',money:'<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',forms:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/>',more:'<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>'};
 I.memberships='<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2.2"/><path d="M5.8 16.5c.6-1.7 1.8-2.5 3.2-2.5s2.6.8 3.2 2.5M14 10h4M14 13.5h4"/>';I.programs='<path d="M4 6h16M4 12h16M4 18h10"/><circle cx="18" cy="18" r="2"/>';
 I.agreements='<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17c1.2-1.6 2.2-1.6 3 0s1.8 1.6 3-.5"/>';I.timeclock='<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>';I.reports='<path d="M4 20V4M4 20h16"/><path d="M8 15l4-4 3 3 5-6"/>';I.team='<circle cx="12" cy="8" r="3.5"/><path d="M5 20c.9-3.8 3.7-5.8 7-5.8s6.1 2 7 5.8"/><path d="M4 11.5h3M17 11.5h3"/>';I.schedule='<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M7 14h4M7 17h7"/>';I.aone='<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>';I.out='<path d="M15 4h4v16h-4"/><path d="M10 8l-4 4 4 4M6 12h10"/>';
 I.chat='<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 10.5h7M8.5 14h4.5"/>';
 I.schedule='<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8 14h3v3H8z"/>';I.manual='<path d="M4 5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5M8 7h6M8 11h6"/>';
 const ico=k=>`<svg viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>`;
-const VIEWS=[["home","Dashboard"],["checkin","Check-in"],["timeclock","Time Clock"],["people","Students"],["attendance","Attendance"],["belts","Belt Testing"],["videos","Videos"],["calendar","Calendar"],["booking","Booking"],["events","Events"],["aone","Alpha One"],["schedule","Schedule"],["manual","Manual & Kits"],["chat","Team Chat"],["messages","Communication"],["fams","Forms"],["forms","Lead Capture"],["agreements","Agreements"],["memberships","Memberships"],["programs","Programs"],["reports","Reports"],["money","Billing"],["team","Team"],["settings","Settings"],["kadmin","Kickly Admin"],["account","My account"]];
+const VIEWS=[["home","Dashboard"],["checkin","Check-in"],["timeclock","Time Clock"],["people","Students"],["attendance","Attendance"],["belts","Belt Testing"],["videos","Videos"],["calendar","Calendar"],["booking","Booking"],["events","Events"],["aone","Alpha One"],["schedule","Schedule"],["manual","Manual & Kits"],["chat","Team Chat"],["messages","Communication"],["fams","Forms"],["forms","Lead Capture"],["agreements","Agreements"],["memberships","Memberships"],["programs","Programs"],["reports","Reports"],["growth","Growth"],["money","Billing"],["team","Team"],["settings","Settings"],["kadmin","Kickly Admin"],["account","My account"]];
 const TABS=["home","checkin","people","calendar"];
 document.addEventListener("click",e=>{if(e.target.closest("#moreBtn"))$("#more").classList.add("on")});
 $("#more").addEventListener("click",e=>{if(e.target.id==="more"||e.target.closest("a"))$("#more").classList.remove("on")});
@@ -476,7 +476,7 @@ const STUC=new Set(["students","attendance","leads","promotions","appointments",
 const colOkC=c=>{const m=CS.staff;if(!m||isBossRole())return true;const v=vwOf(m);return c==="mail"?v.includes("messages"):!STUC.has(c)||v.some(x=>STUV.includes(x))};
 function vwSync(){if(!CLOUD||!FB||!isBossRole()||window.__vwDone)return;const T=TEAM().filter(m=>m.status==="active"&&m.id&&m.id!==CS.user?.uid);if(!T.length)return;window.__vwDone=1;
   T.forEach(m=>{if(m.role==="owner"||(m.role==="manager"&&CS.staff?.role!=="owner"))return;const v=vwOf(m);if(JSON.stringify(m.vw||null)!==JSON.stringify(v))FB.fs.updateDoc(fdoc("staff",m.id),{vw:v}).catch(e=>console.warn("vw",m.id,e))})}
-const can=v=>{if(v==="account")return !!me();if(v==="kadmin")return !!(CLOUD&&KB&&KB.admin);if(v==="schedule"||v==="manual")v="aone";if(!hasAccounts())return true;const m=me();return !!m&&accOf(m).v.includes(v)};
+const can=v=>{if(v==="account")return !!me();if(v==="growth")return grOk();if(v==="kadmin")return !!(CLOUD&&KB&&KB.admin);if(v==="schedule"||v==="manual")v="aone";if(!hasAccounts())return true;const m=me();return !!m&&accOf(m).v.includes(v)};
 const posBig=["Assistant Manager","General Manager","Master","Head Master"];
 /* Junior Instructors always get the simple staff view */
 const JUNV=["aone","schedule","manual","chat"],isJunior=()=>false;
@@ -493,7 +493,7 @@ const joinLink=m=>location.origin+location.pathname+SQ()+"#join-"+m.token;
 /* only the owner can make someone a manager (also checked by the database) */
 const roleOpts=(sel,owner)=>Object.entries(ROLES).filter(([k])=>owner||(k!=="owner"&&(k!=="manager"||sel==="manager"))).map(([k,r])=>`<option value="${k}" ${k===sel?"selected":""}>${r.l}</option>`).join("");
 function signIn(id){try{localStorage.setItem(ME,id)}catch(e){}}
-const NAVG=[["Daily",["home","checkin","calendar","booking","attendance"]],["Students",["people","belts","videos","events"]],["Team",["aone","schedule","manual","chat"]],["Engage",["messages","fams","forms","agreements"]],["Business",["memberships","programs","reports","money"]],["Admin",["team","settings","kadmin"]]];
+const NAVG=[["Daily",["home","checkin","calendar","booking","attendance"]],["Students",["people","belts","videos","events"]],["Team",["aone","schedule","manual","chat"]],["Engage",["messages","fams","forms","agreements"]],["Business",["growth","memberships","programs","reports","money"]],["Admin",["team","settings","kadmin"]]];
 const NPK=()=>"amaHub.nav."+(meId()||"local");
 const navP=()=>{let p=null;try{p=JSON.parse(localStorage.getItem(NPK())||"null")}catch(e){}return Object.assign({fav:[],hide:[],col:{}},p||{})};
 const navSave=p=>{try{localStorage.setItem(NPK(),JSON.stringify(p))}catch(e){}upPush();buildNav();route()};
@@ -3604,6 +3604,241 @@ P.invCharge=async d=>{const i=INV().find(x=>x.id===d.id),s=byId(i.sid),pm=pmOf(s
   try{const r=await fnCall("payCharge",{email:s.email,sid:s.id,inv:i.id,amount:amt,note:`Invoice #${i.no}`,name:name(s),key:i.id+"_"+Math.round(amt*100)+"_"+(D.pays.filter(p=>p.inv===i.id).length)});closeSheet();toast(r.status==="succeeded"?"Paid! It shows on the invoice in a few seconds.":r.status==="processing"?"Bank payment started — it clears in 3–5 business days.":"Payment status: "+r.status)}
   catch(e){toast(e.message||"The payment didn’t go through.")}};
 P.payBy=d=>{const s=byId(d.id);if(!s)return;s.payBy=d.k;save();render();toast(`${s.first} pays by ${d.k==="ach"?"bank (ACH)":"card"} — ${money(sDue(s))}/mo.`)};
+/* ================= GROWTH (Alpha only) =================
+   Built from "Alpha_2027_Monthly_Goal_Planner.xlsx". Every formula, list and wording follows the workbook.
+   Who: every staff member except Junior Instructors (they never see it). Other schools never get this screen.
+   Data: D.gro (collection "growth") = one settings doc {kind:"cfg"} + one doc per event slot {kind:"ev"}.
+   21-Day Clock steps become real tasks in D.stk (each with gev = event id), so they show on each person's own task list with Done. */
+const GRO=()=>D.gro||(D.gro=[]);
+function grOk(){if(!HOMEL())return false;if(!hasAccounts())return true;const m=me();return !!m&&!accOf(m).jr}
+const GMON=["January","February","March","April","May","June","July","August","September","October","November","December"];
+const GROLES=[["cap","Captain"],["bcap","Backup captain"],["greet","Greeter"],["demo","Demo"],["lc","Lead capture"],["closer","Closer"],["fu","Follow-up caller (24h)"]];
+const GOFFER=[["big","Big value"],["dl","Deadline"],["lim","Limited spots"],["perk","Event-only perk"],["risk","Low risk"]];
+/* sheet "4 21-Day Clock": day, who (role), task */
+const GSTEPS=[[-21,"cap","LOCK: title, date, message, offer 5/5, all names, lead goal. Put it on the calendar + newsletter."],
+  [-18,"cap","Order signs and flyers. Book the booth space / room. Write the email, text and in-class script."],
+  [-14,"cap","1st email + 1st social post. Flyers out. Lobby sign up."],
+  [-10,"demo","In-class announcements start: every class, tell a story (not a schedule). 2nd social post."],
+  [-7,"cap","2nd email + 1st text + 3rd social post. Hand out friend flyers in class."],
+  [-5,"cap","Pace check: sign-ups vs. lead goal. Under 50%? Start Plan B T1 today."],
+  [-3,"cap","Last-call email + 2nd text + 4th social post."],
+  [-1,"cap","Reminder text to everyone signed up. Pack and set up. 5-min role walk-through with the team."],
+  [0,"lc","EVENT: greet every family, capture every name + phone, closer books intros on the spot."],
+  [1,"fu","Call EVERY lead within 24 hours. Enter all leads in Kickly (Growth → Leads)."],
+  [3,"closer","Offer deadline reminder. Fill in the event result (Growth → Events). What broke? What worked?"],
+  [7,"fu","Last-chance message. Unbooked leads → long follow-up list + invite to next event."]];
+const gDay=n=>n===0?"D-day":n<0?"D"+n:"D+"+n;
+/* sheet "1 Goals" + "8 Plan B Playbook" */
+const GCFG0=()=>({id:"g_cfg",kind:"cfg",y:2027,from:today(),now:240,goal:350,drops:2,rb:.48,rs:.5,rc:.5,buf:.25,minEv:3,every:15,
+  types:[["Main",4,3,6,"Every class, last 2 weeks","200+",60],["Booth",2,1,3,"Last week","At the booth",35],["Birthday",2,2,3,"Last 2 weeks","Bring to class",15],["PNO",2,2,3,"Last 2 weeks","Bring to class",15],["Buddy Week",2,2,3,"Every class, 1 week","Buddy passes",25],["Seminar",3,2,4,"Last 2 weeks","100+",20],["Other",2,2,3,"Last week","As needed",10]],
+  pb:[["T1","Leads behind: Day-15 leads under 50% of the goal, a week SHORT, or \"Leads\" is the weakest step.","LEAD BLITZ, same day: (1) Buddy pass in every class this week: each student brings one friend free. (2) Every instructor collects 3 friend names + phone numbers from their classes. (3) Call/text every unbooked lead from the last 90 days. (4) Open slot D: add a pop-up booth or a Buddy Week this weekend. (5) Extra social post + story every day for 5 days.","","Start same day"],
+    ["T2","Booking rate under target (fewer than ~4 of 10 leads book).","Call within 1 hour, not 24. Two-touch rule: call + text the same day, call again the next day. At events, the closer books the intro before the family leaves. Practice the booking call (role-play) at the Monday meeting.","","This week"],
+    ["T3","Show-up rate under target (fewer than half of booked intros come).","Confirmation text 24h before + 2h before. Personal call the day before (\"Coach ___ is excited to meet Leo\"). Rebook every no-show within 24h. Offer 2 time choices, never \"when works for you?\".","","Next intro"],
+    ["T4","Close rate under target (fewer than half of intros enroll).","Role-play the intro + offer at the Monday meeting. A leader watches the next 3 intros and coaches after (does not take over). Re-check the offer: all 5? Add an enroll-today perk with a real deadline.","","Within 7 days"],
+    ["T5","An event missed its lead goal.","Scorecard review within 48h: which step broke (message, offer, touches, lead capture, follow-up)? Write the fix into the next event's D-21 lock. Run its follow-up calls anyway: every lead, 24h.","Captain","Within 48h"],
+    ["T6","A 21-Day Clock task is OVERDUE.","The named person finishes it within 24h. 2+ overdue on one event → the leader meets the captain that day and coaches (does not take over). If the event cannot catch up, cut scope, not touches.","Leader","Within 24h"],
+    ["T7","Event is LATE: lock date passed and still missing names, message, offer or date.","Do not announce until it is locked. Assign the missing names at the next Monday meeting at the latest. If it can't be locked within 3 days, move it and use slot D.","Leader","Within 3 days"],
+    ["T8","More than the expected drops in a month.","Call every student absent 2 weeks. Parent check-in on goals + belt progress. Review: which class, which instructor, which reason? (Retention protects the 350.)","","This week"],
+    ["T9","A month ends below the enroll goal.","Automatic: the shortfall is added to next month's goal (Monthly Scorecard). Open slot D next month. Raise next month's event lead goals to cover the new lead target.","Owner","First Monday"],
+    ["T10","Two months in a row below goal.","Owner-level review: bigger offer, a new lead channel (school, partner business, seminar), more booths. Re-check the rates in Settings and reset if reality is different.","Owner","Within 7 days"],
+    ["T11","A lead was not called within 24h (\"CALL NOW\").","Call today before anything else. Look at why at the Monday meeting (who was the follow-up caller? was the lead entered the same day?).","Follow-up caller","Today"]]});
+/* sheet "3 Event Plan": Jan–Jun main events are the workbook ideas; Jul–Dec are suggestions */
+const GMAIN=["New Year, New Goals Kickoff","Bring-a-Friend Month","Spring Break Camp","Bully-Proof Kids Night","Mom and Me Class","Summer Camp Launch","Summer Ninja Games Day","Back-to-School Confidence Night","Buddy Week: Back-to-School Friends","Halloween Monster Kick-a-thon","Gratitude Week + Black Friday","Holiday Party + Winter Camp"];
+const GSLOT={A:"Main",B:"Event 2",C:"Event 3",D:"Safety slot"};
+function grSeed(){if(!grOk()||GRO().some(x=>x.kind==="cfg"))return;const c=GCFG0();GRO().push(c);
+  for(let m=1;m<=12;m++)[["A",GMAIN[m-1],"Main"],["B","","Booth"],["C","Parents' Night Out","PNO"],["D","",""]].forEach(([s,t,ty])=>GRO().push({id:`g${c.y}_${pad(m)}-${s}`,kind:"ev",y:c.y,mo:m,slot:s,title:t,type:ty,date:"",r:{},msg:"",offer:"",oc:{},goal:"",ann:false}));
+  save()}
+const gCfg=()=>GRO().find(x=>x.kind==="cfg")||GCFG0();
+const gEvs=()=>GRO().filter(x=>x.kind==="ev"&&x.y===gCfg().y).sort((a,b)=>a.mo-b.mo||a.slot.localeCompare(b.slot));
+const gEv=id=>GRO().find(x=>x.kind==="ev"&&x.id===id);
+const gCode=e=>pad(e.mo)+"-"+e.slot;
+const gEvName=e=>e.title||(GSLOT[e.slot]+" · "+GMON[e.mo-1]);
+const gType=t=>gCfg().types.find(x=>x[0]===t);
+/* "1 Goals" calculated block */
+function gMath(c=gCfg()){const need=c.goal-c.now,lose=c.drops*12,newY=need+lose,enr=Math.ceil(newY/12),shw=Math.ceil(enr/c.rc),bk=Math.ceil(shw/c.rs),lm=Math.ceil(bk/c.rb),lt=Math.ceil(lm*(1+c.buf));
+  return {need,lose,newY,enr,shw,bk,lm,lt,wk:Math.ceil(lt*12/52),d15:Math.ceil(lt/2),ye:c.now+enr*12-lose}}
+/* lead target for any enroll goal: ROUNDUP(goal ÷ (booking × show × close) × (1 + buffer)) */
+const gLT=(g,c=gCfg())=>Math.ceil(g/(c.rb*c.rs*c.rc)*(1+c.buf)-1e-9);
+const gGoal=e=>e.goal!==""&&e.goal!=null?+e.goal:(e.type&&gType(e.type)?+gType(e.type)[6]:0);
+const gLock=e=>e.date?addDays(e.date,-21):"";
+/* event status (column AD/AE) */
+function gMissing(e){const m=[];if(!e.title)m.push("title");if(!e.date)m.push("date");GROLES.forEach(([k,l])=>{if(!(e.r||{})[k])m.push({cap:"captain",bcap:"backup",greet:"greeter",demo:"demo",lc:"lead capture",closer:"closer",fu:"follow-up caller"}[k])});
+  if(!e.msg)m.push("message");const n=GOFFER.filter(([k])=>(e.oc||{})[k]).length;if(n<5)m.push(`offer ${n}/5`);if(!gGoal(e))m.push("lead goal");return m}
+function gEvStat(e){const t=today(),m=gMissing(e),cap=(e.r||{}).cap;
+  if(!e.date&&!cap)return e.slot==="D"?{k:"opt",l:"— optional (use if month runs short)"}:{k:"np",l:"NOT PLANNED: needs "+m.join(" · ")};
+  if(!m.length)return e.date<t?{k:"done",l:"Done: check result"}:{k:"ready",l:"READY ✓"};
+  if(e.date&&t>=gLock(e))return {k:"late",l:"LATE (lock date passed): needs "+m.join(" · ")};
+  return {k:"miss",l:"Missing: "+m.join(" · ")}}
+const gReady=e=>{const s=gEvStat(e).k;return s==="ready"||s==="done"};
+/* ---- leads: the "5 Lead Log" columns, kept on the normal Kickly lead ---- */
+const gIn=l=>String(l.created||"").slice(0,10);
+const gBk=l=>l.bk||(l.stAt&&l.stAt["Trial Booked"])||(l.trial?gIn(l):"");
+const gShw=l=>l.shw||((tVisits(l).length||(l.stAt&&l.stAt["Trial Done"]))?"Y":"");
+const gEnr=l=>l.status==="Enrolled";
+const gEnrD=l=>gEnr(l)?((l.stAt&&l.stAt.Enrolled)||l.enrD||""):"";
+const gIntro=l=>String(l.trial||"").slice(0,10);
+/* Growth counts leads from the day it was turned on (older leads stay in Students → Leads, no red flags) */
+const gFrom=()=>gCfg().from||"2026-12-08";
+const gLeads=()=>D.L.filter(l=>gIn(l)&&gIn(l)>=gFrom());
+const gC1=l=>l.call1||(l.status&&!["New Lead","Lost"].includes(l.status)?((l.stAt&&Object.values(l.stAt).sort()[0])||gIn(l)):"");
+/* column I */
+function gCall24(l){const a=gIn(l),c1=gC1(l);if(!a)return "";if(!c1)return daysAgo(a)>1?"MISSED: call now":"Call today";return (parseD(c1)-parseD(a))/864e5<=1?"on time":"Late call"}
+/* column Q */
+function gStat(l){const a=gIn(l),t=today();if(!a)return "";if(gEnr(l))return "ENROLLED";if(l.status==="Lost")return "Closed (lost)";
+  if(!gC1(l))return daysAgo(a)>1?"CALL NOW (24h missed)":"CALL TODAY";
+  const fu=l.fu&&l.fu<=t;
+  if(!gBk(l))return fu?"FOLLOW-UP DUE":"Called, not booked yet";
+  const s=gShw(l);if(s==="N")return "NO-SHOW: rebook in 24h";
+  if(s==="Y")return fu?"FOLLOW-UP DUE":"Showed: close + set follow-up";
+  const k=gIntro(l);return k&&k<t?"Mark showed Y/N":"Intro booked"}
+const gStCls=s=>/^CALL NOW|^NO-SHOW|^LATE|OVERDUE|MISSED/.test(s)?"r":/^CALL TODAY|FOLLOW-UP DUE|^Mark showed|DUE SOON|^Missing|NOT PLANNED/.test(s)?"a":/ENROLLED|READY|^Done|ON TARGET|HIT/.test(s)?"g":"";
+const GACT=["CALL NOW (24h missed)","NO-SHOW: rebook in 24h","CALL TODAY","FOLLOW-UP DUE","Mark showed Y/N","Showed: close + set follow-up","Called, not booked yet","Intro booked"];
+/* ---- 21-Day Clock → tasks ---- */
+const gOwner=()=>(TEAM().find(m=>m.role==="owner"&&m.status==="active")||{}).id||"local";
+const gTasks=id=>STK().filter(t=>t.gev===id);
+const gTkDone=t=>!!(t.done&&t.done[t.to]);
+function gTkStat(t){if(gTkDone(t))return "Done";const d=t.due,n=today();if(n>d)return "OVERDUE";return daysAgo(d)>=-3?"DUE SOON":"Upcoming"}
+function gClockSync(e){if(!e)return 0;const L=gTasks(e.id);let n=0;
+  if(!e.date){L.filter(t=>!gTkDone(t)).forEach(t=>{const i=STK().indexOf(t);if(i>=0){STK().splice(i,1);n++}});e.made=[];return n}
+  const made=new Set(e.made||[]),nm=gEvName(e);
+  GSTEPS.forEach(([off,role,txt],i)=>{const pp=(e.r||{})[role]||"",to=pp||gOwner(),due=addDays(e.date,off),t=`${pp?"":"(no name!) "}${nm} · ${gDay(off)}: ${txt}`,note=`21-Day Clock · ${nm} (${fmtD(e.date,{month:"short",day:"numeric"})}) · ${GROLES.find(r=>r[0]===role)[1]}${pp?"":" — nobody is assigned yet. Pick a name in Growth → Events."}`;
+    let x=L.find(y=>y.gs===i);
+    if(x){if(gTkDone(x))return;if(x.due!==due||x.to!==to||x.t!==t){x.due=due;x.to=to;x.t=t;x.note=note;x.nn=!pp;n++}return}
+    if(made.has(i))return; /* cleared after it was done: leave it gone */
+    STK().push({id:`g_${e.id}_${i}`,t,to,due,note,by:who(),at:nowTs(),done:{},gev:e.id,gs:i,nn:!pp,quiet:true});made.add(i);n++});
+  e.made=[...made];return n}
+/* ---- screen ---- */
+const GR={tab:"events",mo:0,cf:"open",cw:"me",lf:"todo",q:""};
+const gMoNow=()=>{const y=gCfg().y,t=today(),ty=+t.slice(0,4);return ty<y?1:ty>y?12:+t.slice(5,7)};
+V.growth=()=>{if(!grOk())return ["Growth",'<p class="empty">Growth isn’t available for your account.</p>',""];grSeed();if(!GR.mo)GR.mo=gMoNow();
+  const T=[["events","📅 Events"],["clock","⏱ 21-Day Clock"],["leads","📞 Leads"],["settings","⚙️ Settings"]];
+  const body=GR.tab==="clock"?grClock():GR.tab==="leads"?grLeads():GR.tab==="settings"?grSettings():grEvents();
+  return [`Growth ${gCfg().y}`,`<div class="ptabs" role="tablist">${T.map(([k,l])=>`<button role="tab" data-a="grTab" data-t="${k}" aria-selected="${k===GR.tab}">${l}</button>`).join("")}</div>${body}`,`<button class="btn pri" data-a="grDay">📋 Event-day leads</button>`]};
+P.grTab=d=>{GR.tab=d.t;render();scrollTo(0,0)};
+/* Events: one month at a time, 4 slots */
+function grEvents(){const c=gCfg(),mo=GR.mo,E=gEvs().filter(e=>e.mo===mo),gm=gMath(c),lt=gLT(gm.enr,c);
+  const dated=E.filter(e=>e.date).length,goals=E.reduce((a,e)=>a+(gGoal(e)||0),0),tot=(+c.every||0)+goals,gap=tot-lt,cb=E.filter(e=>e.date&&(e.r||{}).cap&&(e.r||{}).bcap).length,late=E.some(e=>gEvStat(e).k==="late");
+  const st=dated<c.minEv?`NEEDS WORK: only ${dated} event(s) with a date (need ${c.minEv})`:gap<0?`NEEDS WORK: lead goals short by ${-gap} (raise goals or use slot D)`:cb<dated?`NEEDS WORK: ${dated-cb} event(s) without captain + backup`:late?"NEEDS WORK: an event is LATE":"READY ✓";
+  const card=e=>{const s=gEvStat(e),L=D.L.filter(l=>l.gev===e.id),g=gGoal(e),past=e.date&&e.date<today(),T=gTasks(e.id),od=T.filter(t=>gTkStat(t)==="OVERDUE").length;
+    return `<div class="card grev" data-a="grEv" data-id="${e.id}" role="button" tabindex="0"><div class="grevh"><span class="grslot">${e.slot} · ${GSLOT[e.slot]}</span>${e.type?`<span class="tag">${esc(e.type)}</span>`:""}${e.ann?'<span class="tag g">📣 Announced</span>':""}</div>
+      <b class="grevt">${esc(e.title||"(no title yet)")}</b>
+      <small class="mut">${e.date?`${fmtD(e.date,{weekday:"short",month:"short",day:"numeric"})} · lock by ${fmtD(gLock(e))}`:"No date yet"}${g?` · lead goal ${g}`:""}${e.r&&e.r.cap?` · Captain ${esc(tcName(e.r.cap))}`:""}</small>
+      <div class="grst ${s.k}">${esc(s.l)}</div>
+      ${e.date?`<small class="mut">Leads ${L.length} · booked ${L.filter(gBk).length} · showed ${L.filter(l=>gShw(l)==="Y").length} · enrolled ${L.filter(gEnr).length}${od?` · <b class="redc">${od} clock task${od>1?"s":""} overdue</b>`:""}</small>`:""}
+      ${past&&g?`<div class="grres ${L.length>=g?"hit":"miss"}">${L.length>=g?`HIT lead goal (${L.length} vs ${g})`:`MISSED by ${g-L.length} leads → scorecard review in 48h`}</div>`:""}</div>`};
+  return `<div class="grmo">${GMON.map((m,i)=>`<button data-a="grMo" data-m="${i+1}" aria-pressed="${i+1===mo}">${m.slice(0,3)}</button>`).join("")}</div>
+  <div class="card grsum"><div><b>${GMON[mo-1]}</b><small class="mut">${dated} of ${c.minEv}+ events dated · planned leads ${tot} (everyday ${+c.every||0} + events ${goals}) vs target ${lt}</small></div><span class="grst ${st.startsWith("READY")?"ready":"miss"}">${esc(st)}</span></div>
+  <div class="grevs">${E.map(card).join("")}</div>
+  <p class="mut sm">Give an event a date and Kickly makes its 12 checkpoint tasks (D-21 → D+7) for the right people. Change the date or a name and the tasks move with it.</p>`}
+P.grMo=d=>{GR.mo=+d.m;render()};
+function grEv(id){const e=gEv(id);if(!e)return;const r=e.r||{},T=TEAM().filter(m=>m.status==="active"),ty=gType(e.type),s=gEvStat(e),ok=gReady(e);
+  const ppl=k=>`<select name="r_${k}"><option value="">— pick —</option>${T.map(m=>`<option value="${m.id}" ${r[k]===m.id?"selected":""}>${esc(m.name||m.email)}</option>`).join("")}</select>`;
+  panel(`<div class="ch"><h2>${e.slot} · ${GMON[e.mo-1]}</h2><button class="btn sm" data-close>Close</button></div>
+  <div class="grst ${s.k}" style="margin-bottom:10px">${esc(s.l)}</div>
+  <form class="form" data-form="grEvSave" data-id="${e.id}">
+    <label>Event title<input name="title" value="${esc(e.title)}" placeholder="${esc(GSLOT[e.slot])}"></label>
+    <div class="two"><label>Type<select name="type"><option value="">—</option>${gCfg().types.map(t=>`<option ${t[0]===e.type?"selected":""}>${esc(t[0])}</option>`).join("")}</select></label><label>Event date<input name="date" type="date" value="${esc(e.date)}"></label></div>
+    ${e.date?`<p class="mut sm" style="margin:-4px 0 0">Lock by (D-21): <b>${fmtD(gLock(e),{weekday:"short",month:"short",day:"numeric"})}</b></p>`:""}
+    ${ty?`<p class="mut sm" style="margin:0">Minimum touches: ${ty[1]} emails · ${ty[2]} texts · ${ty[3]} posts · in-class: ${esc(ty[4])} · flyers: ${esc(ty[5])}</p>`:""}
+    <h3 class="grh">One name per job</h3><div class="two">${GROLES.map(([k,l])=>`<label>${l}${ppl(k)}</label>`).join("")}</div>
+    <label>Message <span class="mut sm">"[Event] helps kids build ___ so they can ___"</span><textarea name="msg" rows="2">${esc(e.msg)}</textarea></label>
+    <label>Offer details<textarea name="offer" rows="2" placeholder="e.g. Friends come free + 1-month Beginner Package; 10 spots; ends at the event">${esc(e.offer)}</textarea></label>
+    <div><span style="font-size:14px;font-weight:600">Offer check</span><div class="grchk">${GOFFER.map(([k,l])=>`<label class="chk"><input type="checkbox" name="o_${k}" ${(e.oc||{})[k]?"checked":""}> ${l}</label>`).join("")}</div></div>
+    <label>Lead goal<input name="goal" type="number" min="0" inputmode="numeric" value="${e.goal===""||e.goal==null?"":esc(e.goal)}" placeholder="${ty?ty[6]+" (default for "+esc(e.type)+")":"0"}"></label>
+    <label class="chk"><input type="checkbox" name="ann" ${e.ann?"checked":""} ${ok||e.ann?"":"disabled"}> 📣 Announced ${ok?"":'<small class="mut">— only once it is READY</small>'}</label>
+    <button class="btn pri" style="width:100%">Save</button></form>
+  ${e.date?`<h3 class="grh">21-Day Clock</h3><div class="list">${gTasks(e.id).sort((a,b)=>a.gs-b.gs).map(grTkRow).join("")}</div>`:""}`)}
+P.grEv=d=>grEv(d.id);
+P.grEvSave=f=>{const e=gEv(f.dataset.id);if(!e)return;const old=JSON.stringify(e),v=k=>f[k].value.trim();
+  e.title=v("title");e.type=f.type.value;e.date=f.date.value;e.msg=v("msg");e.offer=v("offer");e.goal=f.goal.value===""?"":Math.max(0,+f.goal.value||0);
+  e.r={};GROLES.forEach(([k])=>{if(f["r_"+k].value)e.r[k]=f["r_"+k].value});e.oc={};GOFFER.forEach(([k])=>{if(f["o_"+k].checked)e.oc[k]=true});
+  const want=!!f.ann.checked;if(want&&!gReady(e)){e.ann=false;save();grEv(e.id);return toast("It can be announced once it is READY. Fill in what’s missing first.")}e.ann=want&&gReady(e);
+  const n=gClockSync(e);save();render();grEv(e.id);toast(e.date?`Saved. ${n?n+" clock task"+(n>1?"s":"")+" updated.":"Clock tasks are up to date."}`:"Saved.",()=>{Object.assign(e,JSON.parse(old));gClockSync(e);save();render();grEv(e.id)})};
+/* 21-Day Clock list */
+function grTkRow(t){const e=gEv(t.gev),s=gTkStat(t),off=GSTEPS[t.gs]?GSTEPS[t.gs][0]:0,dn=gTkDone(t),mine=t.to===tcMe();
+  return `<div class="li grtk"><div class="t"><b>${t.nn?'<span class="redc">(no name!)</span> ':""}${esc(GSTEPS[t.gs]?GSTEPS[t.gs][2]:t.t)}</b><small>${gDay(off)} · due ${fmtD(t.due,{weekday:"short",month:"short",day:"numeric"})} · ${esc(e?gEvName(e):"")} · ${t.nn?"owner (until someone is picked)":esc(tcName(t.to))}</small></div><span class="tag ${gStCls(s)}">${s}</span>${dn?"":`<button class="btn sm${mine?" blu":""}" data-a="grTkDone" data-id="${t.id}">Done</button>`}</div>`}
+function grClock(){const me0=tcMe(),L=STK().filter(t=>t.gev&&gEv(t.gev)&&(GR.cw==="all"||t.to===me0)).filter(t=>{const s=gTkStat(t);return GR.cf==="all"?true:GR.cf==="od"?s==="OVERDUE":GR.cf==="soon"?s==="DUE SOON":s!=="Done"}).sort((a,b)=>a.due.localeCompare(b.due)||a.gs-b.gs);
+  const all=STK().filter(t=>t.gev&&gEv(t.gev)),od=all.filter(t=>gTkStat(t)==="OVERDUE").length,nn=all.filter(t=>t.nn&&!gTkDone(t)).length;
+  const seg=(k,o)=>`<div class="seg">${o.map(([v,l])=>`<button data-a="grCf" data-k="${k}" data-v="${v}" aria-pressed="${GR[k]===v}">${l}</button>`).join("")}</div>`;
+  return `<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px">${seg("cw",[["me","Mine"],["all","Everyone"]])}${seg("cf",[["open","Open"],["od","OVERDUE"],["soon","DUE SOON"],["all","All"]])}</div>
+  ${od||nn?`<div class="card" style="border-color:#f3c0c0;padding:10px 14px;margin-bottom:10px">${od?`<b class="redc">${od} task${od>1?"s":""} OVERDUE</b> — finish within 24h (Plan B T6). `:""}${nn?`<b class="redc">${nn} task${nn>1?"s have":" has"} no name</b> — pick the person in the event.`:""}</div>`:""}
+  ${L.length?`<div class="card" style="padding:4px 12px"><div class="list">${L.map(grTkRow).join("")}</div></div>`:`<p class="empty">${GR.cw==="me"?"No checkpoint tasks for you here.":"Nothing here."} Tasks appear when an event gets a date.</p>`}`}
+P.grCf=d=>{GR[d.k]=d.v;render()};
+P.grTkDone=d=>{const t=STK().find(x=>x.id===d.id);if(!t)return;(t.done||(t.done={}))[t.to]=nowTs();save();render();const pe=$("#ov").classList.contains("on")&&$("#pan").querySelector("form[data-form=grEvSave]");if(pe)grEv(pe.dataset.id);toast("Done ✓",()=>{delete t.done[t.to];save();render()})};
+/* Leads */
+function grSrcOpts(sel){const t=today(),E=gEvs().filter(e=>e.date&&Math.abs(daysAgo(e.date))<=45).sort((a,b)=>a.date.localeCompare(b.date));
+  return `${E.length?`<optgroup label="Events">${E.map(e=>`<option value="ev:${e.id}" ${sel==="ev:"+e.id?"selected":""}>${esc(gEvName(e))} (${fmtD(e.date)})</option>`).join("")}</optgroup>`:""}<optgroup label="Everyday">${SRC().filter(s=>s!=="Event").map(s=>`<option value="${esc(s)}" ${sel===s?"selected":""}>${esc(s)}</option>`).join("")}</optgroup>`}
+const gLName=l=>l.nochild?(l.parent||"Lead"):[l.first,l.last].filter(Boolean).join(" ")||l.parent||"Lead";
+function grLeads(){const t=today(),pr=s=>{const i=GACT.indexOf(s);return i<0?99:i},q=GR.q.toLowerCase();
+  let L=(GR.lf==="all"?D.L.filter(l=>gIn(l)):gLeads()).map(l=>({l,s:gStat(l)}));
+  if(GR.lf==="todo")L=L.filter(x=>["CALL NOW (24h missed)","NO-SHOW: rebook in 24h","CALL TODAY","FOLLOW-UP DUE","Mark showed Y/N"].includes(x.s));
+  else if(GR.lf==="open")L=L.filter(x=>x.s!=="ENROLLED"&&x.s!=="Closed (lost)");
+  if(q)L=L.filter(x=>[gLName(x.l),x.l.parent,x.l.phone,x.l.first,x.l.last].join(" ").toLowerCase().includes(q));
+  L.sort((a,b)=>pr(a.s)-pr(b.s)||gIn(b.l).localeCompare(gIn(a.l)));
+  const cnt=k=>gLeads().filter(l=>gStat(l).startsWith(k)).length;
+  const flags=[["CALL NOW","Not called in 24h"],["NO-SHOW","No-shows to rebook"],["FOLLOW-UP DUE","Follow-ups due"],["Mark showed","Intros to mark showed"],["CALL TODAY","Call today"]].map(([k,l])=>[l,cnt(k),k]).filter(x=>x[1]);
+  return `<form class="card grq" data-form="grQuick"><b>➕ Quick add</b><div class="grqf"><input name="n" placeholder="Parent name" autocomplete="off" required><input name="p" type="tel" inputmode="tel" placeholder="Phone" required><select name="s">${grSrcOpts("")}</select><button class="btn pri">Add</button></div><p class="err" id="grqErr"></p></form>
+  ${flags.length?`<div class="grflags">${flags.map(([l,n,k])=>`<span class="tag ${gStCls(k)}">${n} · ${l}</span>`).join("")}</div>`:""}
+  <div class="row" style="gap:8px;flex-wrap:wrap;margin:10px 0"><div class="seg">${[["todo","To do"],["open","Open"],["all","All"]].map(([v,l])=>`<button data-a="grLf" data-v="${v}" aria-pressed="${GR.lf===v}">${l}</button>`).join("")}</div><small class="mut">${GR.lf==="all"?"Every lead in Kickly":`Leads since ${fmtD(gFrom())} (when Growth started)`}</small><input class="inp sp" data-in="grQ" value="${esc(GR.q)}" placeholder="Search name or phone" style="max-width:240px"></div>
+  ${L.length?`<div class="card" style="padding:4px 12px"><div class="list" id="grLL">${L.slice(0,300).map(({l,s})=>{const e=l.gev&&gEv(l.gev);return `<div class="li rowb" data-a="grLead" data-id="${l.id}" tabindex="0"><div class="t"><b>${esc(gLName(l))}</b><small>${esc(l.phone||"")} · in ${fmtD(gIn(l))} · ${esc(e?gEvName(e):l.source||"")}${l.age?" · age "+esc(l.age):""}</small></div><span class="tag ${gStCls(s)}">${esc(s)}</span></div>`}).join("")}</div></div>`:`<p class="empty">${GR.lf==="todo"?"Nothing to do right now. 🎉":"No leads here."}</p>`}`}
+P.grLf=d=>{GR.lf=d.v;render()};
+IN.grQ=t=>{GR.q=t.value;const p=t.selectionStart;render();const x=document.querySelector('[data-in="grQ"]');if(x){x.focus();try{x.setSelectionRange(p,p)}catch(e){}}};
+function grNewLead(n,p,s){const phone=normPhone(p);if(!n)return "Please type the parent’s name.";if(!phone)return "Please enter a 10-digit phone number.";
+  const ev=s.startsWith("ev:")?gEv(s.slice(3)):null,l={id:uid("l"),first:n,last:"",parent:n,nochild:true,phone,email:"",source:ev?"Event":s,status:"New Lead",created:today(),tb:tcMe()};if(ev)l.gev=ev.id;D.L.unshift(l);save();return l}
+P.grQuick=f=>{const r=grNewLead(f.n.value.trim(),f.p.value.trim(),f.s.value);if(typeof r==="string"){$("#grqErr").textContent=r;return}render();toast(`${r.parent} added. Call within 24h.`,()=>{D.L.splice(D.L.indexOf(r),1);save();render()})};
+/* event-day mode: 3 fields, one tap, stays open for the next family */
+P.grDay=()=>{grSeed();const t=today(),E=gEvs().filter(e=>e.date&&Math.abs(daysAgo(e.date))<=2),sel=E.length?"ev:"+E[0].id:"Walk-in";
+  sheet(`<h3 style="font-size:22px">📋 Event-day leads</h3><p class="mut sm" style="margin:2px 0 10px">Name + phone, tap Add, hand the tablet to the next family.</p>
+  <form class="form" data-form="grDayGo"><label>Parent name<input name="n" autocomplete="off" required style="font-size:20px"></label><label>Phone<input name="p" type="tel" inputmode="tel" required style="font-size:20px"></label><label>Event<select name="s">${grSrcOpts(sel)}</select></label><p class="err" id="grdErr"></p><button class="btn pri" style="width:100%;font-size:19px;padding:14px">Add lead</button></form><p class="mut sm" id="grdN" style="text-align:center;margin:8px 0 0"></p>`);setTimeout(()=>{const x=document.querySelector('[data-form="grDayGo"] [name=n]');if(x)x.focus()},80)};
+P.grDayGo=f=>{const r=grNewLead(f.n.value.trim(),f.p.value.trim(),f.s.value);if(typeof r==="string"){$("#grdErr").textContent=r;return}$("#grdErr").textContent="";f.n.value="";f.p.value="";f.n.focus();
+  const ev=r.gev&&gEv(r.gev),n=ev?D.L.filter(l=>l.gev===ev.id).length:0;$("#grdN").textContent=`✓ ${r.parent} added${ev?` · ${n} lead${n>1?"s":""} for ${gEvName(ev)}`:""}`;if(view==="growth")render()};
+/* one lead: the Lead Log row */
+function grLead(id){const l=lead(id);if(!l)return;const s=gStat(l),c24=gCall24(l),T=TEAM().filter(m=>m.status==="active"),ev=l.gev?"ev:"+l.gev:(l.source||"Walk-in"),t=today();
+  panel(`<div class="ch"><h2>${esc(gLName(l))}</h2><button class="btn sm" data-close>Close</button></div>
+  <div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap"><span class="tag ${gStCls(s)}" style="font-size:14px">${esc(s)}</span>${c24?`<span class="tag ${/MISSED|Late/.test(c24)?"r":/on time/.test(c24)?"g":"a"}">24-hour call: ${esc(c24)}</span>`:""}</div>
+  <div class="grbtns">${gC1(l)?"":`<button class="btn pri" data-a="grCall" data-id="${l.id}">📞 Called today</button>`}${gIntro(l)&&gIntro(l)<=t&&!gEnr(l)?`<button class="btn" data-a="grShw" data-id="${l.id}" data-v="Y">✓ Showed</button><button class="btn" data-a="grShw" data-id="${l.id}" data-v="N">✗ No-show</button>`:""}${gEnr(l)?"":`<button class="btn" data-a="enroll" data-id="${l.id}">🎉 Enroll</button>`}<a class="btn" href="tel:${esc((l.phone||"").replace(/\D/g,""))}">☎ Call</a></div>
+  <form class="form" data-form="grLeadSave" data-id="${l.id}">
+    <div class="two"><label>Parent name<input name="parent" value="${esc(l.parent||"")}"></label><label>Phone<input name="phone" type="tel" value="${esc(l.phone||"")}"></label></div>
+    <div class="two"><label>Child name<input name="child" value="${esc(l.nochild?"":[l.first,l.last].filter(Boolean).join(" "))}"></label><label>Child age<input name="age" inputmode="numeric" value="${esc(l.age||"")}"></label></div>
+    <div class="two"><label>Event / source<select name="s">${grSrcOpts(ev)}${l.gev&&!gEvs().some(e=>e.id===l.gev&&e.date&&Math.abs(daysAgo(e.date))<=45)&&gEv(l.gev)?`<option value="ev:${l.gev}" selected>${esc(gEvName(gEv(l.gev)))}</option>`:""}</select></label><label>Taken by<select name="tb"><option value="">—</option>${T.map(m=>`<option value="${m.id}" ${l.tb===m.id?"selected":""}>${esc(m.name||m.email)}</option>`).join("")}</select></label></div>
+    <div class="two"><label>Date in<input name="created" type="date" value="${esc(gIn(l))}"></label><label>1st call date<input name="call1" type="date" value="${esc(l.call1||"")}"></label></div>
+    <div class="two"><label>Intro booked on<input name="bk" type="date" value="${esc(l.bk||(l.stAt&&l.stAt["Trial Booked"])||"")}"></label><label>Intro date<input name="trial" type="date" value="${esc(gIntro(l))}"></label></div>
+    <div class="two"><label>Showed?<select name="shw"><option value="">—</option><option ${gShw(l)==="Y"?"selected":""}>Y</option><option ${gShw(l)==="N"?"selected":""}>N</option></select></label><label>Next follow-up<input name="fu" type="date" value="${esc(l.fu||"")}"></label></div>
+    <p class="mut sm" style="margin:0">Enrolled: <b>${gEnr(l)?"Y · "+fmtD(gEnrD(l)||t):"N"}</b> (tap 🎉 Enroll to make them a student)</p>
+    <label>Notes<textarea name="notes" rows="3">${esc(l.notes||"")}</textarea></label>
+    <p class="err" id="grlErr"></p><button class="btn pri" style="width:100%">Save</button></form>
+  <p style="margin:10px 0 0"><button class="lnk" data-a="grFull" data-id="${l.id}">Open the full lead (waiver, trial check-in, booking link) →</button></p>`)}
+P.grLead=d=>grLead(d.id);
+P.grFull=d=>{closePanel();leadPanel(d.id)};
+P.grCall=d=>{const l=lead(d.id);if(!l)return;l.call1=today();save();render();grLead(l.id);toast("📞 Call logged.",()=>{delete l.call1;save();render();grLead(l.id)})};
+P.grShw=d=>{const l=lead(d.id);if(!l)return;const o=l.shw,os=l.status;l.shw=d.v;if(d.v==="Y"&&["New Lead","Trial Booked"].includes(l.status)){l.status="Trial Done";(l.stAt||(l.stAt={}))["Trial Done"]=today()}save();render();grLead(l.id);toast(d.v==="Y"?"Marked as showed.":"No-show: rebook within 24h with 2 time choices.",()=>{l.shw=o;l.status=os;save();render();grLead(l.id)})};
+P.grLeadSave=f=>{const l=lead(f.dataset.id);if(!l)return;const v=k=>f[k].value.trim(),err=m=>$("#grlErr").textContent=m;const phone=normPhone(v("phone"));if(!phone)return err("Please enter a 10-digit phone number.");
+  const old=JSON.stringify(l);l.parent=v("parent");l.phone=phone;const ch=v("child");if(ch){const [a,...b]=ch.split(/\s+/);l.first=a;l.last=b.join(" ");delete l.nochild}else if(l.nochild){l.first=l.parent}
+  l.age=v("age");const s=f.s.value;if(s.startsWith("ev:")){l.gev=s.slice(3);l.source="Event"}else{delete l.gev;l.source=s}
+  l.tb=f.tb.value;if(f.created.value)l.created=f.created.value;l.call1=f.call1.value;l.bk=f.bk.value;l.shw=f.shw.value;l.fu=f.fu.value;l.notes=v("notes");
+  const tr=f.trial.value;if(tr!==gIntro(l)){l.trial=tr;if(tr&&l.status==="New Lead"){l.status="Trial Booked";(l.stAt||(l.stAt={}))["Trial Booked"]=l.bk||today();if(!l.bk)l.bk=today()}if(tr&&!l.pin)l.pin=newPin()}
+  if(l.shw==="Y"&&["New Lead","Trial Booked"].includes(l.status)){l.status="Trial Done";(l.stAt||(l.stAt={}))["Trial Done"]=today()}
+  ["call1","bk","shw","fu","age","tb"].forEach(k=>{if(!l[k])delete l[k]});save();render();grLead(l.id);toast("Saved.",()=>{Object.keys(l).forEach(k=>delete l[k]);Object.assign(l,JSON.parse(old));save();render();grLead(l.id)})};
+/* Settings: the yellow cells of "1 Goals" */
+function grSettings(){const c=gCfg(),m=gMath(c),pc=x=>Math.round(x*100);
+  const inp=(k,l,o={})=>`<label>${l}<input type="number" data-ch="grCfg" data-k="${k}" ${o.p?'data-p="1"':""} value="${o.p?pc(c[k]):c[k]}" min="0" ${o.p?'max="100"':""} inputmode="decimal"></label>`;
+  return `<div class="grid2"><div class="col"><div class="card form"><div class="ch" style="margin:0"><h2>Goals and assumptions</h2></div>
+    <div class="two"><label>Plan year<input value="${c.y}" readonly></label>${inp("now","Active students today")}</div>
+    <div class="two">${inp("goal","Year-end goal: active students")}${inp("drops","Expected drops per month")}</div>
+    <div class="two">${inp("rb","Lead → intro booked (%)",{p:1})}${inp("rs","Booked → showed up (%)",{p:1})}</div>
+    <div class="two">${inp("rc","Showed → enrolled (%)",{p:1})}${inp("buf","Safety buffer on leads (%)",{p:1})}</div>
+    <div class="two">${inp("minEv","Minimum events per month")}${inp("every","Everyday leads / month (walk-in, web, referral)")}</div></div></div>
+  <div class="col"><div class="card"><div class="ch" style="margin:0"><h2>Calculated</h2></div><dl class="dl grcalc">
+    <dt>Net growth needed this year</dt><dd>${m.need}</dd><dt>Students we expect to lose</dt><dd>${m.lose}</dd><dt>New enrollments needed</dt><dd>${m.newY}</dd>
+    <dt><b>MONTHLY ENROLLMENT GOAL</b></dt><dd><b>${m.enr}</b></dd><dt>Intros that must show up / month</dt><dd>${m.shw}</dd><dt>Intros to book / month</dt><dd>${m.bk}</dd><dt>Leads needed / month (math)</dt><dd>${m.lm}</dd>
+    <dt><b>LEAD TARGET / month (with buffer)</b></dt><dd><b>${m.lt}</b></dd><dt>Weekly lead target</dt><dd>${m.wk}</dd><dt>Day-15 checkpoint: leads by the 15th</dt><dd>${m.d15}</dd><dt>Year-end students if every month hits goal</dt><dd>${m.ye}</dd></dl></div></div></div>
+  <div class="card" style="margin-top:12px;overflow:auto"><div class="ch" style="margin:0"><h2>Event types: minimum touches and default lead goal</h2></div>
+    <table class="tbl grtbl"><thead><tr><th>Type</th><th>Emails</th><th>Texts</th><th>Social posts</th><th>In-class announcements</th><th>Flyers / handouts</th><th>Default lead goal</th></tr></thead><tbody>
+    ${c.types.map((t,i)=>`<tr><td><b>${esc(t[0])}</b></td>${[1,2,3,4,5,6].map(j=>`<td><input class="inp" data-ch="grTy" data-i="${i}" data-j="${j}" value="${esc(t[j])}" ${[1,2,3,6].includes(j)?'type="number" min="0" style="width:70px"':""}></td>`).join("")}</tr>`).join("")}</tbody></table>
+    <p class="mut sm">Main, Booth and Birthday touches come from the LEAD workbook. PNO, Buddy Week, Seminar, Other and all default lead goals are starting guesses: adjust them after a few events.</p></div>`}
+IN.grCfg=t=>{const c=GRO().find(x=>x.kind==="cfg");if(!c)return;let v=+t.value;if(!isFinite(v)||v<0)return;if(t.dataset.p)v=Math.min(100,v)/100;if(t.dataset.k==="y"&&(v<2020||v>2100))return toast("Pick a year like 2027.");c[t.dataset.k]=v;save();render()};
+IN.grTy=t=>{const c=GRO().find(x=>x.kind==="cfg");if(!c)return;const i=+t.dataset.i,j=+t.dataset.j;c.types[i][j]=[1,2,3,6].includes(j)?Math.max(0,+t.value||0):t.value;save();render()};
+
 V.memberships=()=>["Memberships",`<p class="mut sm" style="margin:0 0 12px">What families can sign up for. Changes here also show in Settings, student profiles and the Billing page.</p><div style="max-width:760px">${payCard()}${dpCard()}${listCard("mems")}<div class="card"><div class="ch"><h2>Membership terms</h2></div><textarea data-ch="cfgText" data-k="memNote" placeholder="e.g. All memberships are non-refundable…" aria-label="Membership terms">${esc(D.cfg.memNote||"")}</textarea><small class="mut">Shown under your plans. Saves when you tap outside the box.</small></div></div>`,`<button class="btn pri" data-a="memNew">+ Membership</button>`];
 V.programs=()=>["Programs",`<p class="mut sm" style="margin:0 0 12px">Your class programs. Renaming one updates the schedule, students and attendance everywhere.</p><div style="max-width:760px">${listCard("programs")}<div class="card"><div class="ch"><h2>Staff programs</h2></div><p class="mut sm" style="margin:-4px 0 6px">Turn on for staff-only programs. Their check-ins are recorded but never counted in a class.</p><div class="list">${D.cfg.programs.map((p,i)=>`<label class="li" style="cursor:pointer"><span class="dot" style="background:${p.color}"></span><div class="t"><b>${esc(p.name)}</b></div><input type="checkbox" class="pstf" data-ch="progStaff" data-i="${i}" ${p.staff?"checked":""} aria-label="${esc(p.name)} is a staff program"></label>`).join("")}</div></div></div>`];
 IN.progStaff=t=>{const p=D.cfg.programs[+t.dataset.i];p.staff=t.checked;save();render();toast(p.name+(p.staff?" is now a staff program.":" counts in classes again."))};
@@ -4757,7 +4992,7 @@ P.pubSubmit=async fm=>{const f=formOf(fm.dataset.f),p=fm.dataset.p&&pageOf(fm.da
 /* ================= start ================= */
 /* ================= CLOUD (Firebase) ================= */
 const FBV="10.12.2";
-const CC={S:"students",A:"attendance",L:"leads",E:"events",pays:"payments",promo:"promotions",mail:"mail",media:"media",forms:"forms",pages:"pages",subs:"submissions",appts:"appointments",shifts:"shifts",ao:"aone",aock:"aoneck",stk:"stasks",aop:"aopriv",sch:"sched",tor:"timeoff",evsub:"evsub",mtg:"meetings",pres:"presence",chch:"chatch",inv:"invoices",bcfg:"bookcfg",autos:"autos",pvid:"pvideos",mtpl:"mtemplates",agd:"agenda"};
+const CC={S:"students",A:"attendance",L:"leads",E:"events",pays:"payments",promo:"promotions",mail:"mail",media:"media",forms:"forms",pages:"pages",subs:"submissions",appts:"appointments",shifts:"shifts",ao:"aone",aock:"aoneck",stk:"stasks",aop:"aopriv",sch:"sched",tor:"timeoff",evsub:"evsub",mtg:"meetings",pres:"presence",chch:"chatch",inv:"invoices",bcfg:"bookcfg",autos:"autos",pvid:"pvideos",mtpl:"mtemplates",agd:"agenda",gro:"growth"};
 const CS={user:null,staff:null,ready:false,base:{},unsub:[],timer:0,rt:0,ownerExists:null,creating:false,pw:null,loaded:new Set(),staffDocs:{},invites:{}};
 let FB=null;
 const isBossRole=()=>["owner","manager"].includes(CS.staff?.role);

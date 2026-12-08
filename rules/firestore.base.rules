@@ -470,12 +470,12 @@ service cloud.firestore {
     // Everything else staff work with
     match /{col}/{id} {
       allow read: if isStaff() && colOk(col)
-        && col in ["students", "attendance", "leads", "events", "promotions", "mail", "media", "appointments", "shifts", "aone", "stasks", "agenda", "meetings", "presence", "autos", "mtemplates"];
-      allow delete: if isStaff() && colOk(col) && col in ["students", "attendance", "leads", "events", "promotions", "mail", "media", "appointments", "shifts", "aone", "stasks", "agenda", "meetings", "presence", "autos", "mtemplates"]
+        && col in ["students", "attendance", "leads", "events", "promotions", "mail", "media", "appointments", "shifts", "aone", "stasks", "agenda", "growth", "meetings", "presence", "autos", "mtemplates"];
+      allow delete: if isStaff() && colOk(col) && col in ["students", "attendance", "leads", "events", "promotions", "mail", "media", "appointments", "shifts", "aone", "stasks", "agenda", "growth", "meetings", "presence", "autos", "mtemplates"]
         && (isBoss() || !permOn("delBoss")
             || !(col in ["students", "leads", "events", "promotions", "mail", "media", "appointments", "shifts", "aone", "autos", "mtemplates"]));
       allow create, update: if isStaff() && colOk(col) && okRecord()
-        && col in ["students", "attendance", "leads", "events", "promotions", "mail", "media", "appointments", "shifts", "aone", "stasks", "agenda", "meetings", "presence", "autos", "mtemplates"];
+        && col in ["students", "attendance", "leads", "events", "promotions", "mail", "media", "appointments", "shifts", "aone", "stasks", "agenda", "growth", "meetings", "presence", "autos", "mtemplates"];
     }
   }
 }
