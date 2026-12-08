@@ -3765,7 +3765,9 @@ function grEvents(){const c=gCfg(),mo=GR.mo,E=gEvs().filter(e=>e.mo===mo),gm=gMa
   <div class="grevs">${E.map(card).join("")}<button class="card grev gradd" data-a="grEvAdd">＋ Add an event to ${GMON[mo-1]}</button></div>
   <p class="mut sm">Give an event a date and Kickly makes its 12 checkpoint tasks (D-21 → D+7) for the right people. Change the date or a name and the tasks move with it.</p>`}
 P.grMo=d=>{GR.mo=+d.m;render()};
-function grEv(id){const e=gEv(id);if(!e)return;const r=e.r||{},T=TEAM().filter(m=>m.status==="active"),ty=gType(e.type),s=gEvStat(e),ok=gReady(e);
+/* re-opening the same event (after Save, Done, AI kit) keeps the scroll position instead of jumping to the top */
+function grEv(id){const P0=$("#pan"),sameF=$("#ov").classList.contains("on")&&P0.querySelector('form[data-form=grEvSave][data-id="'+id+'"]'),top=sameF?P0.scrollTop:0;grEv0(id);if(sameF){if(document.activeElement)document.activeElement.blur();P0.scrollTop=top;requestAnimationFrame(()=>{P0.scrollTop=top})}}
+function grEv0(id){const e=gEv(id);if(!e)return;const r=e.r||{},T=TEAM().filter(m=>m.status==="active"),ty=gType(e.type),s=gEvStat(e),ok=gReady(e);
   const ppl=k=>`<input name="r_${k}" list="grStaffL" value="${esc(gPName(r[k]))}" placeholder="Name" autocomplete="off">`;
   panel(`<div class="ch"><h2>${e.slot} · ${GMON[e.mo-1]}</h2><button class="btn sm" data-close>Close</button></div>
   <div class="grst ${s.k}" style="margin-bottom:10px">${esc(s.l)}</div>
