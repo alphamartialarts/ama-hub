@@ -141,6 +141,8 @@ load();
 /* ================= helpers on data ================= */
 const byId=id=>D.S.find(s=>s.id===id);
 const lead=id=>D.L.find(l=>l.id===id);
+/* agreements can belong to a student or to a lead (trial waiver before the first class) */
+const agOwn=id=>byId(id)||lead(id);
 const name=s=>s?s.first+" "+s.last:"(removed)";
 const stat=s=>s.status||"active";
 const ACT=()=>D.S.filter(s=>stat(s)==="active");
@@ -813,7 +815,7 @@ IN.taskDone=t=>{const s=byId(t.dataset.id),x=s.tasks.find(y=>y.id===t.dataset.x)
 P.taskRm=d=>{const s=byId(d.id),i=s.tasks.findIndex(x=>x.id===d.x),[x]=s.tasks.splice(i,1);save();render();toast("Task deleted.",()=>s.tasks.splice(i,0,x))};
 P.agrSend=f=>{const s=byId(f.dataset.id),t=f.t.value;if(!t)return toast("Add agreements in Settings first.");(s.agr||(s.agr=[])).push({id:uid("g"),title:t,sent:today(),signed:""});logH(s,`Agreement sent: ${t}`);save();render();toast("Recorded as sent (prototype).")};
 P.agrSign=d=>{const s=byId(d.id),x=s.agr.find(y=>y.id===d.x);x.signed=today();logH(s,`Agreement signed: ${x.title}`);save();render()};
-P.agrRm=d=>{const s=byId(d.id),i=s.agr.findIndex(y=>y.id===d.x),[x]=s.agr.splice(i,1);agClose();if(x.tok&&!x.signed)signReqDel(x.tok);save();render();toast("Removed.",()=>s.agr.splice(i,0,x))};
+P.agrRm=d=>{const s=agOwn(d.id),i=s.agr.findIndex(y=>y.id===d.x),[x]=s.agr.splice(i,1);agClose();if(x.tok&&!x.signed)signReqDel(x.tok);save();render();toast("Removed.",()=>s.agr.splice(i,0,x))};
 
 /* ================= PEOPLE ================= */
 const PE={tab:"students",f:"active",q:"",open:null,ptab:"overview",keep:false};
@@ -885,7 +887,7 @@ P.saveStudent=f=>{const v=k=>f[k].value.trim(),err=m=>{$("#fErr").textContent=m}
   const id=f.dataset.id;
   if(!id){if(D.S.some(x=>name(x).toLowerCase()===(data.first+" "+data.last).toLowerCase())&&!f.dataset.ok){f.dataset.ok=1;return err("A student with this name already exists. Tap Add again to add anyway.")}
     const s=Object.assign({id:uid("s"),since:data.joined,hist:[{belt:data.belt,date:data.joined}]},data);logH(s,"Profile created");D.S.push(s);
-    if(f.dataset.lead){const l=lead(f.dataset.lead);if(l){l.status="Enrolled";(l.stAt||(l.stAt={})).Enrolled=today()}}
+    if(f.dataset.lead){const l=lead(f.dataset.lead);if(l){l.status="Enrolled";(l.stAt||(l.stAt={})).Enrolled=today();if((l.agr||[]).length&&!id){const s2=D.S[D.S.length-1];if(s2){s2.agr=[...(s2.agr||[]),...l.agr.map(x=>Object.assign({},x))];logH(s2,`Waiver from trial carried over (${l.agr.length})`)}}}}
     save();render();studentPanel(s.id);const sib=D.S.filter(x=>x.phone===phone&&x.id!==s.id).length;
     toast(name(s)+" added."+(sib?" Siblings will check in together.":""),()=>{D.S.splice(D.S.indexOf(s),1);closePanel()});if(f.dataset.lead)setTimeout(()=>enrollNext(s.id),350)}
   else{const s=byId(id),old=JSON.parse(JSON.stringify(s));if(data.belt!==s.belt){s.hist.push({belt:data.belt,date:today()});s.since=today()}
@@ -912,17 +914,23 @@ function tci(id,force){const l=lead(id),t=today(),ts=nowTs().slice(0,16);if(!l)r
   const mins=x=>{const [h,m]=x.split(":").map(Number);return h*60+m},hm=mins(ts.slice(11,16));const c=classesOn(t).filter(c=>/trial/i.test(c.name||"")&&hm>=mins(c.start)-40&&hm<=mins(c.end))[0];
   (l.visits||(l.visits=[])).push({ts,cid:c?c.id:""});if(!l.trial)l.trial=t;if(l.status==="Trial Booked"){l.status="Trial Done";(l.stAt||(l.stAt={}))["Trial Done"]=t}save();return{l,ok:true,n:l.visits.length,c}}
 P.kLead=d=>{kCamStop();K.conf=null;K.done=[Object.assign({lead:true},tci(d.id))];K.step="wel";kRender()};
-function kLeadWel({l,ok,why,n,c}){const e=trialEnd(l),mx=+D.cfg.trialMax||0;const m=ok?`You’re checked in for your trial${c?" at "+t12(c.start):""}.`:why==="day"?"You’re already checked in today.":"Your free trial has ended. Please see the front desk — we’d love to get you signed up!";
+function kLeadWel({l,ok,why,n,c}){const e=trialEnd(l),mx=+D.cfg.trialMax||0;const m=ok?`You’re checked in for your trial${c?" at "+t12(c.start):""}.${l&&!leadSigned(l)?" Before class, please sign the waiver at the front desk.":""}`:why==="day"?"You’re already checked in today.":"Your free trial has ended. Please see the front desk — we’d love to get you signed up!";
   return `<div class="big">${ok?"Welcome":"Hi"}, ${esc(l.first)}!</div><div class="msg">${m}</div>${ok?`<div class="msg">Trial class #${n}${mx?` of ${mx}`:""}${e?` · trial ends ${fmtD(e)}`:""}</div>`:""}`}
-P.leadCheckIn=d=>{const l=lead(d.id),b=trialBlock(l);const r=tci(d.id,true);if(r.why==="day")return toast("Already checked in today.");render();leadPanel(d.id);toast(`${name(l)} checked in for trial #${r.n}.`+(b?" (Trial had ended — checked in anyway.)":""),()=>{l.visits.pop();save();render();leadPanel(d.id)})};
+P.leadCheckIn=d=>{const l=lead(d.id),b=trialBlock(l);if(l&&!leadSigned(l)&&!confirm(`${name(l)} hasn’t signed a waiver yet. Check in anyway?`))return;const r=tci(d.id,true);if(r.why==="day")return toast("Already checked in today.");render();leadPanel(d.id);toast(`${name(l)} checked in for trial #${r.n}.`+(b?" (Trial had ended — checked in anyway.)":""),()=>{l.visits.pop();save();render();leadPanel(d.id)})};
 P.leadVisitRm=d=>{const l=lead(d.id),i=+d.i,[v]=l.visits.splice(i,1);save();render();leadPanel(d.id);toast("Trial visit removed.",()=>{l.visits.splice(i,0,v);save();render();leadPanel(d.id)})};
 function leadPanel(id){const l=lead(id);if(!l)return;
   panel(`<div class="ch"><h2>${esc(name(l))}</h2><button class="btn sm" data-close>Close</button></div>
   <div class="seg" style="width:100%">${L_STAT.map(s=>`<button data-a="leadStat" data-id="${l.id}" data-s="${s}" aria-pressed="${l.status===s}">${s}</button>`).join("")}</div>
   <dl class="dl"><dt>Parent</dt><dd>${esc(l.parent||"—")}</dd><dt>Phone</dt><dd>${esc(l.phone)}${smsDig(l.phone)&&canP("inbox")?` <button class="btn sm ghost" data-a="smsLead" data-id="${l.id}">💬 Text</button>`:""}${l.smsOk?' <span class="tag g">OK to text</span>':""}</dd><dt>Email</dt><dd>${esc(l.email||"—")}</dd>${l.pin?`<dt>Check-in PIN</dt><dd><b style="font-size:18px;letter-spacing:.08em">${esc(l.pin)}</b></dd>`:""}<dt>Source</dt><dd>${esc(l.source)}</dd><dt>Added</dt><dd>${fmtD(l.created,{month:"short",day:"numeric",year:"numeric"})}</dd>${l.trial?`<dt>Trial</dt><dd>${fmtD(l.trial,{weekday:"short",month:"short",day:"numeric"})}${l.trialTime?" · "+t12(l.trialTime):""} ${isNoShow(l)?'<span class="tag r">No-show</span>':showedOn(l,l.trial.slice(0,10))?'<span class="tag g">Showed up</span>':""}</dd>`:""}${trialEnd(l)?`<dt>Trial ends</dt><dd>${fmtD(trialEnd(l),{month:"short",day:"numeric",year:"numeric"})} ${trialBlock(l)==="end"?'<span class="tag r">Ended</span>':""}</dd>`:""}${l.notes?`<dt>Notes</dt><dd style="font-weight:500">${esc(l.notes)}</dd>`:""}</dl>
   ${isNoShow(l)&&TRIAL_ST.includes(l.status)?`<div class="kalert" style="margin:0;color:var(--red);background:var(--rdbg);border-radius:12px;padding:10px 14px;font-size:14px">Didn’t come to the ${fmtD(l.trial)} trial. <button class="lnk" data-a="editLead" data-id="${l.id}">Reschedule</button> or set to Follow Up / Lost.</div>`:""}
+  ${leadWaiverCard(l)}
   <div class="card" style="padding:12px 14px"><div class="ch" style="margin:0"><h2 style="font-size:18px">Trial visits · ${tVisits(l).length}${+D.cfg.trialMax?` of ${D.cfg.trialMax}`:""}</h2><button class="btn sm blu" data-a="leadCheckIn" data-id="${l.id}" ${tVisits(l).some(v=>v.ts.slice(0,10)===today())?"disabled":""}>${tVisits(l).some(v=>v.ts.slice(0,10)===today())?"Checked in ✓":"Check in"}</button></div>${tVisits(l).length?`<div class="list">${tVisits(l).map((v,i)=>`<div class="li"><div class="t"><b>${fmtD(v.ts,{weekday:"short",month:"short",day:"numeric"})}</b><small>${t12(v.ts.slice(11,16))}</small></div><button class="btn sm ghost" data-a="leadVisitRm" data-id="${l.id}" data-i="${i}" aria-label="Remove visit">✕</button></div>`).join("")}</div>`:'<p class="mut sm" style="margin:6px 0 0">No trial classes yet. They can check in at the kiosk by name.</p>'}</div>
-  <div style="display:grid;gap:8px"><button class="btn pri" style="width:100%" data-a="enroll" data-id="${l.id}">Enroll as student</button><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="btn" data-a="editLead" data-id="${l.id}">Edit</button><button class="btn" data-a="bkLeadSend" data-id="${l.id}">📅 Send booking link</button></div></div><p class="mut sm" style="margin:8px 0 0">📝 Agreements and 💳 payment methods go on the student account. Tap <b>Enroll as student</b> — right after, Kickly shows both so you can set them up.</p>`)}
+  <div style="display:grid;gap:8px"><button class="btn pri" style="width:100%" data-a="enroll" data-id="${l.id}">Enroll as student</button><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="btn" data-a="editLead" data-id="${l.id}">Edit</button><button class="btn" data-a="bkLeadSend" data-id="${l.id}">📅 Send booking link</button></div></div><p class="mut sm" style="margin:8px 0 0">💳 Payment methods and the membership agreement go on the student account. Tap <b>Enroll as student</b> — right after, Kickly shows both. Signed waivers move over with them.</p>`)}
+/* trial waiver: must be signed before the first trial class */
+const leadSigned=l=>(l.agr||[]).some(x=>x.signed);
+function leadWaiverCard(l){const A=l.agr||[];return `<div class="card" style="padding:12px 14px${A.length&&!leadSigned(l)||!A.length?";border-color:#f3c0c0":""}"><div class="ch" style="margin:0"><h2 style="font-size:18px">📝 Waiver</h2><button class="btn sm${A.length?"":" pri"}" data-a="leadAgr" data-id="${l.id}">+ Waiver</button></div>
+  ${A.length?`<div class="list">${A.map(x=>`<div class="li rowb" data-a="agOpen" data-id="${l.id}" data-x="${x.id}" tabindex="0"><div class="t"><b>${esc(x.title)}</b><small>${x.signed?`Signed ${fmtD(x.signed)}${x.signer?" by "+esc(x.signer):""}`:x.tok?"Link sent — waiting to be signed":"Not signed yet"}</small></div><span class="tag ${x.signed?"g":"r"}">${x.signed?"✓ Signed":"Not signed"}</span></div>`).join("")}</div>`:'<p class="mut sm" style="margin:6px 0 0">Needs a signed waiver before the first trial class. Tap <b>+ Waiver</b>, then <b>Sign now</b> on this tablet or <b>Send link</b> to the parent.</p>'}</div>`}
+P.leadAgr=d=>{closePanel();AG.back=location.hash.slice(1)||"people";const T=AGT(),w=T.find(x=>/waiver|liab|release/i.test(x.title))||T[0];AG.add={sid:d.id,tpl:w?w.id:""};AG.ed=null;location.hash="agreements";if(view==="agreements")render()};
 function leadForm(l){const n=!l;l=Object.assign({first:"",last:"",parent:"",phone:"",email:"",source:"Walk-in",status:"New Lead",trial:"",notes:""},l||{});
   panel(`<div class="ch"><h2>${n?"New lead":"Edit lead"}</h2><button class="btn sm" data-close>Close</button></div>
   <form class="form" data-form="saveLead" data-id="${l.id||""}" novalidate>
@@ -1502,7 +1510,7 @@ P.agCmd=(d,b,e)=>{e.preventDefault();agRestore();document.execCommand(d.c,false,
 P.agLink=()=>{const u=prompt("Link address (https://…)");if(u&&/^(https?:|mailto:)/i.test(u)){agRestore();document.execCommand("createLink",false,u);agPrev()}};
 IN.agField=t=>{const k=t.value;t.value="";if(!k)return;agRestore();document.execCommand("insertText",false,`{{${k}}}`);agPrev()};
 IN.agEdIn=()=>agPrev();
-function agPrev(){const ed=$("#agEd"),pv=$("#agPv");if(!ed||!pv)return;const s=AG.add?byId(AG.add.sid):null;const sig=(document.querySelector("[name=agSig]:checked")||{}).value||"box";
+function agPrev(){const ed=$("#agEd"),pv=$("#agPv");if(!ed||!pv)return;const s=AG.add?agOwn(AG.add.sid):null;const sig=(document.querySelector("[name=agSig]:checked")||{}).value||"box";
   pv.innerHTML=`<div class="agdoc">${agFill(agClean(ed.innerHTML),s)}${agSigPrev(sig)}</div>`}
 const agSigPrev=sig=>sig==="box"?`<div class="agsigp"><div class="agline"></div><small>Parent / guardian signature</small></div>`:sig==="check"?`<div class="agsigp"><label class="chk"><input type="checkbox" disabled> I have read and agree to the above.</label></div>`:"";
 /* ---- views ---- */
@@ -1534,10 +1542,10 @@ P.agTplSave=()=>{const t=AG.ed,title=$("#agTitle").value.trim();if(!title)return
 P.agTplDel=()=>{const i=AGT().findIndex(x=>x.id===AG.ed.id),[x]=AGT().splice(i,1);agSync();save();AG.ed=null;render();toast("Template deleted. Agreements already sent are kept.",()=>{AGT().splice(i,0,x);agSync();save();render()})};
 /* add agreement */
 P.agNew=d=>{AG.add={sid:d&&d.id||"",tpl:""};AG.ed=null;if(view!=="agreements")location.hash="agreements";else render()};
-function agAddView(){const a=AG.add,s=byId(a.sid),t=AGT().find(x=>x.id===a.tpl);
+function agAddView(){const a=AG.add,s=agOwn(a.sid),t=AGT().find(x=>x.id===a.tpl);
   return ["Add new agreement",`<div class="row" style="margin-bottom:14px"><button class="btn sm" data-a="agBack">‹ Back</button></div><div class="agwrap"><div class="agleft">
   <div class="card"><div class="ch"><h2>Agreement details</h2></div><div class="form">
-  <label><span>Student / family <span class="req">*</span></span><select data-ch="agWho"><option value="">Choose a student…</option>${D.S.filter(x=>stat(x)!=="inactive"||x.id===a.sid).slice().sort((x,y)=>name(x).localeCompare(name(y))).map(x=>`<option value="${x.id}" ${x.id===a.sid?"selected":""}>${esc(name(x))}${x.parent?" — "+esc(x.parent):""}</option>`).join("")}</select></label>
+  <label><span>Student / family <span class="req">*</span></span><select data-ch="agWho"><option value="">Choose a student…</option>${lead(a.sid)?`<option value="${a.sid}" selected>${esc(name(lead(a.sid)))} — trial (lead)</option>`:""}${D.S.filter(x=>stat(x)!=="inactive"||x.id===a.sid).slice().sort((x,y)=>name(x).localeCompare(name(y))).map(x=>`<option value="${x.id}" ${x.id===a.sid?"selected":""}>${esc(name(x))}${x.parent?" — "+esc(x.parent):""}</option>`).join("")}</select></label>
   <label>Agreement template<select data-ch="agTplPick"><option value="">No template</option>${AGT().map(x=>`<option value="${x.id}" ${x.id===a.tpl?"selected":""}>${esc(x.title)}</option>`).join("")}</select></label>
   <label><span>Title <span class="req">*</span></span><input id="agTitle" value="${esc(t?t.title:a.title||"")}" placeholder="e.g. Liability waiver"></label>
   <fieldset class="pchk"><legend>Signature type <span class="req">*</span></legend>${SIGT.map(([k,l])=>`<label class="chk"><input type="radio" name="agSig" value="${k}" ${(t?t.sig:a.sig||"box")===k?"checked":""} data-ch="agEdIn"> ${l}</label>`).join("")}</fieldset></div></div>
@@ -1548,21 +1556,21 @@ function agAddView(){const a=AG.add,s=byId(a.sid),t=AGT().find(x=>x.id===a.tpl);
 const agKeep=()=>{const ed=$("#agEd");if(ed&&AG.add){AG.add.body=ed.innerHTML;AG.add.title=$("#agTitle").value;AG.add.sig=(document.querySelector("[name=agSig]:checked")||{}).value}};
 IN.agWho=t=>{agKeep();AG.add.sid=t.value;render()};
 IN.agTplPick=t=>{AG.add.tpl=t.value;AG.add.body=null;AG.add.title=null;AG.add.sig=null;render()};
-P.agAddSave=d=>{const a=AG.add,s=byId(a.sid);if(!s)return toast("Choose a student first.");const title=$("#agTitle").value.trim();if(!title)return toast("Give the agreement a title.");
+P.agAddSave=d=>{const a=AG.add,s=agOwn(a.sid);if(!s)return toast("Choose a student first.");const title=$("#agTitle").value.trim();if(!title)return toast("Give the agreement a title.");
   const sig=document.querySelector("[name=agSig]:checked").value,body=agFill(agClean($("#agEd").innerHTML),s);if(!body.replace(/<[^>]*>/g,"").trim())return toast("Add some agreement text.");
-  const x={id:uid("g"),title,tplId:a.tpl||"",sig,body,sent:today(),signed:sig==="none"?today():""};(s.agr||(s.agr=[])).push(x);logH(s,`Agreement added: ${title}`);save();AG.add=null;render();
+  const x={id:uid("g"),title,tplId:a.tpl||"",sig,body,sent:today(),signed:sig==="none"?today():""};(s.agr||(s.agr=[])).push(x);if(s.log||!lead(s.id))logH(s,`Agreement added: ${title}`);save();const back=AG.back;AG.add=null;AG.back=null;if(back)location.hash=back;else render();if(back)setTimeout(()=>leadPanel(s.id),200);
   if(d.sign==="1"&&sig!=="none")agSignOpen(s.id,x.id);else if(d.sign==="link"&&sig!=="none")P.agSendLink({id:s.id,x:x.id});else toast(sig==="none"?"Agreement saved (no signature needed).":"Saved as unsigned.")};
 /* ---- view & sign ---- */
 const agOv=()=>{let o=$("#agov");if(!o){o=document.createElement("div");o.id="agov";o.className="agov";o.setAttribute("role","dialog");o.setAttribute("aria-modal","true");document.body.appendChild(o)}return o};
 const agClose=()=>{const o=$("#agov");if(o){o.classList.remove("on");o.innerHTML=""}document.body.classList.remove("printing")};
 P.agClose=agClose;
-P.agOpen=d=>{const s=byId(d.id),x=(s.agr||[]).find(y=>y.id===d.x);if(!x)return;const o=agOv();
+P.agOpen=d=>{const s=agOwn(d.id),x=(s.agr||[]).find(y=>y.id===d.x);if(!x)return;const o=agOv();
   o.innerHTML=`<div class="agpaper"><div class="agtop noprint"><button class="btn sm" data-a="agClose">‹ Close</button><span class="sp"></span>${x.signed?"":`<button class="btn sm" data-a="agSendLink" data-id="${s.id}" data-x="${x.id}">${x.tok?"Signing link":"Send signing link"}</button><button class="btn pri sm" data-a="agSignGo" data-id="${s.id}" data-x="${x.id}">Sign now</button>`}<button class="btn sm" data-a="agPrint">Print / PDF</button><button class="btn sm ghost" data-a="agrRm" data-id="${s.id}" data-x="${x.id}" style="color:var(--red)">Delete</button></div>
   <div class="agdoc">${x.body||`<h2 style="text-align:center">${esc(x.title)}</h2><p class="mut">No text was saved with this older agreement.</p>`}${x.signed?agSigDone(x):agSigPrev(x.sig||"box")}</div>${!x.signed&&x.tok?`<p class="noprint" style="margin:0;padding:0 32px 24px;color:#555;font-size:13px">Signing link sent ${dLong(x.linkAt)} — waiting for the family to sign.</p>`:""}</div>`;o.classList.add("on");o.scrollTop=0};
 const agSigDone=x=>`<div class="agsigp">${x.sigImg?`<img src="${esc(x.sigImg)}" alt="Signature" class="agsigimg">`:x.sig==="check"?`<p>☑ I have read and agree to the above.</p>`:""}<div class="agline"></div><small>Signed${x.via==="link"?" online":""} by <b>${esc(x.signer||"—")}</b> on ${x.signedAt?fmtD(x.signedAt,{month:"long",day:"numeric",year:"numeric"})+" at "+t12(x.signedAt.slice(11,16)):dLong(x.signed)}</small></div>`;
 P.agPrint=()=>{document.body.classList.add("printing");setTimeout(()=>{window.print();setTimeout(()=>document.body.classList.remove("printing"),400)},50)};
 P.agSignGo=d=>agSignOpen(d.id,d.x);
-function agSignOpen(sid,xid){const s=byId(sid),x=s.agr.find(y=>y.id===xid),o=agOv();
+function agSignOpen(sid,xid){const s=agOwn(sid),x=s.agr.find(y=>y.id===xid),o=agOv();
   o.innerHTML=`<div class="agpaper"><div class="agtop"><button class="btn sm" data-a="agClose">Cancel</button><span class="sp"></span><b>Please read and sign</b></div><div class="agdoc">${x.body}</div>
   <form class="agsignf" data-form="agSignSave" data-id="${s.id}" data-x="${x.id}"><label><span>Your full name <span class="req">*</span></span><input name="who" value="${esc(s.parent||"")}" autocomplete="name"></label>
   ${x.sig==="box"?`<div><div class="row" style="justify-content:space-between;margin-bottom:6px"><b style="font-size:14px">Sign below</b><button type="button" class="btn sm ghost" data-a="agPadClear">Clear</button></div><canvas id="agPad" class="agpad" aria-label="Signature pad"></canvas></div>`:""}
@@ -1574,7 +1582,7 @@ function agPad(){const c=$("#agPad"),r=c.getBoundingClientRect(),dpr=devicePixel
   c.addEventListener("pointermove",e=>{if(!on)return;const [x,y]=pt(e);g.beginPath();g.moveTo(lx,ly);g.lineTo(x,y);g.stroke();lx=x;ly=y});
   const up=()=>on=false;c.addEventListener("pointerup",up);c.addEventListener("pointercancel",up)}
 P.agPadClear=()=>{const c=$("#agPad");c.getContext("2d").clearRect(0,0,c.width,c.height);c.dataset.ink=""};
-P.agSignSave=f=>{const s=byId(f.dataset.id),x=s.agr.find(y=>y.id===f.dataset.x),who=f.who.value.trim(),err=m=>$("#agErr").textContent=m;
+P.agSignSave=f=>{const s=agOwn(f.dataset.id),x=s.agr.find(y=>y.id===f.dataset.x),who=f.who.value.trim(),err=m=>$("#agErr").textContent=m;
   if(!who)return err("Please type your full name.");const c=$("#agPad");if(c&&!c.dataset.ink)return err("Please sign in the box.");if(!f.ok.checked)return err("Please check the box to agree.");
   if(c){const o=document.createElement("canvas"),W=480,H=Math.round(W*c.height/c.width);o.width=W;o.height=H;const g=o.getContext("2d");g.drawImage(c,0,0,W,H);x.sigImg=o.toDataURL("image/png")}
   x.signer=who;x.signedAt=nowTs();x.signed=today();if(x.tok)signReqDel(x.tok);logH(s,`Agreement signed: ${x.title} (by ${who})`);save();render();
@@ -1586,7 +1594,7 @@ const SIGN_DAYS=30;
 async function signReqPut(s,x){const t=x.tok||(x.tok=sgTok());x.linkAt=today();const req={title:x.title,body:x.body,sig:x.sig||"box",first:s.first,parent:s.parent||"",exp:addDays(today(),SIGN_DAYS)};
   if(CLOUD){await fbInit();await FB.fs.setDoc(fdoc("signreq",t),{j:JSON.stringify(req),by:CS.user?CS.user.uid:"",at:nowTs()})}else{(D.signreq||(D.signreq={}))[t]=req}save();return t}
 async function signReqDel(t){if(!t)return;try{if(CLOUD){await FB.fs.deleteDoc(fdoc("signreq",t))}else if(D.signreq)delete D.signreq[t]}catch(e){}}
-P.agSendLink=async d=>{const s=byId(d.id),x=(s.agr||[]).find(y=>y.id===d.x);if(!x)return;let t;try{t=await signReqPut(s,x)}catch(e){return toast("Couldn’t make the link. Check your connection and try again.")}
+P.agSendLink=async d=>{const s=agOwn(d.id),x=(s.agr||[]).find(y=>y.id===d.x);if(!x)return;let t;try{t=await signReqPut(s,x)}catch(e){return toast("Couldn’t make the link. Check your connection and try again.")}
   logH(s,`Signing link made: ${x.title}`);save();const url=signUrl(t),msg=`Hi ${s.parent?s.parent.split(" ")[0]:"there"}! Please review and sign “${x.title}” for ${s.first} at ${SCHL().name}: ${url}`;
   const ph=(s.phone||"").replace(/\D/g,"");
   sheet(`<h3 style="font-size:22px">Signing link ready</h3><p class="mut" style="margin:0">Send this link to ${esc(s.parent||"the family")}. They can sign on their phone — no account needed. It works for ${SIGN_DAYS} days.</p>
@@ -1609,10 +1617,10 @@ P.sgSave=async f=>{const who=f.who.value.trim(),err=m=>$("#agErr").textContent=m
   const res={who,img,at:nowTs()},btn=f.querySelector("button.pri");btn.disabled=true;btn.textContent="Saving…";
   try{if(CLOUD)await FB.fs.setDoc(fdoc("signdone",SG.t),{j:JSON.stringify(res),at:res.at});else signApply(SG.t,res)}catch(e){btn.disabled=false;btn.textContent="Sign agreement";return err("Couldn’t save — this link may already be signed. Please try again or call us.")}
   $("#page").innerHTML=`<div class="sgwrap"><div class="sghead"><img src="${esc(LOGO())}" alt=""><b>${esc(SCHL().name)}</b></div><div class="agpaper agdone"><div class="big">✓</div><h2>Thank you, ${esc(who.split(" ")[0])}!</h2><p class="mut">“${esc(SG.req.title)}” is signed. You can close this page.</p></div></div>`;scrollTo(0,0)};
-function signApply(t,res){for(const s of D.S)for(const x of s.agr||[])if(x.tok===t){if(!x.signed){x.signer=res.who;x.sigImg=res.img||"";x.signedAt=res.at;x.signed=res.at.slice(0,10);x.via="link";logH(s,`Agreement signed online: ${x.title} (by ${res.who})`);save();if(!CLOUD&&D.signreq)delete D.signreq[t];return s}return null}return null}
-function signDoneSnap(snap){const todo=snap.docChanges().filter(c=>c.type!=="removed"&&c.doc.exists()).map(c=>[c.doc.id,c.doc.data().j]);if(!todo.length)return;const go=()=>{if(!CS.loaded.has("students"))return setTimeout(go,800);
+function signApply(t,res){for(const s of [...D.S,...D.L])for(const x of s.agr||[])if(x.tok===t){if(!x.signed){x.signer=res.who;x.sigImg=res.img||"";x.signedAt=res.at;x.signed=res.at.slice(0,10);x.via="link";logH(s,`Agreement signed online: ${x.title} (by ${res.who})`);save();if(!CLOUD&&D.signreq)delete D.signreq[t];return s}return null}return null}
+function signDoneSnap(snap){const todo=snap.docChanges().filter(c=>c.type!=="removed"&&c.doc.exists()).map(c=>[c.doc.id,c.doc.data().j]);if(!todo.length)return;const go=()=>{if(!CS.loaded.has("students")||!CS.loaded.has("leads"))return setTimeout(go,800);
   todo.forEach(async([t,j])=>{let r;try{r=JSON.parse(j)}catch(e){return}const s=signApply(t,r);if(s){render();toast(`${name(s)}’s agreement was signed online.`)}
-    if(s||!D.S.some(x=>(x.agr||[]).some(a=>a.tok===t)))try{await FB.fs.deleteDoc(fdoc("signdone",t));await FB.fs.deleteDoc(fdoc("signreq",t))}catch(e){}})};go()}
+    if(s||![...D.S,...D.L].some(x=>(x.agr||[]).some(a=>a.tok===t)))try{await FB.fs.deleteDoc(fdoc("signdone",t));await FB.fs.deleteDoc(fdoc("signreq",t))}catch(e){}})};go()}
 /* ================= KICKSITE IMPORT ================= */
 function csvParse(t){const rows=[];let row=[],f="",q=false;t=t.replace(/^﻿/,"");for(let i=0;i<t.length;i++){const c=t[i];
   if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
