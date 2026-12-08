@@ -236,7 +236,11 @@ const esc = (x) => String(x || "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<
 const shell = (inner) => `<div style="background:#f4f5f7;padding:24px 12px;font-family:Arial,Helvetica,sans-serif"><div style="max-width:600px;margin:0 auto;background:#fff;border-radius:12px;overflow:hidden"><div style="background:#0d0d0f;padding:16px 24px;text-align:center"><img src="${esc(LOGO())}" alt="${esc(SC.name)}" width="56" height="56" style="border-radius:50%;background:#fff"></div><div style="padding:24px;color:#121318;font-size:15px;line-height:1.6">${inner}</div><div style="padding:16px 24px;border-top:1px solid #e4e6eb;color:#646a78;font-size:12px;text-align:center">${esc([SC.name, schFull(), SC.phone, SC.email].filter(Boolean).join(" · "))}</div></div></div>`;
 const btn = (url, label) => `<p style="text-align:center;margin:22px 0"><a href="${url}" style="background:#121318;color:#fff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:bold;display:inline-block">${label}</a></p>`;
 const when = (b) => `<p style="font-size:17px"><b>${dLong(b.date)}</b><br>${t12(b.start)} – ${t12(b.end)}<br><span style="color:#646a78">${esc(SC.name)} · ${esc(schAddr())}</span></p>`;
-async function mailOut(id, to, subject, inner) { if (!to) return; await sch(); await db.doc(`outbox/${id}`).set({ to, replyTo: SC.email, message: { subject, html: shell(inner) }, by: "system", sid: SIDOF(), ...(SIDOF() !== HOME ? { from: `${String(SC.name || "Kickly").replace(/[<>"]/g, "").slice(0, 70)} <no-reply@kickly.pro>` } : {}), at: new Date().toISOString() }); }
+/* att (automatic emails): pictures marked inl show under the message, everything else is attached (download links from Storage) */
+const attOk = (x) => x && typeof x.url === "string" && /^https:\/\/firebasestorage\.googleapis\.com\//.test(x.url);
+const attImgs = (att) => (Array.isArray(att) ? att : []).filter((x) => attOk(x) && x.inl).slice(0, 5).map((x) => `<p style="text-align:center;margin:14px 0"><img src="${esc(x.url)}" alt="${esc(x.n || "")}" style="max-width:100%;height:auto;border-radius:10px"></p>`).join("");
+const attFiles = (att) => (Array.isArray(att) ? att : []).filter((x) => attOk(x) && !x.inl).slice(0, 5).map((x) => ({ filename: String(x.n || "file").slice(0, 120), path: x.url }));
+async function mailOut(id, to, subject, inner, att) { if (!to) return; await sch(); const files = attFiles(att); await db.doc(`outbox/${id}`).set({ to, replyTo: SC.email, message: { subject, html: shell(inner + attImgs(att)), ...(files.length ? { attachments: files } : {}) }, by: "system", sid: SIDOF(), ...(SIDOF() !== HOME ? { from: `${String(SC.name || "Kickly").replace(/[<>"]/g, "").slice(0, 70)} <no-reply@kickly.pro>` } : {}), at: new Date().toISOString() }); }
 async function deskStaff() { const q = await db.collection("staff").where("status", "==", "active").get(); return q.docs.filter((d) => ["owner", "manager", "desk"].includes(d.data().role)).map((d) => d.id); }
 const first = (n) => esc(String(n || "").trim().split(/\s+/)[0] || "there");
 
@@ -310,7 +314,7 @@ const autoInquiry_ = async (ev) => { await sch();
   const val = (pred) => { const q = (f.fields || []).find(pred); return q ? (sub.vals || {})[q.id] || "" : ""; };
   const email = val((q) => q.type === "email"); if (!email) return;
   const v = { first_name: firstName(val((q) => q.type === "name")), parent_name: firstName(val((q) => /parent|guardian/i.test(q.label))) || "there", trial_link: SITE + SQ() + "#bk-trial" };
-  if (await once(`inq_${ev.params.id}`)) await mailOut(`inq_${ev.params.id}`, email, subT(a.sub, v), bodyHTML(a.body, v));
+  if (await once(`inq_${ev.params.id}`)) await mailOut(`inq_${ev.params.id}`, email, subT(a.sub, v), bodyHTML(a.body, v), a.att);
 };
 exports.autoInquiry = onDocumentCreated({ document: "submissions/{id}", region: REGION }, (ev) => inTen(null, () => autoInquiry_(ev)));
 exports.autoInquiryT = onDocumentCreated({ document: "schools/{sid}/submissions/{id}", region: REGION }, (ev) => inTen(`schools/${ev.params.sid}/`, () => autoInquiry_(ev)));
@@ -320,7 +324,7 @@ const autoRun_ = async () => { await sch();
   const autos = {}; (await readCol("autos")).forEach((a) => { if (a && a.id) autos[a.id] = a; });
   const due = (k) => autos[k] && autos[k].on && +autos[k].hour === hour;
   if (!["birthday", "welcome", "promoted", "absent", "trial_after"].some(due)) return;
-  const send = async (k, key, to, v) => { if (!to) return; if (await once(key)) await mailOut(key, to, subT(autos[k].sub, v), bodyHTML(autos[k].body, v)); };
+  const send = async (k, key, to, v) => { if (!to) return; if (await once(key)) await mailOut(key, to, subT(autos[k].sub, v), bodyHTML(autos[k].body, v), autos[k].att); };
   let S = null, belts = {};
   if (["birthday", "welcome", "promoted", "absent"].some(due)) {
     S = (await readCol("students")).filter((s) => s && s.status !== "inactive" && s.email && !/staff|alpha one/i.test(s.prog || ""));

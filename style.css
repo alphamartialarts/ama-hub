@@ -1576,3 +1576,4 @@ td.sced:not(:has(.scs)):not(:has(.scoff)):hover::after{opacity:1}
 .grki{min-width:0}.grki>*{min-width:0}
 .grki input,.grki textarea{width:100%;max-width:100%;box-sizing:border-box;min-width:0}
 .grkih b{min-width:0;overflow-wrap:anywhere}
+.auatt{align-items:center;gap:10px}.auatt img{width:46px;height:46px;object-fit:cover;border-radius:8px;flex:0 0 auto}
