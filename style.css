@@ -1460,3 +1460,4 @@ button.mbt-d[aria-pressed=true]{box-shadow:inset 0 -3px 0 #1a73e8}
 /* first paint, before the app script runs: same look as the loading screen */
 .gpre{position:fixed;inset:0;z-index:50;display:grid;place-content:center;justify-items:center;gap:24px;background:light-dark(#fff,#0d0d0f)}
 .gpre .glogo{margin-top:-8vh}
+.tcard[hidden],.li[hidden],details.lvsum[hidden]{display:none!important}
