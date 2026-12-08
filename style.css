@@ -1465,3 +1465,19 @@ button.mbt-d[aria-pressed=true]{box-shadow:inset 0 -3px 0 #1a73e8}
 .row .btq,.btq{flex:0 0 220px!important;width:220px!important;max-width:100%;min-height:44px;height:44px;font-size:14px;margin-left:8px;border-radius:11px}
 .lvwrap details.lvsum{margin:0 0 10px!important}
 @media(max-width:700px){.row .btq,.btq{flex:1 1 100%!important;width:100%!important;margin-left:0}}
+/* check-in on a tablet held upright (or any narrow screen): one wide column instead of two squeezed ones.
+   Based on width, not orientation: the on-screen keyboard makes an upright tablet look "landscape" and used to flip the layout. */
+@media (max-width:1000px){
+  .kiosk{grid-template-columns:1fr;align-content:start}
+  .kiosk::before{display:none}
+  .khero{display:grid;grid-template-columns:auto 1fr;column-gap:20px;row-gap:6px;align-items:center;text-align:left;padding:clamp(24px,5vw,44px) clamp(20px,5vw,44px) 0}
+  .khero img{width:88px;height:88px;grid-row:span 2}
+  .khero h1{font-size:clamp(30px,6vw,46px);margin:0}
+  .khero p{font-size:16px}
+  .kpad{padding:24px clamp(20px,5vw,44px) 40px;justify-content:flex-start}
+  .kpad>*{width:100%;max-width:640px;margin-inline:auto}
+}
+body.kmode .kpad>*{max-width:640px;width:100%;margin-inline:auto}
+/* kiosk always fills the screen, even if a loading screen's layout was still on */
+body.kmode .page{max-width:none!important;padding:0!important}
+body.kmode .main{background:var(--blk)!important}
