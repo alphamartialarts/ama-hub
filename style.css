@@ -1566,3 +1566,9 @@ td.sced:not(:has(.scs)):not(:has(.scoff)):hover::after{opacity:1}
 .grkp{margin:4px 0 0;padding-left:20px;font-size:14px}
 .grfly{text-align:center}.grfly h1{font-size:56px;line-height:1.05;margin:10px 0}.grfs{font-size:22px!important}.grfd{font-size:20px!important;font-weight:700}
 .grfly ul{list-style:none;padding:0;font-size:22px;line-height:1.6;margin:18px 0}.grfc{font-size:24px!important;font-weight:700;border:3px solid #000;border-radius:14px;padding:14px;display:inline-block}
+.grroles{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px}
+.grroles label{display:grid;gap:4px;min-width:0;margin:0}
+.grroles input{width:100%;min-width:0;box-sizing:border-box;font-size:15px!important;font-weight:400!important;padding:10px 12px!important;height:42px}
+.grroles input::placeholder{font-weight:400}
+.grkbox{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 12px;display:grid;gap:6px}
+.grkbox .card{border:0;padding:0!important;background:transparent}
