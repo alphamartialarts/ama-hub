@@ -692,7 +692,21 @@ const who=()=>me()?.name||"Staff";
 function logH(s,ev){(s.log||(s.log=[])).push({at:nowTs(),by:who(),ev})}
 const dLong=d=>d?fmtD(d,{month:"short",day:"numeric",year:"numeric"}):"—";
 const kv=(rows)=>`<dl class="dl">${rows.filter(r=>r).map(([k,v])=>`<dt>${k}</dt><dd>${v||'<span class="mut" style="font-weight:500">—</span>'}</dd>`).join("")}</dl>`;
-const sibsOf=s=>D.S.filter(x=>x.id!==s.id&&((x.phone&&x.phone===s.phone)||(x.fam&&x.fam===s.fam)));
+/* family: set by hand (s.fam) wins; otherwise students with the same parent phone are grouped */
+const sibsOf=s=>D.S.filter(x=>x.id!==s.id&&(x.fam&&s.fam?x.fam===s.fam:!!(x.phone&&x.phone===s.phone)));
+P.famLink=d=>{const s=byId(d.id);if(!s)return;const sib=new Set([s.id,...sibsOf(s).map(x=>x.id)]);FM.for=s.id;FM.q="";
+  sheet(`<h3 style="font-size:22px">Add to ${esc(s.first)}’s family</h3><p class="mut sm" style="margin:2px 0 8px">Pick a brother or sister. Their families are joined, so they show together on every profile.</p><input class="inp" placeholder="Search students" data-in="famQ" autofocus><div class="list" id="famL" style="margin-top:8px">${famList()}</div>`)};
+const FM={for:null,q:""};
+function famList(){const s=byId(FM.for);if(!s)return "";const sib=new Set([s.id,...sibsOf(s).map(x=>x.id)]),q=FM.q.trim().toLowerCase();
+  const L=D.S.filter(x=>!sib.has(x.id)&&stat(x)!=="inactive"&&(!q||name(x).toLowerCase().includes(q)||(x.parent||"").toLowerCase().includes(q))).sort((a,b)=>name(a).localeCompare(name(b))).slice(0,30);
+  return L.length?L.map(x=>`<div class="li rowb" data-a="famPick" data-id="${x.id}" tabindex="0">${sw(x.belt)}<div class="t"><b>${esc(name(x))}</b><small>${esc([x.parent,x.prog].filter(Boolean).join(" · "))}</small></div><span class="tag b">Add</span></div>`).join(""):'<p class="mut sm" style="padding:8px">No match.</p>'}
+IN.famQ=t=>{FM.q=t.value;const el=$("#famL");if(el)el.innerHTML=famList()};
+P.famPick=d=>{const s=byId(FM.for),x=byId(d.id);if(!s||!x)return;const G=[s,...sibsOf(s),x,...sibsOf(x)],fid=s.fam||x.fam||uid("fa");
+  const before=G.map(y=>[y,y.fam]);G.forEach(y=>{y.fam=fid});logH(s,`Family: added ${name(x)}`);logH(x,`Family: added ${name(s)}`);save();closeSheet();render();
+  toast(`${x.first} is now in ${s.first}’s family.`,()=>{before.forEach(([y,f])=>{if(f)y.fam=f;else delete y.fam});save();render()})};
+P.famOut=d=>{const s=byId(d.id),x=byId(d.x);if(!s||!x)return;if(!confirm(`Take ${name(x)} out of ${s.first}’s family?`))return;
+  const G=[s,...sibsOf(s)],fid=s.fam||uid("fa");G.forEach(y=>{if(y.id!==x.id)y.fam=fid});const old=x.fam;x.fam=uid("fa");logH(s,`Family: removed ${name(x)}`);logH(x,`Family: removed from ${name(s)}’s family`);save();render();
+  toast(`${x.first} is now on their own.`,()=>{x.fam=old||fid;save();render()})};
 const pinned=s=>(s.cmt||[]).filter(c=>c.pin);
 const openTasks=s=>(s.tasks||[]).filter(t=>!t.done).sort((a,b)=>(a.date||"9").localeCompare(b.date||"9"));
 function studentPanel(id){if(!byId(id))return;closePanel();if(PE.open!==id)PE.ptab="overview";PE.open=id;const st={stu:id};
@@ -754,7 +768,7 @@ function profileView(s){const t=PE.ptab||"overview",m=memOf(s),a=attOf(s.id).sli
   if(t==="emails")body=mbStu(s);
   if(t==="contacts")body=`<div class="grid2"><div class="col"><div class="card"><div class="ch"><h2>Guardians</h2><button class="btn sm" data-a="editStudent" data-id="${s.id}">Edit</button></div><h3 class="pmon">Guardian 1</h3>${kv([["Name",esc(s.parent||"")],["Relationship",esc(s.g1rel||"")],["Phone",esc(s.phone)],["Email",esc(s.email||"")]])}<h3 class="pmon">Guardian 2</h3>${kv([["Name",esc(s.g2n||"")],["Relationship",esc(s.g2rel||"")],["Phone",esc(s.g2p||"")],["Email",esc(s.g2e||"")]])}</div></div>
     <div class="col"><div class="card"><div class="ch"><h2>Emergency contacts</h2></div>${kv([["Contact 1",esc([s.e1n,s.e1p].filter(Boolean).join(" · "))],["Contact 2",esc([s.e2n,s.e2p].filter(Boolean).join(" · "))]])}</div>
-    <div class="card"><div class="ch"><h2>Family</h2></div>${sibsOf(s).length?`<div class="list">${sibsOf(s).map(x=>`<div class="li rowb" data-a="openStudent" data-id="${x.id}" tabindex="0">${sw(x.belt)}<div class="t"><b>${esc(name(x))}</b><small>${esc(x.prog)}</small></div></div>`).join("")}</div>`:'<p class="mut sm" style="margin:0">No siblings found. Students with the same parent phone are grouped as a family.</p>'}</div></div></div>`;
+    <div class="card"><div class="ch"><h2>Family</h2><button class="btn sm" data-a="famLink" data-id="${s.id}">+ Add sibling</button></div>${sibsOf(s).length?`<div class="list">${sibsOf(s).map(x=>`<div class="li"><span class="rowb" style="display:flex;gap:10px;align-items:center;flex:1;min-width:0" data-a="openStudent" data-id="${x.id}" tabindex="0">${sw(x.belt)}<span class="t"><b>${esc(name(x))}</b><small>${esc(x.prog)}</small></span></span><button class="btn sm ghost" data-a="famOut" data-id="${s.id}" data-x="${x.id}" title="Take out of this family" aria-label="Take ${esc(x.first)} out of this family">✕</button></div>`).join("")}</div>`:'<p class="mut sm" style="margin:0">No siblings yet. Students with the same parent phone are grouped automatically, or tap + Add sibling.</p>'}</div></div></div>`;
   if(t==="history"){const L=[...(s.log||[]).map((x,i)=>Object.assign({i},x)).reverse(),{at:(s.joined||"")+"T00:00",by:"",ev:"Joined "+SCHL().short},...s.hist.slice(1).map(h=>({at:h.date+"T00:00",by:"",ev:`Promoted to ${bOf(h.belt).name}`}))].filter((x,i,arr)=>!(x.ev.startsWith("Promoted to")&&!x.by&&arr.some(y=>y.by&&y.ev===x.ev))).sort((x,y)=>y.at.localeCompare(x.at)||(y.i??-1)-(x.i??-1));
     body=`<div class="card"><div class="ch"><h2>History</h2></div><div class="list">${L.map(x=>`<div class="li"><div class="t"><b style="font-weight:500">${esc(x.ev)}</b><small>${x.by?esc(x.by)+" · ":""}${fmtD(x.at,{month:"short",day:"numeric",year:"numeric"})}${x.at.slice(11,16)!=="00:00"?" · "+tsTime(x.at):""}</small></div></div>`).join("")}</div></div>`}
   return ["Student",`<button class="pback" data-a="pBack">‹ All students</button>${head}${body}`,`<button class="btn" data-a="pBack">Back</button>`]}
