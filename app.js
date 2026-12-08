@@ -1336,6 +1336,7 @@ function kpCard(lbl,cur,prv,o={}){const f=o.fmt||(x=>x==null?"—":x.toLocaleStr
   return `<div class="kp"><span>${lbl}</span><b>${f(cur)}</b><div>${ch}${prv==null?"":`<small>was ${f(prv)}</small>`}</div>${o.k?`<button class="kpgo" data-a="kpDrill" data-k="${o.k}" aria-label="See who: ${esc(lbl)}" title="See who"></button>`:""}</div>`}
 /* tap a number to see who is behind it */
 P.kpDrill=d=>{const {a,b}=kpRange(RP.per,RP.cmp),inR=x=>x&&x>=a&&x<=b,k=d.k;
+  if(k==="rev")return kpRev(a,b,inR);
   const tri=D.L.filter(l=>inR((l.trial||"").slice(0,10))),shw=l=>["Trial Done","Enrolled"].includes(l.status)||(l.stAt&&l.stAt["Trial Done"])||tVisits(l).length;
   const T={act:"Active students",nw:"New students enrolled",drop:"Cancels / drops",leads:"New leads",trials:"Intro trials booked",showed:"Trials showed up"}[k]||"";
   let S=[],L=[];
@@ -1351,6 +1352,14 @@ P.kpDrill=d=>{const {a,b}=kpRange(RP.per,RP.cmp),inR=x=>x&&x>=a&&x<=b,k=d.k;
   const n=S.length+L.length;
   sheet(`<h3 style="font-size:22px">${T} · ${n}</h3><p class="mut sm" style="margin:0 0 8px">${fmtD(a)} – ${fmtD(b,{month:"short",day:"numeric",year:"numeric"})}</p>${n?`<div class="list">${S.map(sRow).join("")}${L.map(lRow).join("")}</div>`:'<p class="mut">No one in this period.</p>'}<button class="btn" style="width:100%;margin-top:10px" data-sx>Close</button>`)};
 P.kpLead=d=>{closeSheet();leadPanel(d.id)};
+/* Revenue card → what the money came from (owner / revenue permission only) */
+function kpRev(a,b,inR){if(!revOk())return;const ps=D.pays.filter(p=>inR(p.date)).sort((x,y)=>String(y.date).localeCompare(String(x.date))),tot=ps.reduce((x,p)=>x+(+p.amount||0),0);
+  const what=p=>{const i=p.inv&&INV().find(x=>x.id===p.inv);if(i)return invTitle(i);if(p.month){const [y,m]=String(p.month).split("-");return "Tuition · "+(m?new Date(+y,+m-1,1).toLocaleString("en-US",{month:"short",year:"numeric"}):p.month)}return p.note||"Payment"};
+  const kind=p=>{const w=what(p);return /tuition|month|membership/i.test(w)?"Tuition":w.split(",")[0].replace(/\s*×\d+$/,"").trim()||"Other"};
+  const G={};ps.forEach(p=>{const g=kind(p);G[g]=(G[g]||0)+(+p.amount||0)});const gs=Object.entries(G).sort((x,y)=>y[1]-x[1]);
+  const row=p=>{const st=byId(p.sid);return `<div class="li rowb" ${st?`data-a="rOpen" data-id="${st.id}" tabindex="0"`:""}><div class="t"><b>${esc(st?name(st):"Payment")}</b><small>${esc(what(p))} · ${fmtD(p.date)}${p.method?" · "+esc(p.method):""}</small></div><b style="white-space:nowrap">${money(+p.amount||0)}</b></div>`};
+  sheet(`<h3 style="font-size:22px">Revenue · ${money(tot)}</h3><p class="mut sm" style="margin:0 0 8px">${fmtD(a)} – ${fmtD(b,{month:"short",day:"numeric",year:"numeric"})} · ${ps.length} payment${ps.length===1?"":"s"}</p>
+  ${ps.length?`<div class="card" style="padding:10px 14px;margin:0 0 10px">${gs.map(([g,v])=>`<div class="row" style="justify-content:space-between;padding:3px 0"><span>${esc(g)}</span><b>${money(v)}</b></div>`).join("")}</div><div class="list">${ps.map(row).join("")}</div>`:'<p class="mut">No payments in this period.</p>'}<button class="btn" style="width:100%;margin-top:10px" data-sx>Close</button>`)}
 function kpBox(dash){const {a,b,pa,pb}=kpRange(RP.per,RP.cmp),C=kpCalc(a,b),Pv=kpCalc(pa,pb),fr=(x,y)=>`${fmtD(x)} – ${fmtD(y,{month:"short",day:"numeric",year:"numeric"})}`;
   const pl={week:"last week",month:"last month",quarter:"last quarter",half:"previous 6 months",year:"last year"}[RP.per];
   let h=`<div class="card kpwrap"><div class="kphead"><h2>KPIs</h2><div class="kpctl"><div class="seg">${PERS.map(([k,l])=>`<button data-a="kpPer" data-p="${k}" aria-pressed="${RP.per===k}">${l}</button>`).join("")}</div>
@@ -1364,7 +1373,7 @@ function kpBox(dash){const {a,b,pa,pb}=kpRange(RP.per,RP.cmp),C=kpCalc(a,b),Pv=k
       ${kpCard("Intro trials booked",C.trials,Pv.trials,{k:"trials"})}
       ${kpCard("Trials showed up",C.showed,Pv.showed,{k:"showed"})}
       ${kpCard("Show-up rate",C.rate,Pv.rate,{pts:1,fmt:x=>x==null?"—":x+"%",k:"trials"})}
-      ${kpCard("Total gross revenue",C.rev,Pv.rev,{fmt:money})}
+      ${kpCard("Total gross revenue",C.rev,Pv.rev,{fmt:money,k:revOk()?"rev":""})}
     </div><p class="mut sm" style="margin:10px 0 0">Revenue counts payments entered in Kickly. Staff programs aren’t counted as students.</p></div>`;
   if(!revOk())h=h.replace(/\s*<div class="kp"><span>Total gross revenue[\s\S]*?<\/div><\/div>/,"").replace("Revenue counts payments entered in Kickly. ","");
   if(!dash)return h;
@@ -2039,7 +2048,7 @@ P.magEnAll=async(d,el)=>{const L=magKo();if(!L.length)return;if(el){el.disabled=
     toast(`🌐 ${L.length} agenda item${L.length>1?"s":""} now in English.`,()=>{undo.forEach(u=>{u.a.t=u.t;u.a.n=u.n;u.a.o=u.oo;u.a.on=u.on;if(!u.oo){delete u.a.o;delete u.a.on}});save();magRefresh();render()})}
   catch(e){console.warn(e);if(el){el.disabled=false;el.textContent="Translate to English"}toast(e.message||"Couldn’t translate right now.")}};
 P.magTab=d=>{CH.tkTab=d.t;if(CH.mini.open&&!CH.mini.k)chMiniRefresh();render()};
-const magForm=(a,p)=>`<form class="form" data-form="magGo" data-id="${a?a.id:""}"><label>Agenda item<input name="t" maxlength="200" required value="${esc(a?a.t:"")}" placeholder="e.g. January Bring a Friend Day promo"></label><label>Details (optional)<textarea name="n" rows="5" placeholder="Background, numbers, what you want decided…">${esc(a?a.n||"":"")}</textarea></label>${aiOk()?`<button type="button" class="btn sm" style="justify-self:start" data-a="tkEn1">🌐 English</button>`:""}${a&&a.mid?"":`<label>Meeting<select name="mf"><option value="workbook" ${!a||a.mf!=="round"?"selected":""}>📊 Next Weekly Report · 5. New Business</option><option value="round" ${a&&a.mf==="round"?"selected":""}>☀️ Next Today’s Round · Pending / New Issues</option></select></label><label class="tkpv"><input type="checkbox" name="pv" ${p?"checked":""}> 🔒 Only me <small>— not on the meeting until you turn this off</small></label>`}<button class="btn pri" style="width:100%">${a?"Save":"Add to agenda"}</button></form>`;
+const magForm=(a,p,pre)=>`<form class="form" data-form="magGo" data-id="${a?a.id:""}"><label>Agenda item<input name="t" maxlength="200" required value="${esc(a?a.t:pre?pre.t:"")}" placeholder="e.g. January Bring a Friend Day promo"></label><label>Details (optional)<textarea name="n" rows="5" placeholder="Background, numbers, what you want decided…">${esc(a?a.n||"":pre?pre.n:"")}</textarea></label>${aiOk()?`<button type="button" class="btn sm" style="justify-self:start" data-a="tkEn1">🌐 English</button>`:""}${a&&a.mid?"":`<label>Meeting<select name="mf"><option value="workbook" ${!a||a.mf!=="round"?"selected":""}>📊 Next Weekly Report · 5. New Business</option><option value="round" ${a&&a.mf==="round"?"selected":""}>☀️ Next Today’s Round · Pending / New Issues</option></select></label><label class="tkpv"><input type="checkbox" name="pv" ${p?"checked":""}> 🔒 Only me <small>— not on the meeting until you turn this off</small></label>`}<button class="btn pri" style="width:100%">${a?"Save":"Add to agenda"}</button></form>`;
 P.magNew=()=>sheet(`<h3 style="font-size:22px">Add agenda item</h3>${magForm(null,false)}`);
 P.magEdit=d=>{const r=magFind(d.id);if(!r)return;const {a,p}=r,mine=p||magMine(a)||isBoss();if(!mine)return toast("Only whoever added it (or a manager) can change it.");
   sheet(`<h3 style="font-size:22px">${p?"🔒 ":""}Agenda item</h3>${a.mid?`<p class="mut sm" style="margin:2px 0 8px">Already in ${esc(MAGF[a.mf]||"the meeting")} · ${esc(fmtD(a.md,{weekday:"short",month:"short",day:"numeric"}))}. Changes here don’t change the meeting.</p>`:""}${tkOrigBox(a)}${magForm(a,p)}<button class="btn ghost" style="width:100%;margin-top:8px;color:var(--red)" data-a="magDel" data-id="${a.id}">Delete</button>`)};
@@ -3203,7 +3212,7 @@ P.chReplyX=d=>{delete CH.reply[d.k];chCompRefresh(d.k)};
 function chCompRefresh(k){const c=document.querySelector(`.chcomp[data-k="${k}"]`);if(!c)return;const tx=$("#chTx"),pos=tx?tx.selectionStart:0,foc=document.activeElement===tx;c.outerHTML=chCompHTML(k);const n=$("#chTx");if(n){chGrow(n);if(foc){n.focus();n.setSelectionRange(pos,pos)}}}
 P.chMore=d=>{const m=chMsg(d.k,d.id);if(!m)return;const mine=chMine(m),mod=chT(d.k)==="c"&&isBoss();
   sheet(`<div class="chemorow">${CHE.map((e,i)=>`<button data-a="chReact" data-k="${d.k}" data-id="${d.id}" data-e="${i}">${e}</button>`).join("")}</div>
-  <div class="chmenu"><button data-a="chReply" data-k="${d.k}" data-id="${d.id}">↩ Reply</button><button data-a="chTask" data-k="${d.k}" data-id="${d.id}">✓ Make a task</button>${m.x?`<button data-a="chTr" data-k="${d.k}" data-id="${d.id}">🌐 Translate</button>`:""}<button data-a="chPin" data-k="${d.k}" data-id="${d.id}">📌 ${m.pin?"Unpin":"Pin"}</button>${m.x?`<button data-a="chCopy" data-k="${d.k}" data-id="${d.id}">⧉ Copy text</button>`:""}${mine&&m.x?`<button data-a="chEdit" data-k="${d.k}" data-id="${d.id}">✎ Edit</button>`:""}${mine||mod?`<button class="dang" data-a="chDel" data-k="${d.k}" data-id="${d.id}">🗑 Delete</button>`:""}</div>`)};
+  <div class="chmenu"><button data-a="chReply" data-k="${d.k}" data-id="${d.id}">↩ Reply</button><button data-a="chTask" data-k="${d.k}" data-id="${d.id}">✓ Make a task</button><button data-a="chAgd" data-k="${d.k}" data-id="${d.id}">📋 Add to agenda</button>${m.x?`<button data-a="chTr" data-k="${d.k}" data-id="${d.id}">🌐 Translate</button>`:""}<button data-a="chPin" data-k="${d.k}" data-id="${d.id}">📌 ${m.pin?"Unpin":"Pin"}</button>${m.x?`<button data-a="chCopy" data-k="${d.k}" data-id="${d.id}">⧉ Copy text</button>`:""}${mine&&m.x?`<button data-a="chEdit" data-k="${d.k}" data-id="${d.id}">✎ Edit</button>`:""}${mine||mod?`<button class="dang" data-a="chDel" data-k="${d.k}" data-id="${d.id}">🗑 Delete</button>`:""}</div>`)};
 P.chPin=async d=>{const m=chMsg(d.k,d.id);closeSheet();if(!m)return;const v=m.pin?0:1;m.pin=v;chUI(d.k);try{await CHB().upd(d.k,d.id,{pin:v});toast(v?"Pinned.":"Unpinned.")}catch(e){toast("Couldn’t pin that.")}};
 P.chCopy=d=>{const m=chMsg(d.k,d.id);closeSheet();try{navigator.clipboard.writeText(m.x||"");toast("Copied.")}catch(e){}};
 P.chEdit=d=>{const m=chMsg(d.k,d.id);if(!m)return;sheet(`<h3 style="font-size:20px">Edit message</h3><form class="form" data-form="chEditGo" data-k="${d.k}" data-id="${d.id}"><textarea name="x" rows="4" required>${esc(m.x)}</textarea><button class="btn pri" style="width:100%">Save</button></form>`)};
@@ -3212,6 +3221,10 @@ P.chDel=d=>sheet(`<h3 style="font-size:20px">Delete this message?</h3><p class="
 P.chDelGo=async d=>{closeSheet();try{await CHB().upd(d.k,d.id,{del:1,x:"",a:[],pin:0})}catch(e){toast("You can’t delete that one.")}};
 P.chView=d=>{const m=chMsg(d.k,d.id),f=m&&(m.a||[])[+d.i];if(!f)return;sheet(`<div class="chlb"><img src="${esc(f.u)}" alt="${esc(f.n)}"><div class="row"><span class="mut sm">${esc(f.n)} · ${chSize(f.s)} · ${esc(chNm(m.u))}</span><a class="btn sm sp" href="${esc(f.u)}" target="_blank" rel="noopener" download="${esc(f.n)}">Download</a><button class="btn sm" data-sx>Close</button></div></div>`)};
 
+/* → meeting agenda (same sheet as Tasks · Agenda → + New) */
+P.chAgd=d=>{const m=chMsg(d.k,d.id);if(!m)return;closeSheet();let tx=(m.x||"").replace(/\s+/g," ").trim();
+  const t=tx.length>120?tx.slice(0,117).replace(/\s+\S*$/,"")+"…":tx||((m.a||[])[0]?m.a[0].n:"");
+  setTimeout(()=>sheet(`<h3 style="font-size:22px">Add agenda item</h3><p class="mut sm" style="margin:2px 0 10px">From ${esc(chNm(m.u))} in ${esc(chLabel(chConv(d.k)))}.</p>${magForm(null,false,{t,n:tx.length>120?tx:""})}`),60)};
 /* → Task */
 P.chTask=d=>{const m=chMsg(d.k,d.id);if(!m)return;if(m.task&&STK().some(t=>t.id===m.task))return toast("This message is already a task.");closeSheet();
   const ids=aoStaffIds(),pick=(m.mt||[]).find(u=>ids.includes(u))||(ids.includes(m.u)?m.u:"")||(ids.includes(chMe())?chMe():ids[0]||"all");
