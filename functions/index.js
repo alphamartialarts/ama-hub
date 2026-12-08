@@ -638,6 +638,26 @@ exports.stripeConnect = onCall({ region: REGION, secrets: PAYSEC }, (req) => ten
 
 exports.payStatus = onCall({ region: REGION, secrets: PAYSEC }, (req) => tenCall(req, () => payStatus_(req), false));
 
+/* staff: "check again" — read the family's saved card / bank straight from Stripe and store it,
+   for when Stripe's "all set" message (webhook) didn't reach Kickly */
+const payRefresh_ = async (req) => { await sch();
+  if (!(await canBill(req.auth && req.auth.uid))) throw new HttpsError("permission-denied", "No access.");
+  const email = String((req.data && req.data.email) || "").trim().toLowerCase(); if (!email) throw new HttpsError("invalid-argument", "No email.");
+  const st = await needStripe(), fk = fkOf(email), pc = await pcGet(fk);
+  const cuses = [];
+  if (pc && pc.cus) cuses.push(pc.cus);
+  try { const L = await st.customers.list({ email, limit: 10 }); L.data.forEach((c) => { if (!cuses.includes(c.id)) cuses.push(c.id); }); } catch (e) { console.warn("payRefresh list", e.message); }
+  let best = null, bestCus = null;
+  for (const cus of cuses) for (const type of ["card", "us_bank_account"]) {
+    try { const r = await st.paymentMethods.list({ customer: cus, type, limit: 10 }); r.data.forEach((pm) => { if (!best || pm.created > best.created) { best = pm; bestCus = cus; } }); } catch (e) { console.warn("payRefresh pm", e.message); } }
+  if (!best) return { found: false };
+  const info = best.type === "us_bank_account" ? { type: best.type, last4: best.us_bank_account.last4, bank: best.us_bank_account.bank_name || "" } : { type: "card", last4: best.card.last4, brand: best.card.brand, funding: best.card.funding, exp: `${best.card.exp_month}/${String(best.card.exp_year).slice(2)}` };
+  try { await st.customers.update(bestCus, { invoice_settings: { default_payment_method: best.id } }); } catch (e) { console.warn("payRefresh default", e.message); }
+  await pcSet(fk, { cus: bestCus, email, pm: Object.assign({ id: best.id }, info), status: "ok", fail: "", pend: null });
+  return { found: true, last4: info.last4, type: info.type };
+};
+exports.payRefresh = onCall({ region: REGION, secrets: PAYSEC }, (req) => tenCall(req, () => payRefresh_(req), false));
+
 /* staff removes a saved card or bank (detached in Stripe too) */
 const payRemove_ = async (req) => { await sch();
   if (!(await canBill(req.auth && req.auth.uid))) throw new HttpsError("permission-denied", "No access.");
