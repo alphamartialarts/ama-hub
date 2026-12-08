@@ -1483,3 +1483,8 @@ body.kmode .page{max-width:none!important;padding:0!important}
 body.kmode .main{background:var(--blk)!important}
 /* chat filter chips wrap to a second line instead of hiding off the edge (no sideways scroll needed with a mouse) */
 .chchips{flex-wrap:wrap;overflow:visible;row-gap:6px}
+/* KPI cards: the whole card opens the list of who's behind the number */
+.kp{position:relative}
+.kpgo{position:absolute;inset:0;border:0;background:none;border-radius:inherit;cursor:pointer;padding:0}
+.kpgo:hover{background:color-mix(in srgb,var(--ink) 4%,transparent)}
+.kpgo:focus-visible{outline:2px solid var(--blue);outline-offset:2px}

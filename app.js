@@ -1323,20 +1323,37 @@ function kpCard(lbl,cur,prv,o={}){const f=o.fmt||(x=>x==null?"—":x.toLocaleStr
   else if(o.pts){const d=cur-prv;ch=d?`<em class="${d>0?"up":"dn"}">${d>0?"▲":"▼"} ${Math.abs(d)} pts</em>`:`<em class="mut">No change</em>`}
   else if(!prv)ch=cur?`<em class="${o.inv?"dn":"up"}">▲ New</em>`:`<em class="mut">No change</em>`;
   else{const p=Math.round((cur-prv)/prv*100),good=o.inv?p<0:p>0;ch=p?`<em class="${good?"up":"dn"}">${p>0?"▲":"▼"} ${Math.abs(p)}%</em>`:`<em class="mut">No change</em>`}
-  return `<div class="kp"><span>${lbl}</span><b>${f(cur)}</b><div>${ch}${prv==null?"":`<small>was ${f(prv)}</small>`}</div></div>`}
+  return `<div class="kp"><span>${lbl}</span><b>${f(cur)}</b><div>${ch}${prv==null?"":`<small>was ${f(prv)}</small>`}</div>${o.k?`<button class="kpgo" data-a="kpDrill" data-k="${o.k}" aria-label="See who: ${esc(lbl)}" title="See who"></button>`:""}</div>`}
+/* tap a number to see who is behind it */
+P.kpDrill=d=>{const {a,b}=kpRange(RP.per,RP.cmp),inR=x=>x&&x>=a&&x<=b,k=d.k;
+  const tri=D.L.filter(l=>inR((l.trial||"").slice(0,10))),shw=l=>["Trial Done","Enrolled"].includes(l.status)||(l.stAt&&l.stAt["Trial Done"])||tVisits(l).length;
+  const T={act:"Active students",nw:"New students enrolled",drop:"Cancels / drops",leads:"New leads",trials:"Intro trials booked",showed:"Trials showed up"}[k]||"";
+  let S=[],L=[];
+  if(k==="act")S=D.S.filter(s=>!isStaffProg(s.prog)&&activeAt(s,b)).sort((x,y)=>name(x).localeCompare(name(y)));
+  if(k==="nw")S=D.S.filter(s=>!isStaffProg(s.prog)&&inR(s.joined)).sort((x,y)=>String(y.joined).localeCompare(String(x.joined)));
+  if(k==="drop")S=D.S.filter(s=>stat(s)==="inactive"&&inR(offDate(s))).sort((x,y)=>String(offDate(y)).localeCompare(String(offDate(x))));
+  if(k==="leads")L=D.L.filter(l=>inR(l.created)).sort((x,y)=>String(y.created).localeCompare(String(x.created)));
+  if(k==="trials")L=tri.slice().sort((x,y)=>String(y.trial).localeCompare(String(x.trial)));
+  if(k==="showed")L=tri.filter(l=>l.trial.slice(0,10)<=today()&&shw(l)).sort((x,y)=>String(y.trial).localeCompare(String(x.trial)));
+  const sRow=s=>`<div class="li rowb" data-a="rOpen" data-id="${s.id}" tabindex="0">${sw(s.belt)}<div class="t"><b>${esc(name(s))}</b><small>${esc(s.prog||"")}${k==="nw"?" · joined "+fmtD(s.joined):k==="drop"?" · left "+fmtD(offDate(s)):""}</small></div></div>`;
+  const lName=l=>esc([l.first,l.last].filter(Boolean).join(" ")||l.parent||"Lead");
+  const lRow=l=>`<div class="li rowb" data-a="kpLead" data-id="${l.id}" tabindex="0"><div class="t"><b>${lName(l)}</b><small>${esc(l.status||"")}${k==="leads"?" · added "+fmtD(String(l.created).slice(0,10)):" · trial "+fmtD(String(l.trial).slice(0,10))}${l.src?" · "+esc(l.src):""}</small></div></div>`;
+  const n=S.length+L.length;
+  sheet(`<h3 style="font-size:22px">${T} · ${n}</h3><p class="mut sm" style="margin:0 0 8px">${fmtD(a)} – ${fmtD(b,{month:"short",day:"numeric",year:"numeric"})}</p>${n?`<div class="list">${S.map(sRow).join("")}${L.map(lRow).join("")}</div>`:'<p class="mut">No one in this period.</p>'}<button class="btn" style="width:100%;margin-top:10px" data-sx>Close</button>`)};
+P.kpLead=d=>{closeSheet();leadPanel(d.id)};
 function kpBox(dash){const {a,b,pa,pb}=kpRange(RP.per,RP.cmp),C=kpCalc(a,b),Pv=kpCalc(pa,pb),fr=(x,y)=>`${fmtD(x)} – ${fmtD(y,{month:"short",day:"numeric",year:"numeric"})}`;
   const pl={week:"last week",month:"last month",quarter:"last quarter",half:"previous 6 months",year:"last year"}[RP.per];
   let h=`<div class="card kpwrap"><div class="kphead"><h2>KPIs</h2><div class="kpctl"><div class="seg">${PERS.map(([k,l])=>`<button data-a="kpPer" data-p="${k}" aria-pressed="${RP.per===k}">${l}</button>`).join("")}</div>
     <select class="rsel" data-ch="kpCmp" aria-label="Compare with">${[["prev","vs "+pl],["y1","vs same time last year"],["y2","vs 2 years ago"]].map(([k,l])=>`<option value="${k}" ${RP.cmp===k?"selected":""}>${l}</option>`).join("")}</select></div></div>
     <p class="mut sm" style="margin:2px 0 12px">${fr(a,b)} compared with ${fr(pa,pb)}</p>
     <div class="kps">
-      ${kpCard("Total active students",C.act,Pv.act)}
-      ${kpCard("New students enrolled",C.nw,Pv.nw)}
-      ${kpCard("Cancels / drops",C.drop,Pv.drop,{inv:1})}
-      ${kpCard("Total leads generated",C.leads,Pv.leads)}
-      ${kpCard("Intro trials booked",C.trials,Pv.trials)}
-      ${kpCard("Trials showed up",C.showed,Pv.showed)}
-      ${kpCard("Show-up rate",C.rate,Pv.rate,{pts:1,fmt:x=>x==null?"—":x+"%"})}
+      ${kpCard("Total active students",C.act,Pv.act,{k:"act"})}
+      ${kpCard("New students enrolled",C.nw,Pv.nw,{k:"nw"})}
+      ${kpCard("Cancels / drops",C.drop,Pv.drop,{inv:1,k:"drop"})}
+      ${kpCard("Total leads generated",C.leads,Pv.leads,{k:"leads"})}
+      ${kpCard("Intro trials booked",C.trials,Pv.trials,{k:"trials"})}
+      ${kpCard("Trials showed up",C.showed,Pv.showed,{k:"showed"})}
+      ${kpCard("Show-up rate",C.rate,Pv.rate,{pts:1,fmt:x=>x==null?"—":x+"%",k:"trials"})}
       ${kpCard("Total gross revenue",C.rev,Pv.rev,{fmt:money})}
     </div><p class="mut sm" style="margin:10px 0 0">Revenue counts payments entered in Kickly. Staff programs aren’t counted as students.</p></div>`;
   if(!revOk())h=h.replace(/\s*<div class="kp"><span>Total gross revenue[\s\S]*?<\/div><\/div>/,"").replace("Revenue counts payments entered in Kickly. ","");
