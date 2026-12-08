@@ -60,7 +60,8 @@ function draw(){const F=ST.fam;if(!F){app().innerHTML=shell(`<h1>Almost ready</h
 const kidTabs=K=>K.length>1?`<div class="kids">${K.map((x,i)=>`<button data-a="kid" data-i="${i}" class="${i===ST.kid?"on":""}">${esc(x.first)}</button>`).join("")}</div>`:"";
 function todo(F){const out=[];(F.kids||[]).forEach(k=>{(k.agr||[]).filter(a=>a.u).forEach(a=>out.push(`<a class="todo" href="${esc(a.u)}">✍️ <b>Sign:</b> ${esc(a.t)} (${esc(k.first)}) →</a>`));(k.inv||[]).forEach(i=>out.push(`<div class="todo">💳 <b>${money(i.left)} due</b> · ${esc(i.t)} (${esc(k.first)}) · due ${fmt(i.due)}</div>`))});return out.join("")}
 function kidCard(k){const pct=k.req?Math.min(100,Math.round(k.cnt/k.req*100)):0,st=k.frz?`<span class="tag b">❄ Frozen${k.frz.to?" · back "+fmt(k.frz.to):""}</span>`:k.status==="active"?'<span class="tag g">Active</span>':`<span class="tag">${esc(k.status)}</span>`;
-  return `<div class="card"><div class="row"><b class="big">${esc(k.first)}</b>${st}</div><div class="mut small">${esc(k.prog)} · ${esc(k.belt.n)} belt</div>${beltBar(k.belt)}
+  const ph=(ST.ph&&ST.ph[k.id])||k.ph||"";
+  return `<div class="card"><div class="kidhd"><label class="kav" title="${ph?"Change photo":"Add a photo"}">${ph?`<img src="${esc(ph)}" alt="${esc(k.first)}">`:`<span>${esc((k.first||"?")[0])}</span>`}<i aria-hidden="true">📷</i><input type="file" accept="image/*" data-kph="${esc(k.id)}" hidden></label><div style="flex:1;min-width:0"><div class="row"><b class="big">${esc(k.first)}</b>${st}</div><div class="mut small">${esc(k.prog)} · ${esc(k.belt.n)} belt</div></div></div>${beltBar(k.belt)}
   ${k.next?`<div class="prog"><i style="width:${pct}%"></i></div><div class="small"><b>${k.cnt} / ${k.req}</b> classes toward ${esc(k.next.n)}${k.ready?' · <b class="ok">Ready to test! 🎉</b>':""}</div>`:'<div class="small">Top belt 🥋</div>'}
   ${k.leave?`<div class="small warn">Membership ends ${fmt(k.leave,{month:"long",day:"numeric"})}</div>`:""}</div>`}
 function weekList(F,lim){const L=[];(F.kids||[]).forEach(k=>{(k.classes||[]).forEach(c=>L.push({d:c.d,t:c.t,x:`${esc(c.n)}`,k:k.first}));(k.books||[]).forEach(b=>L.push({d:b.d,t:b.t,x:`⭐ ${esc(b.n)}`,k:k.first}))});(F.ev||[]).forEach(e=>{if(e.d<=ymd(new Date(Date.now()+7*864e5)))L.push({d:e.d,t:e.t,x:`🎉 ${esc(e.n)}`,k:""})});
@@ -171,6 +172,13 @@ function player(k,K){const v=ST.vids.find(x=>x.id===ST.vid);if(!v){ST.vid=null;r
 async function practice(b){const F=ST.fam,k=(F.kids||[])[ST.kid],vid=b.dataset.id,id=`${ST.link.fam}_${k.id}_${today()}_${vid}`;b.disabled=true;
   try{const had=ST.prac.find(p=>p.id===id);if(had){await FB.fs.deleteDoc(doc("practice",id))}else{await FB.fs.setDoc(doc("practice",id),{fam:ST.link.fam,kid:k.id,vid,d:today(),at:Date.now(),uid:ST.user.uid});if(navigator.vibrate)navigator.vibrate(20)}}catch(e){alert("Couldn’t save. Please try again.")}b.disabled=false}
 /* ---------- actions ---------- */
+/* profile photo: square-crop the picture, shrink it, and send it to the dojang (Kickly puts it on the student's profile) */
+async function kidPhoto(kid,file){if(!file||!/^image\//.test(file.type||"image/"))return alert("Please choose a photo.");
+  const url=URL.createObjectURL(file);try{const img=new Image();img.src=url;await img.decode();const Z=320,m=Math.min(img.naturalWidth,img.naturalHeight),c=document.createElement("canvas");c.width=c.height=Z;
+    c.getContext("2d").drawImage(img,(img.naturalWidth-m)/2,(img.naturalHeight-m)/2,m,m,0,0,Z,Z);const data=c.toDataURL("image/jpeg",.85);
+    await FB.fs.setDoc(doc("pphoto",kid),{fam:ST.link.fam,kid,img:data,uid:ST.user.uid,at:Date.now()});(ST.ph||(ST.ph={}))[kid]=data;draw();alert("Photo updated! 📷")}
+  catch(x){console.warn(x);alert("Couldn’t update the photo. Please try another picture.")}finally{URL.revokeObjectURL(url)}}
+document.addEventListener("change",e=>{const t=e.target;if(t&&t.dataset&&t.dataset.kph){const f=t.files&&t.files[0];t.value="";if(f)kidPhoto(t.dataset.kph,f)}});
 document.addEventListener("click",async e=>{const b=e.target.closest("[data-a]");if(!b)return;const a=b.dataset.a;
   if(a==="tab"){ST.tab=b.dataset.t;ST.vid=null;draw()}
   else if(a==="pnNo"){try{localStorage.setItem("alphaFam.pushNo","1")}catch(x){}draw()}

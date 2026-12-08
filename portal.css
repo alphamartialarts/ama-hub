@@ -78,3 +78,9 @@ h3 .belt{display:inline-block;width:22px;height:9px;margin:0 4px 1px 0;vertical-
 .astat{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px;margin-bottom:14px}.astat div{background:#f4f6f9;border-radius:12px;padding:10px 12px}.astat b{display:block;font-size:22px;line-height:1.1}.astat span{font-size:12px;color:#646a78}
 .lnk{background:none;border:0;color:#1656b0;font:inherit;font-weight:600;padding:6px 0;cursor:pointer}
 .pn{border-color:#9db8f0;background:#f2f6ff}.pn p{margin:4px 0 10px}.pn ol{margin:0 0 6px;padding-left:20px;font-size:14px}.pn .pbtn{width:100%}.pn .lnk{display:block;margin:6px auto 0}
+
+/* kid photo (tap to change) */
+.kidhd{display:flex;gap:12px;align-items:center}
+.kav{position:relative;flex:none;width:56px;height:56px;border-radius:50%;background:#eef0f4;display:grid;place-items:center;cursor:pointer;overflow:visible}
+.kav img{width:56px;height:56px;border-radius:50%;object-fit:cover;display:block}.kav span{font-weight:800;font-size:22px;color:var(--mut)}
+.kav i{position:absolute;right:-4px;bottom:-4px;width:24px;height:24px;border-radius:50%;background:#fff;border:1px solid var(--line);display:grid;place-items:center;font-size:12px;font-style:normal}
