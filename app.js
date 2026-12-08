@@ -4077,7 +4077,7 @@ function grKitView(id,only){const e=gEv(id),k=gKit(id);if(!e||!k)return;const da
   ${days.map(d=>`<h3 class="grh">${gDay(d)}${e.date?` · ${day(d)}`:""}</h3>${items.filter(x=>x.d===d).map(card).join("")}`).join("")}
   ${only==null||only===-10?`<h3 class="grh">🎤 In-class announcement <small class="mut" style="font-weight:500">${esc((gType(e.type)||[])[4]||"")}</small></h3><div class="grki"><div class="grkih"><b>Say this at the end of class</b><button class="btn sm" data-a="grKitCopy" data-id="${e.id}" data-p="ann.script">📋 Copy</button></div>${ta("ann.script",k.ann.script,6)}${k.ann.points.length?`<ul class="grkp">${k.ann.points.map(p=>`<li>${esc(p)}</li>`).join("")}</ul>`:""}</div>`:""}
   ${only==null||only===-18||only===-14?`<h3 class="grh">📄 Flyer</h3><div class="grki"><div class="grkih"><b>${esc(k.flyer.head)}</b><button class="btn sm" data-a="grKitFly" data-id="${e.id}">🖨 Print flyer</button></div><div>${esc(k.flyer.sub)}</div><ul class="grkp">${(k.flyer.bullets||[]).map(b=>`<li>${esc(b)}</li>`).join("")}</ul><b>${esc(k.flyer.cta)}</b></div>`:""}
-  ${only==null?`<button class="btn" style="width:100%;margin-top:12px" data-a="grKit" data-id="${e.id}">↻ Change the answers and write it again</button>`:""}`)}
+  ${only==null?`<button class="btn" style="width:100%;margin-top:12px" data-a="grKit" data-id="${e.id}">↻ Change the answers and write it again</button>`:""}`);$("#pan").scrollTop=0}
 P.grKitV=d=>grKitView(d.id,d.d!=null&&d.d!==""?+d.d:undefined);
 P.grKitAll=d=>grKitView(d.id);
 const gkGet=(k,p)=>p.split(".").reduce((o,x)=>o==null?o:o[x],k);

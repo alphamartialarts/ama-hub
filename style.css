@@ -1573,3 +1573,6 @@ td.sced:not(:has(.scs)):not(:has(.scoff)):hover::after{opacity:1}
 .grkbox{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 12px;display:grid;gap:6px}
 .grkbox .card{border:0;padding:0!important;background:transparent}
 .grkbox .btn{white-space:normal;height:auto;min-height:40px;line-height:1.3;padding:9px 14px;text-align:center}
+.grki{min-width:0}.grki>*{min-width:0}
+.grki input,.grki textarea{width:100%;max-width:100%;box-sizing:border-box;min-width:0}
+.grkih b{min-width:0;overflow-wrap:anywhere}
