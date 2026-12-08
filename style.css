@@ -882,7 +882,7 @@ details.fx[open]{padding-bottom:12px}
 .chb p{margin:1px 0;font-size:15px;line-height:1.5;overflow-wrap:anywhere}.chb p a{color:var(--blue)}
 .chmt{background:var(--blbg);color:var(--blue);font-weight:700;border-radius:5px;padding:0 3px}.chmt.me{background:#fde68a;color:#92400e}
 .chpinl{font-size:11.5px;color:#b45309;font-weight:700}
-.chq{display:flex;flex-direction:column;align-items:flex-start;max-width:520px;width:100%;margin:3px 0 4px;border:0;border-left:3px solid var(--blue);background:var(--soft);border-radius:8px;padding:5px 10px;text-align:left;font-size:13px;color:var(--ink)}
+.chq{display:flex;flex-direction:column;align-items:flex-start;max-width:520px;width:100%;margin:3px 0 4px;border:0;box-shadow:inset 3px 0 0 var(--blue);background:var(--soft);border-radius:8px;padding:5px 10px 5px 12px;text-align:left;font-size:13px;color:var(--ink)}
 .chq b{color:var(--blue);font-size:12.5px}.chq span{color:var(--mut);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.chq:hover{background:var(--line)}
 .chm:hover .chq{background:var(--card)}
 .chatt{display:flex;flex-wrap:wrap;gap:6px;margin-top:5px}
@@ -1357,7 +1357,7 @@ button.mbt-d[aria-pressed=true]{box-shadow:inset 0 -3px 0 #1a73e8}
 .chm.mine .chbub{background:var(--red);color:#fff;border-radius:18px 5px 18px 18px}
 .chm.mine.grp .chbub{border-radius:18px}
 .chm.mine .chbub p a,.chm.mine .chbub .chmt{color:#fff;background:#ffffff2e;text-decoration:underline}
-.chm.mine .chbub .chq{background:#ffffff26;border-left-color:#fff;color:#fff}.chm.mine .chbub .chq b,.chm.mine .chbub .chq span{color:#fff}
+.chm.mine .chbub .chq,.chm.mine:hover .chbub .chq{background:#ffffff26;box-shadow:inset 3px 0 0 #ffffffcc;color:#fff}.chm.mine .chbub .chq b,.chm.mine .chbub .chq span{color:#fff}
 .chm.mine .chact{right:auto;left:10px}
 .chm.del .chbub{background:none;border:1px dashed var(--line);color:var(--mut)}.chm.del .chbub p{font-size:13.5px}
 .chtr{margin-top:6px;padding-top:6px;border-top:1px solid color-mix(in srgb,currentColor 22%,transparent);font-size:14.5px;line-height:1.45}
