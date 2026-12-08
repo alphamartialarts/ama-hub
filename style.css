@@ -1543,3 +1543,16 @@ td.sced:not(:has(.scs)):not(:has(.scoff)):hover::after{opacity:1}
 @media (prefers-color-scheme:dark){.grsc tr.grcur td{background:rgba(255,200,80,.08)}.grnote{background:rgba(255,200,80,.1);border-color:rgba(255,200,80,.25);color:#f3c46b}}
 .gradd{place-items:center;text-align:center;border-style:dashed;color:var(--mut);font:inherit;font-weight:700;font-size:15px;min-height:120px;background:transparent}
 .gradd:hover{color:inherit}
+/* Growth print views: black and white */
+#grpr{position:fixed;inset:0;z-index:9999;background:#fff;color:#000;overflow:auto;padding:20px 28px;font-family:Arial,Helvetica,sans-serif}
+.grprbar{position:sticky;top:0;display:flex;gap:8px;justify-content:flex-end;padding:6px 0 12px;background:#fff}
+.grpp{max-width:900px;margin:0 auto 28px;page-break-after:always;break-after:page}.grpp:last-child{page-break-after:auto;break-after:auto}
+.grpp h1{font-size:26px;margin:0 0 4px;color:#000}.grpp p{margin:0 0 12px;font-size:14px;color:#000}
+.grpp table{width:100%;border-collapse:collapse;font-size:14px}.grpp th,.grpp td{border:1px solid #000;padding:7px 8px;text-align:left;vertical-align:top;color:#000}
+.grpp th{background:#fff;font-weight:700}.grbox{font-size:20px;text-align:center}.grpnote{font-size:12px;margin-top:4px}
+.grpl td{height:30px}.grpf{margin-top:12px!important;font-size:12px!important}
+.grwall{text-align:center}.grwall h1{font-size:44px;margin-bottom:24px}
+.grwn{display:grid;grid-template-columns:1fr 1fr;gap:18px}.grwn div{border:4px solid #000;border-radius:16px;padding:28px 10px}
+.grwn span,.grws span{display:block;font-size:20px;font-weight:700;letter-spacing:.06em}.grwn b{display:block;font-size:96px;line-height:1.05;margin-top:8px}
+.grws{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:18px}.grws div{border:2px solid #000;border-radius:12px;padding:12px}.grws span{font-size:13px}.grws b{display:block;font-size:36px}
+@media print{body.grprint>*:not(#grpr){display:none!important}#grpr{position:static;padding:0;overflow:visible}.grprbar{display:none}}

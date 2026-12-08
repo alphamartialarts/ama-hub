@@ -1201,3 +1201,93 @@ const kxInvite_ = async (req) => { await kxNeed(req);
   const v = { note: String(d.note || "").trim().slice(0, 120), by: req.auth.uid, at: Date.now(), used: false };
   await rdb.doc(`kickly/invites/list/${code}`).set(v); return Object.assign({ code }, v); };
 exports.kxInvite = onCall({ region: REGION }, (req) => kxInvite_(req));
+
+/* ===== Growth alerts (Alpha only). Every hour; each alert is sent once (grlog/{key}). Sent as a Kickly DM, which also pushes to the phone.
+   - 9am: each person gets their Growth tasks due today or overdue (21-Day Clock + Plan B)
+   - every new lead not called: the follow-up caller at 20h, then the caller + owner at 24h (CALL NOW)
+   - owner: a Growth task overdue more than 24h, an event at its D-21 lock date that is not READY, day-15 checkpoint under 50%, Monday 8am weekly summary
+   The math matches the app (Growth screen) and the planner workbook. ===== */
+const GR_ = (() => {
+  const pd = (s) => { const [y, m, d] = String(s).slice(0, 10).split("-").map(Number); return new Date(y, m - 1, d); };
+  const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const add = (s, n) => { const d = pd(s); d.setDate(d.getDate() + n); return ymd(d); };
+  const ago = (s, t) => Math.round((pd(t) - pd(s)) / 864e5);
+  const eom = (y, m) => ymd(new Date(y, m, 0));
+  const inR = (x, a, b) => !!x && x >= a && x <= b;
+  const fmt = (s) => pd(s).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+  const gIn = (l) => String(l.created || "").slice(0, 10);
+  const gBk = (l) => l.bk || (l.stAt && l.stAt["Trial Booked"]) || (l.trial ? gIn(l) : "");
+  const gShw = (l) => l.shw || (((l.visits || []).length || (l.stAt && l.stAt["Trial Done"])) ? "Y" : "");
+  const gEnr = (l) => l.status === "Enrolled";
+  const gEnrD = (l) => (gEnr(l) ? ((l.stAt && l.stAt.Enrolled) || l.enrD || "") : "");
+  const gIntro = (l) => String(l.trial || "").slice(0, 10);
+  const gC1 = (l) => l.call1 || (l.status && !["New Lead", "Lost"].includes(l.status) ? ((l.stAt && Object.values(l.stAt).sort()[0]) || gIn(l)) : "");
+  const gStat = (l, t) => { const a = gIn(l); if (!a) return ""; if (gEnr(l)) return "ENROLLED"; if (l.status === "Lost") return "Closed (lost)";
+    if (!gC1(l)) return ago(a, t) > 1 ? "CALL NOW (24h missed)" : "CALL TODAY"; const fu = l.fu && l.fu <= t;
+    if (!gBk(l)) return fu ? "FOLLOW-UP DUE" : "Called, not booked yet"; const s = gShw(l); if (s === "N") return "NO-SHOW: rebook in 24h";
+    if (s === "Y") return fu ? "FOLLOW-UP DUE" : "Showed: close + set follow-up"; const k = gIntro(l); return k && k < t ? "Mark showed Y/N" : "Intro booked"; };
+  const ROLES = [["cap", "captain"], ["bcap", "backup"], ["greet", "greeter"], ["demo", "demo"], ["lc", "lead capture"], ["closer", "closer"], ["fu", "follow-up caller"]];
+  const goal = (e, c) => (e.goal !== "" && e.goal != null ? +e.goal : ((c.types || []).find((x) => x[0] === e.type) || [])[6] || 0);
+  const missing = (e, c) => { const m = []; if (!e.title) m.push("title"); if (!e.date) m.push("date"); ROLES.forEach(([k, l]) => { if (!(e.r || {})[k]) m.push(l); });
+    if (!e.msg) m.push("message"); const n = ["big", "dl", "lim", "perk", "risk"].filter((k) => (e.oc || {})[k]).length; if (n < 5) m.push(`offer ${n}/5`); if (!goal(e, c)) m.push("lead goal"); return m; };
+  const lt = (g, c) => Math.ceil(g / (c.rb * c.rs * c.rc) * (1 + c.buf) - 1e-9);
+  const enr = (c) => Math.ceil((c.goal - c.now + c.drops * 12) / 12);
+  /* this month's adjusted goals (with the carried shortfall) */
+  const month = (c, L, t) => { const y = c.y, mo = +t.slice(5, 7); let sumD = 0, sumK = 0, out = null;
+    for (let m = 1; m <= mo; m++) { const B = `${y}-${String(m).padStart(2, "0")}-01`, C = eom(y, m), E = m > 1 && t > eom(y, m - 1) ? Math.max(0, sumD - sumK) : 0, F = enr(c) + E, G = lt(F, c);
+      const K = L.filter((l) => gEnr(l) && inR(gEnrD(l), B, C)).length, H = L.filter((l) => inR(gIn(l), B, C)).length, I = L.filter((l) => inR(gBk(l), B, C)).length, J = L.filter((l) => inR(gIntro(l), B, C) && gShw(l) === "Y").length;
+      out = { m, B, C, E, F, G, H, I, J, K }; sumD += enr(c); sumK += K; }
+    return out; };
+  return { pd, ymd, add, ago, fmt, gIn, gStat, missing, goal, month };
+})();
+const grOnce = async (key, data) => { try { await db.doc(`grlog/${String(key).replace(/[^\w-]/g, "_").slice(0, 300)}`).create(Object.assign({ at: Date.now() }, data || {})); return true; } catch (e) { return false; } };
+async function grDM(u, text) { if (!u) return; const st = await db.doc(`staff/${u}`).get(); if (!st.exists || st.data().status !== "active") return;
+  const cid = "ao_" + u, cref = db.doc(`dmconv/${cid}`), t = Date.now();
+  if (!(await cref.get()).exists) await cref.set({ mm: { [u]: true, kickly: true }, ids: [u, "kickly"], by: "kickly", at: t, last: 0, name: "" });
+  await cref.collection("msgs").doc("m" + t.toString(36) + Math.random().toString(36).slice(2, 6)).set({ u: "kickly", t, x: String(text).slice(0, 5000), a: [], mt: [u], r: {}, pin: 0, task: "", e: 0, del: 0, q: null });
+  await cref.update({ last: t }); }
+const growthRun_ = async () => { await sch(); const G = GR_;
+  const all = await readCol("growth"), c = all.find((x) => x && x.kind === "cfg"); if (!c) return; /* Growth not opened yet */
+  const t = dayKey(), parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", hour: "numeric", hour12: false, weekday: "short" }).formatToParts(new Date()).map((p) => [p.type, p.value]));
+  const hr = +parts.hour % 24, mon = parts.weekday === "Mon", from = c.from || "2026-12-08";
+  const staffQ = await db.collection("staff").get(), staff = {}; staffQ.forEach((d) => { staff[d.id] = d.data(); });
+  const active = (u) => staff[u] && staff[u].status === "active", owner = Object.keys(staff).find((u) => staff[u].role === "owner" && active(u));
+  const nm = (u) => (staff[u] && (staff[u].name || staff[u].email)) || "someone", first = (u) => String(nm(u)).replace(/^(Master|Mr\.?|Ms\.?|Mrs\.?)\s+/i, "").split(" ")[0];
+  const evs = all.filter((x) => x && x.kind === "ev" && x.y === c.y), ev = (id) => evs.find((e) => e.id === id), evName = (e) => (e && (e.title || `${e.slot} · event`)) || "";
+  const L = await readCol("leads"), T = (await readCol("stasks")).filter((x) => x && (x.gev || x.pb)), open = T.filter((x) => !(x.done && x.done[x.to]));
+  const pbOwn = ((c.pb || []).find((p) => p[0] === "T11") || [])[3], caller = (l) => { const e = l.gev && ev(l.gev); if (e && e.r && active(e.r.fu)) return e.r.fu; if (active(pbOwn)) return pbOwn; return owner; };
+  const stepTxt = (x) => String(x.t || "").replace(/^\(no name!\)\s*/, "");
+  /* 1) leads not called: 20h → follow-up caller, 24h → caller + owner */
+  for (const l of L) { if (!l || !l.id || G.gIn(l) < from || !G.gStat(l, t).startsWith("CALL")) continue;
+    const seenRef = db.doc(`grlog/seen_${l.id}`); let seen = l.cat ? Date.parse(l.cat) : 0;
+    if (!seen) { const s = await seenRef.get(); if (s.exists) seen = s.data().at; else { seen = Date.now(); await seenRef.set({ at: seen }); } }
+    const h = (Date.now() - seen) / 36e5, who = caller(l), e = l.gev && ev(l.gev), line = `${l.parent || [l.first, l.last].filter(Boolean).join(" ")} · ${l.phone || ""}${e ? " · " + evName(e) : l.source ? " · " + l.source : ""}`;
+    if (h >= 20 && await grOnce(`l20_${l.id}`)) await grDM(who, `📞 Hi ${first(who)}! A new lead hasn’t been called yet (20 hours in):\n${line}\nPlease call within the next 4 hours, then tap “Called today” in Growth → Leads.`);
+    if ((h >= 24 || G.gStat(l, t).startsWith("CALL NOW")) && await grOnce(`l24_${l.id}`)) { const msg = `🚨 CALL NOW (24h missed): ${line}\nCall today before anything else. (Plan B T11)`; await grDM(who, msg); if (owner && owner !== who) await grDM(owner, msg + `\nFollow-up caller: ${nm(who)}.`); } }
+  /* 2) owner: a Growth task overdue more than 24h */
+  for (const x of open) if (x.due && G.ago(x.due, t) >= 2 && await grOnce(`od_${x.id}`)) await grDM(owner, `⏱ Overdue more than 24h: ${stepTxt(x)}\nAssigned to ${nm(x.to)} · was due ${G.fmt(x.due)}. (Plan B T6: finish within 24h)`);
+  if (hr >= 9) {
+    /* 3) owner: event at its lock date (D-21) or later, still not READY */
+    for (const e of evs) { if (!e.date || e.date < t || G.add(e.date, -21) > t) continue; const m = G.missing(e, c); if (!m.length) continue;
+      if (await grOnce(`lock_${e.id}_${e.date}`)) await grDM(owner, `📅 ${evName(e)} (${G.fmt(e.date)}) is 21 days out or less and not READY.\nMissing: ${m.join(" · ")}\nDon’t announce until it’s locked. (Plan B T7)`); }
+    /* 4) owner: day-15 checkpoint */
+    if (+t.slice(0, 4) === c.y && +t.slice(8, 10) >= 15) { const M = G.month(c, L, t), need = Math.ceil(M.G / 2 - 1e-9);
+      if (M.C >= from && M.H < need && await grOnce(`d15_${t.slice(0, 7)}`)) await grDM(owner, `📉 Day-15 checkpoint: ${M.H} leads so far this month — need ${need} (half of ${M.G}).\nStart Plan B T1 (Lead Blitz) today.`); }
+    /* 5) each person: Growth tasks due today or overdue */
+    const by = {}; open.filter((x) => x.due && x.due <= t).forEach((x) => { (by[x.to] = by[x.to] || []).push(x); });
+    for (const u of Object.keys(by)) { if (!active(u) || !(await grOnce(`day_${u}_${t}`))) continue; const X = by[u].sort((a, b) => a.due.localeCompare(b.due));
+      await grDM(u, `☀️ Good morning ${first(u)}! Your Growth tasks for today:\n${X.slice(0, 15).map((x) => `${x.due < t ? "🔴 OVERDUE · " : "• "}${stepTxt(x)}${x.gev && ev(x.gev) ? " — " + evName(ev(x.gev)) : ""}`).join("\n")}${X.length > 15 ? `\n…and ${X.length - 15} more` : ""}\nTap Done in Growth → 21-Day Clock (or your task list) when finished.`); }
+  }
+  /* 6) owner: Monday 8am summary for the team meeting */
+  if (mon && hr >= 8 && owner && await grOnce(`wk_${t}`)) {
+    const M = +t.slice(0, 4) === c.y ? G.month(c, L, t) : null, cnt = (k) => L.filter((l) => l && G.gIn(l) >= from && G.gStat(l, t).startsWith(k)).length, end = G.add(t, 6);
+    const wk = open.filter((x) => x.due && x.due <= end), byP = {}; wk.forEach((x) => { (byP[x.to] = byP[x.to] || []).push(x); });
+    const lines = [`📋 Monday Growth summary (${G.fmt(t)})`];
+    if (M) lines.push(`This month: enrolled ${M.K}/${M.F} · leads ${M.H}/${M.G} · booked ${M.I} · showed ${M.J}${M.E ? ` (goal includes ${M.E} carried from last month)` : ""}`);
+    else lines.push(`The plan starts January ${c.y}. Make every month READY in Growth → Annual Plan.`);
+    lines.push(`Red flags: not called in 24h ${cnt("CALL NOW")} · no-shows ${cnt("NO-SHOW")} · follow-ups due ${cnt("FOLLOW-UP DUE")} · mark showed ${cnt("Mark showed")} · overdue tasks ${open.filter((x) => x.due && x.due < t).length} · no-name tasks ${open.filter((x) => x.nn).length}`);
+    lines.push(wk.length ? "This week, by name:\n" + Object.keys(byP).map((u) => `• ${nm(u)}: ${byP[u].length} task${byP[u].length > 1 ? "s" : ""}${byP[u].some((x) => x.due < t) ? " (some overdue)" : ""}`).join("\n") : "No Growth tasks due this week.");
+    const pb = open.filter((x) => x.pb); if (pb.length) lines.push("Plan B running:\n" + pb.map((x) => `• ${x.t} — ${nm(x.to)}`).join("\n"));
+    await grDM(owner, lines.join("\n\n")); }
+};
+exports.growthRun = onSchedule({ schedule: "every 1 hours", timeZone: "America/Los_Angeles", region: REGION, timeoutSeconds: 300 }, () => inTen(HOMET, () => growthRun_()));
