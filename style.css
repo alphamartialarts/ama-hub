@@ -1493,3 +1493,5 @@ td.sced{cursor:pointer;position:relative}
 td.sced:not(:has(.scs)):not(:has(.scoff))::after{content:"+ Add shift";position:absolute;inset:6px;display:grid;place-items:center;border:1.5px dashed var(--line);border-radius:10px;color:var(--mut);font-size:12.5px;font-weight:600;opacity:0;transition:opacity .12s}
 td.sced:not(:has(.scs)):not(:has(.scoff)):hover::after{opacity:1}
 @media(hover:none){td.sced:not(:has(.scs)):not(:has(.scoff))::after{content:"+";opacity:.55;font-size:18px;border-style:dashed}}
+/* agreement shown on a landing page */
+.pagrdoc{max-height:340px;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:#fafbfc;font-size:14px;line-height:1.55}
