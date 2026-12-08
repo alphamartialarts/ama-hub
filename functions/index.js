@@ -1177,7 +1177,8 @@ exports.demoReq = onRequest({ region: REGION, cors: ["https://kickly.pro", "http
   const ref = rdb.doc(`kickly/demos/list/${id}`);
   try { await ref.create(d); } catch (e) { res.json({ ok: true, dup: true }); return; }
   const row = (k, v) => v ? `<tr><td style="padding:4px 12px 4px 0;color:#646a78">${k}</td><td style="padding:4px 0"><b>${esc(v)}</b></td></tr>` : "";
-  await rdb.collection("outbox").add({ to: DEMO_TO, replyTo: d.email, from: "Kickly <no-reply@kickly.pro>", by: "system", at: Date.now(),
+  /* sent from the same verified sender as every other Kickly email (a separate "from" address was not verified, so the mail was refused) */
+  await rdb.collection("outbox").add({ to: DEMO_TO, replyTo: d.email, by: "system", at: Date.now(),
     message: { subject: `Kickly demo request: ${d.school || d.name}`,
       html: `<div style="font-family:Arial,sans-serif;font-size:15px;color:#121318"><h2 style="margin:0 0 12px">New demo request from kickly.pro</h2><table>${row("Name", d.name)}${row("School", d.school)}${row("Email", d.email)}${row("Phone", d.phone)}${row("Students", d.students)}${row("Uses today", d.uses)}${row("Note", d.note)}</table><p style="color:#646a78">Reply to this email to answer them directly.</p></div>` } });
   res.json({ ok: true });
