@@ -1541,3 +1541,5 @@ td.sced:not(:has(.scs)):not(:has(.scoff)):hover::after{opacity:1}
 .grpb{display:grid;gap:10px;margin-top:8px}.grpbr{border:1px solid var(--line);border-radius:12px;padding:10px 12px}
 .grpbh{display:flex;gap:8px;align-items:flex-start}.grpbr p{margin:6px 0 8px;font-size:14px;color:var(--mut)}
 @media (prefers-color-scheme:dark){.grsc tr.grcur td{background:rgba(255,200,80,.08)}.grnote{background:rgba(255,200,80,.1);border-color:rgba(255,200,80,.25);color:#f3c46b}}
+.gradd{place-items:center;text-align:center;border-style:dashed;color:var(--mut);font:inherit;font-weight:700;font-size:15px;min-height:120px;background:transparent}
+.gradd:hover{color:inherit}

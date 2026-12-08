@@ -3653,7 +3653,8 @@ const gCfg=()=>GRO().find(x=>x.kind==="cfg")||GCFG0();
 const gEvs=()=>GRO().filter(x=>x.kind==="ev"&&x.y===gCfg().y).sort((a,b)=>a.mo-b.mo||a.slot.localeCompare(b.slot));
 const gEv=id=>GRO().find(x=>x.kind==="ev"&&x.id===id);
 const gCode=e=>pad(e.mo)+"-"+e.slot;
-const gEvName=e=>e.title||(GSLOT[e.slot]+" · "+GMON[e.mo-1]);
+const gSlotL=e=>GSLOT[e.slot]||"Extra event";
+const gEvName=e=>e.title||(gSlotL(e)+" · "+GMON[e.mo-1]);
 const gType=t=>gCfg().types.find(x=>x[0]===t);
 /* "1 Goals" calculated block */
 function gMath(c=gCfg()){const need=c.goal-c.now,lose=c.drops*12,newY=need+lose,enr=Math.ceil(newY/12),shw=Math.ceil(enr/c.rc),bk=Math.ceil(shw/c.rs),lm=Math.ceil(bk/c.rb),lt=Math.ceil(lm*(1+c.buf));
@@ -3721,7 +3722,7 @@ function grEvents(){const c=gCfg(),mo=GR.mo,E=gEvs().filter(e=>e.mo===mo),gm=gMa
   const dated=E.filter(e=>e.date).length,goals=E.reduce((a,e)=>a+(gGoal(e)||0),0),tot=(+c.every||0)+goals,gap=tot-lt,cb=E.filter(e=>e.date&&(e.r||{}).cap&&(e.r||{}).bcap).length,late=E.some(e=>gEvStat(e).k==="late");
   const st=dated<c.minEv?`NEEDS WORK: only ${dated} event(s) with a date (need ${c.minEv})`:gap<0?`NEEDS WORK: lead goals short by ${-gap} (raise goals or use slot D)`:cb<dated?`NEEDS WORK: ${dated-cb} event(s) without captain + backup`:late?"NEEDS WORK: an event is LATE":"READY ✓";
   const card=e=>{const s=gEvStat(e),L=D.L.filter(l=>l.gev===e.id),g=gGoal(e),past=e.date&&e.date<today(),T=gTasks(e.id),od=T.filter(t=>gTkStat(t)==="OVERDUE").length;
-    return `<div class="card grev" data-a="grEv" data-id="${e.id}" role="button" tabindex="0"><div class="grevh"><span class="grslot">${e.slot} · ${GSLOT[e.slot]}</span>${e.type?`<span class="tag">${esc(e.type)}</span>`:""}${e.ann?'<span class="tag g">📣 Announced</span>':""}</div>
+    return `<div class="card grev" data-a="grEv" data-id="${e.id}" role="button" tabindex="0"><div class="grevh"><span class="grslot">${e.slot} · ${gSlotL(e)}</span>${e.type?`<span class="tag">${esc(e.type)}</span>`:""}${e.ann?'<span class="tag g">📣 Announced</span>':""}</div>
       <b class="grevt">${esc(e.title||"(no title yet)")}</b>
       <small class="mut">${e.date?`${fmtD(e.date,{weekday:"short",month:"short",day:"numeric"})} · lock by ${fmtD(gLock(e))}`:"No date yet"}${g?` · lead goal ${g}`:""}${e.r&&e.r.cap?` · Captain ${esc(tcName(e.r.cap))}`:""}</small>
       <div class="grst ${s.k}">${esc(s.l)}</div>
@@ -3729,7 +3730,7 @@ function grEvents(){const c=gCfg(),mo=GR.mo,E=gEvs().filter(e=>e.mo===mo),gm=gMa
       ${past&&g?`<div class="grres ${L.length>=g?"hit":"miss"}">${L.length>=g?`HIT lead goal (${L.length} vs ${g})`:`MISSED by ${g-L.length} leads → scorecard review in 48h`}</div>`:""}</div>`};
   return `<div class="grmo">${GMON.map((m,i)=>`<button data-a="grMo" data-m="${i+1}" aria-pressed="${i+1===mo}">${m.slice(0,3)}</button>`).join("")}</div>
   <div class="card grsum"><div><b>${GMON[mo-1]}</b><small class="mut">${dated} of ${c.minEv}+ events dated · planned leads ${tot} (everyday ${+c.every||0} + events ${goals}) vs target ${lt}</small></div><span class="grst ${st.startsWith("READY")?"ready":"miss"}">${esc(st)}</span></div>
-  <div class="grevs">${E.map(card).join("")}</div>
+  <div class="grevs">${E.map(card).join("")}<button class="card grev gradd" data-a="grEvAdd">＋ Add an event to ${GMON[mo-1]}</button></div>
   <p class="mut sm">Give an event a date and Kickly makes its 12 checkpoint tasks (D-21 → D+7) for the right people. Change the date or a name and the tasks move with it.</p>`}
 P.grMo=d=>{GR.mo=+d.m;render()};
 function grEv(id){const e=gEv(id);if(!e)return;const r=e.r||{},T=TEAM().filter(m=>m.status==="active"),ty=gType(e.type),s=gEvStat(e),ok=gReady(e);
@@ -3737,7 +3738,7 @@ function grEv(id){const e=gEv(id);if(!e)return;const r=e.r||{},T=TEAM().filter(m
   panel(`<div class="ch"><h2>${e.slot} · ${GMON[e.mo-1]}</h2><button class="btn sm" data-close>Close</button></div>
   <div class="grst ${s.k}" style="margin-bottom:10px">${esc(s.l)}</div>
   <form class="form" data-form="grEvSave" data-id="${e.id}">
-    <label>Event title<input name="title" value="${esc(e.title)}" placeholder="${esc(GSLOT[e.slot])}"></label>
+    <label>Event title<input name="title" value="${esc(e.title)}" placeholder="${esc(gSlotL(e))}"></label>
     <div class="two"><label>Type<select name="type"><option value="">—</option>${gCfg().types.map(t=>`<option ${t[0]===e.type?"selected":""}>${esc(t[0])}</option>`).join("")}</select></label><label>Event date<input name="date" type="date" value="${esc(e.date)}"></label></div>
     ${e.date?`<p class="mut sm" style="margin:-4px 0 0">Lock by (D-21): <b>${fmtD(gLock(e),{weekday:"short",month:"short",day:"numeric"})}</b></p>`:""}
     ${ty?`<p class="mut sm" style="margin:0">Minimum touches: ${ty[1]} emails · ${ty[2]} texts · ${ty[3]} posts · in-class: ${esc(ty[4])} · flyers: ${esc(ty[5])}</p>`:""}
@@ -3748,11 +3749,20 @@ function grEv(id){const e=gEv(id);if(!e)return;const r=e.r||{},T=TEAM().filter(m
     <label>Lead goal<input name="goal" type="number" min="0" inputmode="numeric" value="${e.goal===""||e.goal==null?"":esc(e.goal)}" placeholder="${ty?ty[6]+" (default for "+esc(e.type)+")":"0"}"></label>
     <label class="chk"><input type="checkbox" name="ann" ${e.ann?"checked":""} ${ok||e.ann?"":"disabled"}> 📣 Announced ${ok?"":'<small class="mut">— only once it is READY</small>'}</label>
     <button class="btn pri" style="width:100%">Save</button></form>
+  <button class="btn ghost" style="width:100%;margin-top:8px;color:var(--red)" data-a="grEvDel" data-id="${e.id}">🗑 Delete this event</button>
   ${e.date?`<h3 class="grh">21-Day Clock</h3><div class="list">${gTasks(e.id).sort((a,b)=>a.gs-b.gs).map(grTkRow).join("")}</div>`:""}`)}
 P.grEv=d=>grEv(d.id);
+const gNextSlot=mo=>{const U=new Set(gEvs().filter(x=>x.mo===mo).map(x=>x.slot));for(const L of "ABCDEFGHIJKLMNOPQRSTUVWXYZ")if(!U.has(L))return L;return "Z"};
+P.grEvAdd=()=>{const c=gCfg(),mo=GR.mo||gMoNow(),e={id:`g${c.y}_${uid("e")}`,kind:"ev",y:c.y,mo,slot:gNextSlot(mo),title:"",type:"Other",date:"",r:{},msg:"",offer:"",oc:{},goal:"",ann:false};GRO().push(e);save();render();grEv(e.id)};
+P.grEvDel=d=>{const e=gEv(d.id);if(!e)return;const T=gTasks(e.id),L=D.L.filter(l=>l.gev===e.id).length;
+  sheet(`<h3 style="font-size:22px">Delete ${esc(gEvName(e))}?</h3><p class="mut" style="margin:0">${T.filter(t=>!gTkDone(t)).length?`Its ${T.filter(t=>!gTkDone(t)).length} open 21-Day Clock tasks are removed too. `:""}${L?`${L} lead${L>1?"s stay":" stays"} in Leads (no longer tied to this event). `:""}You can undo right after.</p><div class="row"><button class="btn sp" data-sx>Cancel</button><button class="btn pri" data-a="grEvDelGo" data-id="${e.id}" data-go>Delete</button></div>`)};
+P.grEvDelGo=d=>{const e=gEv(d.id);if(!e)return;const i=GRO().indexOf(e),T=gTasks(e.id).filter(t=>!gTkDone(t)),Ls=D.L.filter(l=>l.gev===e.id);
+  GRO().splice(i,1);D.stk=STK().filter(t=>!T.includes(t));Ls.forEach(l=>delete l.gev);save();closeSheet();closePanel();render();
+  toast(`${gEvName(e)} deleted.`,()=>{GRO().splice(i,0,e);D.stk=[...STK(),...T];Ls.forEach(l=>l.gev=e.id);save();render()})};
 P.grEvSave=f=>{const e=gEv(f.dataset.id);if(!e)return;const old=JSON.stringify(e),v=k=>f[k].value.trim();
   e.title=v("title");e.type=f.type.value;e.date=f.date.value;e.msg=v("msg");e.offer=v("offer");e.goal=f.goal.value===""?"":Math.max(0,+f.goal.value||0);
   e.r={};GROLES.forEach(([k])=>{if(f["r_"+k].value)e.r[k]=f["r_"+k].value});e.oc={};GOFFER.forEach(([k])=>{if(f["o_"+k].checked)e.oc[k]=true});
+  if(e.date&&+e.date.slice(0,4)===e.y&&+e.date.slice(5,7)!==e.mo){const nm=+e.date.slice(5,7);if(gEvs().some(x=>x!==e&&x.mo===nm&&x.slot===e.slot))e.slot=gNextSlot(nm);e.mo=nm;GR.mo=nm}
   const want=!!f.ann.checked;if(want&&!gReady(e)){e.ann=false;save();grEv(e.id);return toast("It can be announced once it is READY. Fill in what’s missing first.")}e.ann=want&&gReady(e);
   const n=gClockSync(e);save();render();grEv(e.id);toast(e.date?`Saved. ${n?n+" clock task"+(n>1?"s":"")+" updated.":"Clock tasks are up to date."}`:"Saved.",()=>{Object.assign(e,JSON.parse(old));gClockSync(e);save();render();grEv(e.id)})};
 /* 21-Day Clock list */
@@ -3927,9 +3937,9 @@ IN.grWk=t=>{const c=GRO().find(x=>x.kind==="cfg");if(!c)return;c.wk=c.wk||{};con
 /* ---- Annual Plan ---- */
 function grAnnual(){const A=gAnnual(),c=gCfg();
   return `<p class="mut sm" style="margin:0 0 8px">12 months, ${c.minEv}+ events each. Every month must say READY. Tap a month to open its events.</p>
-  <div class="card" style="overflow:auto;padding:6px 8px"><table class="tbl grsc"><thead><tr><th>Month</th><th>Main (A)</th><th>Event 2 (B)</th><th>Event 3 (C)</th><th>Safety slot (D)</th><th>Dated</th><th>Enroll goal</th><th>Lead target</th><th>Everyday</th><th>Event goals</th><th>Total</th><th>Gap</th><th>Captain + backup</th><th>Status</th></tr></thead><tbody>
+  <div class="card" style="overflow:auto;padding:6px 8px"><table class="tbl grsc"><thead><tr><th>Month</th><th>Main (A)</th><th>Event 2 (B)</th><th>Event 3 (C)</th><th>Safety slot (D)</th><th>More</th><th>Dated</th><th>Enroll goal</th><th>Lead target</th><th>Everyday</th><th>Event goals</th><th>Total</th><th>Gap</th><th>Captain + backup</th><th>Status</th></tr></thead><tbody>
   ${A.map(a=>{const ev=s=>{const e=a.E.find(x=>x.slot===s);return e&&e.title?esc(e.title)+(e.date?` <small class="mut">(${fmtD(e.date,{month:"numeric",day:"numeric"})})</small>`:""):""};
-    return `<tr class="${a.m===gMoNow()?"grcur":""}"><td><button class="lnk" data-a="grMoGo" data-m="${a.m}"><b>${a.mn}</b></button></td><td>${ev("A")}</td><td>${ev("B")}</td><td>${ev("C")}</td><td>${ev("D")}</td><td>${a.F}</td><td>${a.G}</td><td>${a.H}</td><td>${a.I}</td><td>${a.J}</td><td>${a.K}</td><td class="${a.L<0?"redc":""}">${a.L}</td><td>${a.M}</td><td><span class="tag ${a.N.startsWith("READY")?"g":"a"}">${esc(a.N)}</span>${a.late.length?`<br><small class="redc">LATE: ${a.late.map(e=>esc(gEvName(e))).join(", ")}</small>`:""}${a.miss.length?`<br><small class="redc">Missed lead goal: ${a.miss.map(e=>esc(gEvName(e))).join(", ")}</small>`:""}</td></tr>`}).join("")}</tbody></table></div>`}
+    return `<tr class="${a.m===gMoNow()?"grcur":""}"><td><button class="lnk" data-a="grMoGo" data-m="${a.m}"><b>${a.mn}</b></button></td><td>${ev("A")}</td><td>${ev("B")}</td><td>${ev("C")}</td><td>${ev("D")}</td><td>${a.E.filter(x=>!"ABCD".includes(x.slot)).map(x=>esc(x.title||"Extra")+(x.date?` <small class="mut">(${fmtD(x.date,{month:"numeric",day:"numeric"})})</small>`:"")).join("<br>")}</td><td>${a.F}</td><td>${a.G}</td><td>${a.H}</td><td>${a.I}</td><td>${a.J}</td><td>${a.K}</td><td class="${a.L<0?"redc":""}">${a.L}</td><td>${a.M}</td><td><span class="tag ${a.N.startsWith("READY")?"g":"a"}">${esc(a.N)}</span>${a.late.length?`<br><small class="redc">LATE: ${a.late.map(e=>esc(gEvName(e))).join(", ")}</small>`:""}${a.miss.length?`<br><small class="redc">Missed lead goal: ${a.miss.map(e=>esc(gEvName(e))).join(", ")}</small>`:""}</td></tr>`}).join("")}</tbody></table></div>`}
 P.grMoGo=d=>{GR.mo=+d.m;GR.tab="events";render();scrollTo(0,0)};
 /* ---- Plan B: store T1–T11; when a trigger fires, the trigger's owner gets a task with the actions as a checklist ---- */
 const GPBROLE=["Captain","Leader","Owner","Follow-up caller"];
