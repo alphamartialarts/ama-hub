@@ -3944,7 +3944,7 @@ function formEditor(){const x=FO.edit.x;
   <div class="card"><label class="sm" style="font-weight:600;display:grid;gap:4px">Form name <span class="req" style="display:none"></span><input data-in="feTitle" value="${esc(x.title)}" placeholder="e.g. Free Trial Inquiry"></label>
     <div class="row" style="margin-top:12px"><label class="chk"><input type="checkbox" data-ch="feLead" ${x.toLead?"checked":""}> Add people who answer to Leads</label><label class="chk sp"><input type="checkbox" data-ch="feOn" ${x.status==="active"?"checked":""}> Active</label></div></div>
   <div class="card"><div class="ch"><h2>Questions</h2></div><div id="feQs">${feQs()}</div>
-    <div class="row" style="margin-top:10px"><select id="feNewT" aria-label="Question type" style="width:auto;flex:1">${FT.map(([v,l])=>`<option value="${v}">${l}</option>`).join("")}</select><button class="btn blu" data-a="feAdd">+ Add question</button></div></div>
+    <div class="row" style="margin-top:10px"><select id="feNewT" aria-label="Question type" style="width:auto;flex:1">${FT.map(([v,l])=>`<option value="${v}">${l}</option>`).join("")}<option value="bday">🎂 Birthday</option><option value="addr">🏠 Address</option></select><button class="btn blu" data-a="feAdd">+ Add question</button></div></div>
   </div><div class="col" style="position:sticky;top:84px"><div class="card"><div class="ch"><h2>Live preview</h2></div><div class="pubwrap" id="fePrev">${pubFormHTML(x,{preview:true})}</div></div></div></div>
   <div class="row" style="margin-top:16px"><button class="btn" data-a="foBack">Cancel</button>${x.id?`<button class="btn ghost" style="color:var(--red)" data-a="delForm">Delete</button>`:""}<button class="btn pri sp" data-a="feSave">${x.id?"Save":"Create form"}</button></div>`]}
 function feQs(){const x=FO.edit.x;return x.fields.map((q,i)=>`<div class="qrow">
@@ -3955,7 +3955,9 @@ function feQs(){const x=FO.edit.x;return x.fields.map((q,i)=>`<div class="qrow">
 const feRe=()=>{$("#fePrev").innerHTML=pubFormHTML(FO.edit.x,{preview:true})};
 IN.feTitle=t=>{FO.edit.x.title=t.value;feRe()};IN.feLab=t=>{FO.edit.x.fields[+t.dataset.i].label=t.value;feRe()};IN.feOpts=t=>{FO.edit.x.fields[+t.dataset.i].opts=t.value.split(",").map(s=>s.trim()).filter(Boolean);feRe()};
 IN.feReq=t=>{FO.edit.x.fields[+t.dataset.i].req=t.checked;feRe()};IN.feSms=t=>{FO.edit.x.fields[+t.dataset.i].sms=t.checked;feRe()};IN.feLead=t=>FO.edit.x.toLead=t.checked;IN.feOn=t=>FO.edit.x.status=t.checked?"active":"off";
-P.feAdd=()=>{const t=$("#feNewT").value;FO.edit.x.fields.push({id:uid("q"),type:t,label:t==="yesno"?"Yes or no?":t==="check"?"I agree":ftName(t),req:false,opts:t==="select"?["Option 1","Option 2"]:undefined});$("#feQs").innerHTML=feQs();feRe();const ins=document.querySelectorAll("[data-in=feLab]");ins[ins.length-1].select()};
+P.feAdd=()=>{const t=$("#feNewT").value;
+  /* ready-made questions: they fill the lead's birthday and address */
+  if(t==="bday"||t==="addr"){const F=FO.edit.x.fields;if(t==="bday")F.push({id:uid("q"),type:"date",label:"Birthday",req:true});else F.push({id:uid("q"),type:"text",label:"Address",req:true},{id:uid("q"),type:"text",label:"Apartment / suite number (optional)",req:false});$("#feQs").innerHTML=feQs();feRe();return}FO.edit.x.fields.push({id:uid("q"),type:t,label:t==="yesno"?"Yes or no?":t==="check"?"I agree":ftName(t),req:false,opts:t==="select"?["Option 1","Option 2"]:undefined});$("#feQs").innerHTML=feQs();feRe();const ins=document.querySelectorAll("[data-in=feLab]");ins[ins.length-1].select()};
 P.feRm=d=>{FO.edit.x.fields.splice(+d.i,1);$("#feQs").innerHTML=feQs();feRe()};
 P.feMv=d=>{const a=FO.edit.x.fields,i=+d.i,j=i+ +d.n;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];$("#feQs").innerHTML=feQs();feRe()};
 P.feSave=()=>{const x=FO.edit.x;if(!x.title.trim())return toast("Please give the form a name.");if(x.fields.some(q=>!q.label.trim()))return toast("Every question needs words.");
@@ -4001,7 +4003,7 @@ function ffEditor(){const {f,p}=FF.ed;
   <div class="card form"><div class="ch" style="margin:0"><h2>Intro or policy <span class="mut sm" style="font-weight:400">(optional)</span></h2></div>
     <div class="mcard"><div class="tb"><button data-a="ffCmd" data-c="bold"><b>B</b></button><button data-a="ffCmd" data-c="italic"><i>I</i></button><button data-a="ffCmd" data-c="underline"><u>U</u></button><span class="sep"></span><button data-a="ffCmd" data-c="insertUnorderedList">•≡</button></div><div class="ed" id="ffD" contenteditable="true" data-in="ffD" data-ph="What should families know before they fill this in?" style="min-height:90px">${cleanHTML(p.desc)}</div></div></div>
   <div class="card"><div class="ch"><h2>Questions</h2></div><div id="ffQs" class="col" style="gap:10px">${ffQs()}</div>
-    <p class="sm" style="font-weight:600;margin:16px 0 8px">Add a question</p><div class="ffadd">${FFT.map(([t,l,e])=>`<button class="btn sm" data-a="ffAdd" data-t="${t}"><span>${e}</span> ${l}</button>`).join("")}</div></div>
+    <p class="sm" style="font-weight:600;margin:16px 0 8px">Add a question</p><div class="ffadd">${FFT.map(([t,l,e])=>`<button class="btn sm" data-a="ffAdd" data-t="${t}"><span>${e}</span> ${l}</button>`).join("")}<button class="btn sm" data-a="ffAdd" data-t="bday"><span>🎂</span> Birthday</button><button class="btn sm" data-a="ffAdd" data-t="addr"><span>🏠</span> Address</button></div></div>
   <div class="card form"><div class="ch" style="margin:0"><h2>Finish</h2></div>
     <label class="chk"><input type="checkbox" data-ch="ffAg" ${p.agree.on?"checked":""}> Ask them to check “I agree”</label>
     ${p.agree.on?`<label>Agreement text<textarea data-in="ffAgT">${esc(p.agree.text)}</textarea></label>`:""}
@@ -4014,7 +4016,7 @@ IN.ffMin=t=>{FF.ed.f.fields[+t.dataset.i].minDays=t.value===""?"":+t.value};IN.f
 IN.ffAg=t=>{FF.ed.p.agree.on=t.checked;render()};
 P.ffCmd=d=>{$("#ffD").focus();document.execCommand(d.c,false,null);FF.ed.p.desc=$("#ffD").innerHTML;ffRe()};
 const ffQsRe=()=>{$("#ffQs").innerHTML=ffQs();ffRe()};
-P.ffAdd=d=>{const t=d.t,a=FF.ed.f.fields;a.push({id:uid("q"),type:t,label:t==="sig"?"Parent / guardian signature":t==="yesno"?"":t==="check"?"I agree":t==="file"?"Attach a file":"",req:t==="sig",opts:t==="select"?["Option 1","Option 2"]:undefined});ffQsRe();const ins=document.querySelectorAll("[data-in=ffLab]"),el=ins[ins.length-1];el.scrollIntoView({block:"center",behavior:"smooth"});el.focus();el.select()};
+P.ffAdd=d=>{const t=d.t,a=FF.ed.f.fields;if(t==="bday"||t==="addr"){if(t==="bday")a.push({id:uid("q"),type:"date",label:"Birthday",req:true});else a.push({id:uid("q"),type:"text",label:"Address",req:true},{id:uid("q"),type:"text",label:"Apartment / suite number (optional)",req:false});ffQsRe();return}a.push({id:uid("q"),type:t,label:t==="sig"?"Parent / guardian signature":t==="yesno"?"":t==="check"?"I agree":t==="file"?"Attach a file":"",req:t==="sig",opts:t==="select"?["Option 1","Option 2"]:undefined});ffQsRe();const ins=document.querySelectorAll("[data-in=ffLab]"),el=ins[ins.length-1];el.scrollIntoView({block:"center",behavior:"smooth"});el.focus();el.select()};
 P.ffRm=d=>{FF.ed.f.fields.splice(+d.i,1);ffQsRe()};
 P.ffMv=d=>{const a=FF.ed.f.fields,i=+d.i,j=i+ +d.n;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];ffQsRe()};
 P.ffSave=()=>{const {f,p}=FF.ed;if(!f.title.trim())return toast("Please give the form a name.");if(f.fields.some(q=>!q.label.trim()))return toast("Every question needs words.");
