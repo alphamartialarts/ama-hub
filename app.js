@@ -363,6 +363,7 @@ V.home=()=>{
   const qa={checkin:can("checkin")&&'<a class="btn pri" href="#checkin">✅ Open check-in</a>',student:can("people")&&'<button class="btn" data-a="newStudent">+ Student</button>',lead:can("people")&&'<button class="btn" data-a="newLead">+ Lead</button>',messages:can("messages")&&'<a class="btn" href="#messages">✉️ Communication</a>',chat:can("chat")&&'<a class="btn" href="#chat">💬 Team Chat</a>',belts:can("belts")&&'<a class="btn" href="#belts">🥋 Belt testing</a>',calendar:can("calendar")&&'<a class="btn" href="#calendar">📅 Calendar</a>',money:can("money")&&'<a class="btn" href="#money">💳 Billing</a>'};
   const dp=dashP(),qaH=Object.keys(qa).filter(k=>qa[k]&&!dp.qa.includes(k)).map(k=>qa[k]).join("");
   const B={
+    growth:grHomeCard(),
     clock:tcBar(),
     quick:qaH?`<div class="qabar">${qaH}</div>`:"",
     kpi:can("reports")||isBoss()?kpBox(1):"",
@@ -380,7 +381,7 @@ V.home=()=>{
   <div class="dhead"><p class="mut" style="margin:0">${hi}! Here’s ${fmtD(t,{weekday:"long",month:"long",day:"numeric"})}. ${CLOUD?"":`<span class="sm">· Sample data</span>`}</p><button class="btn sm ghost" data-a="dashCust">⚙︎ Customize</button></div>
   <div class="dgrid">${blocks}</div>`]};
 /* Dashboard layout: each person picks which blocks show, their order and size (saved on this device, like the menu). */
-const DASHB=[["clock","⏱ Time clock"],["quick","⚡ Quick buttons"],["kpi","📊 KPIs"],["alerts","🚨 Alert student list"],["classes","📋 Today’s classes"],["birthdays","🎂 Birthdays this week"],["coming","📅 Coming up"]];
+const DASHB=[["growth","📈 Growth this month"],["clock","⏱ Time clock"],["quick","⚡ Quick buttons"],["kpi","📊 KPIs"],["alerts","🚨 Alert student list"],["classes","📋 Today’s classes"],["birthdays","🎂 Birthdays this week"],["coming","📅 Coming up"]];
 const DASHQ=[["checkin","✅ Open check-in"],["student","+ Student"],["lead","+ Lead"],["messages","✉️ Communication"],["chat","💬 Team Chat"],["belts","🥋 Belt testing"],["calendar","📅 Calendar"],["money","💳 Billing"]];
 const DPK=()=>"amaHub.dash."+(meId()||"local");
 const dashP=()=>{let p=null;try{p=JSON.parse(localStorage.getItem(DPK())||"null")}catch(e){}p=Object.assign({order:[],hide:[],half:{classes:1,birthdays:1,coming:1},qa:["calendar","money"]},p||{});
@@ -3708,11 +3709,11 @@ function gClockSync(e){if(!e)return 0;const L=gTasks(e.id);let n=0;
     STK().push({id:`g_${e.id}_${i}`,t,to,due,note,by:who(),at:nowTs(),done:{},gev:e.id,gs:i,nn:!pp,quiet:true});made.add(i);n++});
   e.made=[...made];return n}
 /* ---- screen ---- */
-const GR={tab:"events",mo:0,cf:"open",cw:"me",lf:"todo",q:""};
+const GR={tab:"cmd",mo:0,cf:"open",cw:"me",lf:"todo",q:""};
 const gMoNow=()=>{const y=gCfg().y,t=today(),ty=+t.slice(0,4);return ty<y?1:ty>y?12:+t.slice(5,7)};
 V.growth=()=>{if(!grOk())return ["Growth",'<p class="empty">Growth isn’t available for your account.</p>',""];grSeed();if(!GR.mo)GR.mo=gMoNow();
-  const T=[["events","📅 Events"],["clock","⏱ 21-Day Clock"],["leads","📞 Leads"],["settings","⚙️ Settings"]];
-  const body=GR.tab==="clock"?grClock():GR.tab==="leads"?grLeads():GR.tab==="settings"?grSettings():grEvents();
+  grPlanB();const T=[["cmd","🎯 Command Center"],["events","📅 Events"],["clock","⏱ 21-Day Clock"],["leads","📞 Leads"],["score","📊 Scorecard"],["weekly","📆 Weekly Pulse"],["annual","🗓 Annual Plan"],["planb","🛟 Plan B"],["settings","⚙️ Settings"]];
+  const VW={cmd:grCmd,events:grEvents,clock:grClock,leads:grLeads,score:grScore,weekly:grWeekly,annual:grAnnual,planb:grPlanBView,settings:grSettings},body=(VW[GR.tab]||grCmd)();
   return [`Growth ${gCfg().y}`,`<div class="ptabs" role="tablist">${T.map(([k,l])=>`<button role="tab" data-a="grTab" data-t="${k}" aria-selected="${k===GR.tab}">${l}</button>`).join("")}</div>${body}`,`<button class="btn pri" data-a="grDay">📋 Event-day leads</button>`]};
 P.grTab=d=>{GR.tab=d.t;render();scrollTo(0,0)};
 /* Events: one month at a time, 4 slots */
@@ -3757,10 +3758,10 @@ P.grEvSave=f=>{const e=gEv(f.dataset.id);if(!e)return;const old=JSON.stringify(e
 /* 21-Day Clock list */
 function grTkRow(t){const e=gEv(t.gev),s=gTkStat(t),off=GSTEPS[t.gs]?GSTEPS[t.gs][0]:0,dn=gTkDone(t),mine=t.to===tcMe();
   return `<div class="li grtk"><div class="t"><b>${t.nn?'<span class="redc">(no name!)</span> ':""}${esc(GSTEPS[t.gs]?GSTEPS[t.gs][2]:t.t)}</b><small>${gDay(off)} · due ${fmtD(t.due,{weekday:"short",month:"short",day:"numeric"})} · ${esc(e?gEvName(e):"")} · ${t.nn?"owner (until someone is picked)":esc(tcName(t.to))}</small></div><span class="tag ${gStCls(s)}">${s}</span>${dn?"":`<button class="btn sm${mine?" blu":""}" data-a="grTkDone" data-id="${t.id}">Done</button>`}</div>`}
-function grClock(){const me0=tcMe(),L=STK().filter(t=>t.gev&&gEv(t.gev)&&(GR.cw==="all"||t.to===me0)).filter(t=>{const s=gTkStat(t);return GR.cf==="all"?true:GR.cf==="od"?s==="OVERDUE":GR.cf==="soon"?s==="DUE SOON":s!=="Done"}).sort((a,b)=>a.due.localeCompare(b.due)||a.gs-b.gs);
+function grClock(){const me0=tcMe(),L=STK().filter(t=>t.gev&&gEv(t.gev)&&(GR.cw==="all"||t.to===me0)).filter(t=>{const s=gTkStat(t);return GR.cf==="all"?true:GR.cf==="od"?s==="OVERDUE":GR.cf==="soon"?s==="DUE SOON":GR.cf==="nn"?!!t.nn&&s!=="Done":s!=="Done"}).sort((a,b)=>a.due.localeCompare(b.due)||a.gs-b.gs);
   const all=STK().filter(t=>t.gev&&gEv(t.gev)),od=all.filter(t=>gTkStat(t)==="OVERDUE").length,nn=all.filter(t=>t.nn&&!gTkDone(t)).length;
   const seg=(k,o)=>`<div class="seg">${o.map(([v,l])=>`<button data-a="grCf" data-k="${k}" data-v="${v}" aria-pressed="${GR[k]===v}">${l}</button>`).join("")}</div>`;
-  return `<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px">${seg("cw",[["me","Mine"],["all","Everyone"]])}${seg("cf",[["open","Open"],["od","OVERDUE"],["soon","DUE SOON"],["all","All"]])}</div>
+  return `<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px">${seg("cw",[["me","Mine"],["all","Everyone"]])}${seg("cf",[["open","Open"],["od","OVERDUE"],["soon","DUE SOON"],["nn","No name"],["all","All"]])}</div>
   ${od||nn?`<div class="card" style="border-color:#f3c0c0;padding:10px 14px;margin-bottom:10px">${od?`<b class="redc">${od} task${od>1?"s":""} OVERDUE</b> — finish within 24h (Plan B T6). `:""}${nn?`<b class="redc">${nn} task${nn>1?"s have":" has"} no name</b> — pick the person in the event.`:""}</div>`:""}
   ${L.length?`<div class="card" style="padding:4px 12px"><div class="list">${L.map(grTkRow).join("")}</div></div>`:`<p class="empty">${GR.cw==="me"?"No checkpoint tasks for you here.":"Nothing here."} Tasks appear when an event gets a date.</p>`}`}
 P.grCf=d=>{GR[d.k]=d.v;render()};
@@ -3773,13 +3774,14 @@ function grLeads(){const t=today(),pr=s=>{const i=GACT.indexOf(s);return i<0?99:
   let L=(GR.lf==="all"?D.L.filter(l=>gIn(l)):gLeads()).map(l=>({l,s:gStat(l)}));
   if(GR.lf==="todo")L=L.filter(x=>["CALL NOW (24h missed)","NO-SHOW: rebook in 24h","CALL TODAY","FOLLOW-UP DUE","Mark showed Y/N"].includes(x.s));
   else if(GR.lf==="open")L=L.filter(x=>x.s!=="ENROLLED"&&x.s!=="Closed (lost)");
+  else if(GR.lf.startsWith("s:"))L=L.filter(x=>x.s.startsWith(GR.lf.slice(2)));
   if(q)L=L.filter(x=>[gLName(x.l),x.l.parent,x.l.phone,x.l.first,x.l.last].join(" ").toLowerCase().includes(q));
   L.sort((a,b)=>pr(a.s)-pr(b.s)||gIn(b.l).localeCompare(gIn(a.l)));
   const cnt=k=>gLeads().filter(l=>gStat(l).startsWith(k)).length;
   const flags=[["CALL NOW","Not called in 24h"],["NO-SHOW","No-shows to rebook"],["FOLLOW-UP DUE","Follow-ups due"],["Mark showed","Intros to mark showed"],["CALL TODAY","Call today"]].map(([k,l])=>[l,cnt(k),k]).filter(x=>x[1]);
   return `<form class="card grq" data-form="grQuick"><b>➕ Quick add</b><div class="grqf"><input name="n" placeholder="Parent name" autocomplete="off" required><input name="p" type="tel" inputmode="tel" placeholder="Phone" required><select name="s">${grSrcOpts("")}</select><button class="btn pri">Add</button></div><p class="err" id="grqErr"></p></form>
   ${flags.length?`<div class="grflags">${flags.map(([l,n,k])=>`<span class="tag ${gStCls(k)}">${n} · ${l}</span>`).join("")}</div>`:""}
-  <div class="row" style="gap:8px;flex-wrap:wrap;margin:10px 0"><div class="seg">${[["todo","To do"],["open","Open"],["all","All"]].map(([v,l])=>`<button data-a="grLf" data-v="${v}" aria-pressed="${GR.lf===v}">${l}</button>`).join("")}</div><small class="mut">${GR.lf==="all"?"Every lead in Kickly":`Leads since ${fmtD(gFrom())} (when Growth started)`}</small><input class="inp sp" data-in="grQ" value="${esc(GR.q)}" placeholder="Search name or phone" style="max-width:240px"></div>
+  <div class="row" style="gap:8px;flex-wrap:wrap;margin:10px 0"><div class="seg">${[["todo","To do"],["open","Open"],["all","All"]].map(([v,l])=>`<button data-a="grLf" data-v="${v}" aria-pressed="${GR.lf===v}">${l}</button>`).join("")}</div>${GR.lf.startsWith("s:")?`<span class="tag a">${esc(GR.lf.slice(2))} <button class="lnk" data-a="grLf" data-v="todo" aria-label="Clear filter">✕</button></span>`:""}<small class="mut">${GR.lf==="all"?"Every lead in Kickly":`Leads since ${fmtD(gFrom())} (when Growth started)`}</small><input class="inp sp" data-in="grQ" value="${esc(GR.q)}" placeholder="Search name or phone" style="max-width:240px"></div>
   ${L.length?`<div class="card" style="padding:4px 12px"><div class="list" id="grLL">${L.slice(0,300).map(({l,s})=>{const e=l.gev&&gEv(l.gev);return `<div class="li rowb" data-a="grLead" data-id="${l.id}" tabindex="0"><div class="t"><b>${esc(gLName(l))}</b><small>${esc(l.phone||"")} · in ${fmtD(gIn(l))} · ${esc(e?gEvName(e):l.source||"")}${l.age?" · age "+esc(l.age):""}</small></div><span class="tag ${gStCls(s)}">${esc(s)}</span></div>`}).join("")}</div></div>`:`<p class="empty">${GR.lf==="todo"?"Nothing to do right now. 🎉":"No leads here."}</p>`}`}
 P.grLf=d=>{GR.lf=d.v;render()};
 IN.grQ=t=>{GR.q=t.value;const p=t.selectionStart;render();const x=document.querySelector('[data-in="grQ"]');if(x){x.focus();try{x.setSelectionRange(p,p)}catch(e){}}};
@@ -3838,6 +3840,133 @@ function grSettings(){const c=gCfg(),m=gMath(c),pc=x=>Math.round(x*100);
     <p class="mut sm">Main, Booth and Birthday touches come from the LEAD workbook. PNO, Buddy Week, Seminar, Other and all default lead goals are starting guesses: adjust them after a few events.</p></div>`}
 IN.grCfg=t=>{const c=GRO().find(x=>x.kind==="cfg");if(!c)return;let v=+t.value;if(!isFinite(v)||v<0)return;if(t.dataset.p)v=Math.min(100,v)/100;if(t.dataset.k==="y"&&(v<2020||v>2100))return toast("Pick a year like 2027.");c[t.dataset.k]=v;save();render()};
 IN.grTy=t=>{const c=GRO().find(x=>x.kind==="cfg");if(!c)return;const i=+t.dataset.i,j=+t.dataset.j;c.types[i][j]=[1,2,3,6].includes(j)?Math.max(0,+t.value||0):t.value;save();render()};
+
+/* ---- Growth part 2: Monthly Scorecard, Weekly Pulse, Annual Plan, Command Center, Plan B (sheets 2, 6, 7, 8 + Command Center) ---- */
+const gInR=(x,a,b)=>!!x&&x>=a&&x<=b;
+const gEom=(y,m)=>ymd(new Date(y,m,0));
+const gCnt=(a,b)=>{const L=D.L;return {h:L.filter(l=>gInR(gIn(l),a,b)).length,i:L.filter(l=>gInR(gBk(l),a,b)).length,j:L.filter(l=>gInR(gIntro(l),a,b)&&gShw(l)==="Y").length,k:L.filter(l=>gEnr(l)&&gInR(gEnrD(l),a,b)).length}};
+/* students Kickly saw leave in a month (a hint next to the drops box) */
+const gDropHint=(a,b)=>D.S.filter(s=>!isStaffProg(s.prog)&&stat(s)==="inactive"&&gInR(offDate(s),a,b)).length;
+/* sheet "6 Monthly Scorecard" */
+function gScore(c=gCfg()){const t=today(),y=c.y,m0=gMath(c),R=[];let sumD=0,sumK=0,cumM=0;
+  for(let m=1;m<=12;m++){const B=`${y}-${pad(m)}-01`,C=gEom(y,m),prevC=m>1?gEom(y,m-1):null,D0=m0.enr;
+    const E=m>1&&t>prevC?Math.max(0,sumD-sumK):0,F=D0+E,G=gLT(F,c),n=gCnt(B,C),L=c.dr&&c.dr[m]!=null&&c.dr[m]!==""?+c.dr[m]:null;
+    const started=t>=B,M=started?n.k-(L||0):null;if(started)cumM+=M;const N=started?c.now+cumM:null,O=Math.round(c.now+(c.goal-c.now)*m/12);
+    const P=n.h?n.i/n.h:null,Q=n.i?n.j/n.i:null,Rr=n.j?n.k/n.j:null,days=(parseD(C)-parseD(B))/864e5+1,el=started?Math.min(days,(parseD(t)-parseD(B))/864e5+1):0;
+    let S;if(!started)S="Upcoming";else if(t>C)S=n.k>=F?`HIT ✓ (${n.k} of ${F})`:`MISSED by ${F-n.k} → added to next month`;else{const need=G*el/days;S=n.h>=need?`ON PACE (${n.h} leads)`:`BEHIND PACE: ${n.h} leads, need ${Math.ceil(need-1e-9)} by today`}
+    let T="";if(started){T=n.h<G*Math.min(1,el/days)*.9?"Leads → T1 Lead Blitz":P!=null&&P<c.rb*.85?"Booking → T2":Q!=null&&Q<c.rs*.85?"Show-up → T3":Rr!=null&&Rr<c.rc*.85?"Closing → T4":"None: every step is on target"}
+    R.push({m,B,C,D:D0,E,F,G,H:n.h,I:n.i,J:n.j,K:n.k,L,M,N,O,P,Q,R:Rr,S,T,el,days,hint:gDropHint(B,C)});sumD+=D0;sumK+=n.k}
+  return R}
+/* sheet "7 Weekly Pulse": Monday–Sunday weeks */
+function gWeeks(c=gCfg()){const t=today(),y=c.y,j1=parseD(`${y}-01-01`),dow=(j1.getDay()+6)%7,SC=gScore(c),W=[];let B=addDays(`${y}-01-01`,-dow);
+  for(let n=1;n<=53;n++){const C=addDays(B,6),mid=parseD(addDays(B,3)),mi=mid.getFullYear()<y?0:mid.getFullYear()>y?11:mid.getMonth(),dim=new Date(mid.getFullYear(),mid.getMonth()+1,0).getDate();
+    const Dt=Math.ceil(SC[mi].G*7/dim-1e-9),k=gCnt(B,C),I=D.L.filter(l=>gInR(gIn(l),B,C)&&/^MISSED|^Late/.test(gCall24(l))).length;
+    const J=t<B?"":t<=C?(k.h>=Dt?"ON TARGET":`This week: ${k.h} of ${Dt}`):(k.h>=Dt?"ON TARGET ✓":`SHORT ${Dt-k.h} leads → T1`);
+    W.push({n,B,C,Dt,E:k.h,F:k.i,G:k.j,H:k.k,I,J,x:(c.wk||{})[n]||{}});B=addDays(B,7)}
+  return W}
+/* sheet "2 Annual Plan" */
+function gAnnual(c=gCfg()){const m0=gMath(c),lt=gLT(m0.enr,c);return GMON.map((mn,i)=>{const m=i+1,E=gEvs().filter(e=>e.mo===m),F=E.filter(e=>e.date).length,J=E.reduce((a,e)=>a+(gGoal(e)||0),0),K=(+c.every||0)+J,L=K-lt,M=E.filter(e=>e.date&&(e.r||{}).cap&&(e.r||{}).bcap).length,late=E.filter(e=>gEvStat(e).k==="late"),miss=E.filter(e=>e.date&&e.date<today()&&gGoal(e)&&D.L.filter(l=>l.gev===e.id).length<gGoal(e));
+  const N=F<c.minEv?`NEEDS WORK: only ${F} event(s) with a date (need ${c.minEv})`:L<0?`NEEDS WORK: lead goals short by ${-L} (raise goals or use slot D)`:M<F?`NEEDS WORK: ${F-M} event(s) without captain + backup`:late.length?"NEEDS WORK: an event is LATE":"READY ✓";
+  return {m,mn,E,F,G:m0.enr,H:lt,I:+c.every||0,J,K,L,M,N,late,miss}})}
+/* ---- Command Center ---- */
+function gFlags(){const L=gLeads(),cnt=k=>L.filter(l=>gStat(l).startsWith(k)).length,T=STK().filter(t=>t.gev&&gEv(t.gev)),A=gAnnual();
+  return {callNow:cnt("CALL NOW"),noShow:cnt("NO-SHOW"),fu:cnt("FOLLOW-UP DUE"),mark:cnt("Mark showed"),od:T.filter(t=>gTkStat(t)==="OVERDUE").length,nn:T.filter(t=>t.nn&&!gTkDone(t)).length,
+    late:gEvs().filter(e=>gEvStat(e).k==="late").length,notReady:A.filter(a=>a.N.startsWith("NEEDS")).length,missed:A.reduce((x,a)=>x+a.miss.length,0),soon:T.filter(t=>gTkStat(t)==="DUE SOON").length,callToday:cnt("CALL TODAY")}}
+function grCmd(){const c=gCfg(),mo=gMoNow(),S=gScore(c)[mo-1],t=today(),f=gFlags(),inY=+t.slice(0,4)===c.y,pre=+t.slice(0,4)<c.y;
+  const dl=inY?Math.max(0,(parseD(S.C)-parseD(t))/864e5):null,per=dl?Math.ceil(Math.max(0,S.G-S.H)/dl*10)/10:null;
+  const row=(l,g,a,n)=>`<tr><td>${l}</td><td><b>${g}</b></td><td><b>${a}</b></td><td class="mut sm">${n||""}</td></tr>`;
+  const fl=(n,l,a,act)=>`<button class="grfl${n?" on":""}" data-a="grGo" ${a}><b>${n}</b><span>${l}</span><small>${act}</small></button>`;
+  const SC=gScore(c),ytdG=SC.slice(0,mo).reduce((a,x)=>a+x.D,0),ytdK=SC.reduce((a,x)=>a+x.K,0),ytdLG=SC.slice(0,mo).reduce((a,x)=>a+x.G,0),ytdH=SC.reduce((a,x)=>a+x.H,0);
+  return `${pre?`<div class="card grnote">The plan starts in January. Get every month READY in the Annual Plan now.</div>`:""}
+  <div class="grid2"><div class="col"><div class="card"><div class="ch" style="margin:0"><h2>${GMON[mo-1]} ${c.y}</h2><span class="grst ${/^HIT|^ON PACE/.test(S.S)?"ready":/^MISSED|^BEHIND/.test(S.S)?"late":"opt"}">${esc(S.S)}</span></div>
+    <table class="tbl grct"><thead><tr><th>This month</th><th>Goal</th><th>Actual</th><th></th></tr></thead><tbody>
+    ${row("New students (enrolled)",S.F,S.K,S.E?`Includes ${S.E} carried from last month.`:"Goal includes any shortfall carried from last month.")}
+    ${row("Leads",S.G,S.H,`Lead goal includes the ${Math.round(c.buf*100)}% safety buffer.`)}
+    ${row("Intros booked",Math.ceil(S.F/(c.rs*c.rc)-1e-9),S.I)}${row("Intros that showed up",Math.ceil(S.F/c.rc-1e-9),S.J)}</tbody></table>
+    <div class="grbig"><div><b>${dl==null?"—":dl}</b><small>days left this month</small></div><div><b>${per==null?"—":per}</b><small>leads needed per day from now</small></div></div>
+    <p class="mut sm" style="margin:6px 0 0">Weakest step → Plan B: <b>${esc(S.T||"—")}</b></p></div>
+    <div class="card"><div class="ch" style="margin:0"><h2>The year</h2></div><table class="tbl grct"><thead><tr><th></th><th>Goal</th><th>Actual / now</th></tr></thead><tbody>
+    ${row("Active students",c.goal,pre?c.now:(S.N??c.now),`Kickly shows ${ACT().length} active right now.`)}${row("New students so far",ytdG,ytdK)}${row("Leads so far",ytdLG,ytdH)}</tbody></table></div></div>
+  <div class="col"><div class="card"><div class="ch" style="margin:0"><h2>Red flags</h2><span class="mut sm">should all be 0</span></div><div class="grfls">
+    ${fl(f.callNow,"Leads not called in 24h",'data-g="leads" data-f="s:CALL NOW"',"Call them now. (T11)")}
+    ${fl(f.noShow,"No-shows to rebook",'data-g="leads" data-f="s:NO-SHOW"',"Rebook within 24h with 2 time choices. (T3)")}
+    ${fl(f.fu,"Follow-ups due",'data-g="leads" data-f="s:FOLLOW-UP DUE"',"Call / text and set the next follow-up date.")}
+    ${fl(f.mark,"Intros to mark showed Y/N",'data-g="leads" data-f="s:Mark showed"',"Update the lead so the numbers stay true.")}
+    ${fl(f.od,"21-Day Clock tasks OVERDUE",'data-g="clock" data-f="od"',"Finish within 24h. (T6)")}
+    ${fl(f.nn,"Clock tasks with no name",'data-g="clock" data-f="nn"',"Pick the person in the event.")}
+    ${fl(f.late,"Events LATE",'data-g="annual"',"Don’t announce until locked. (T7)")}
+    ${fl(f.notReady,"Months not READY",'data-g="annual"',"Fix dates, names, lead goals.")}
+    ${fl(f.missed,"Events that missed their lead goal",'data-g="annual"',"Scorecard review within 48h. (T5)")}</div></div>
+    <div class="card"><div class="ch" style="margin:0"><h2>Coming up</h2></div><div class="grfls">
+    ${fl(f.soon,"Clock tasks due in the next 3 days",'data-g="clock" data-f="soon"',"Remind each name.")}
+    ${fl(f.callToday,"Leads to call today (under 24h)",'data-g="leads" data-f="s:CALL TODAY"',"Call before the end of the day.")}</div></div>
+    ${grMyWeek()}</div></div>`}
+P.grGo=d=>{GR.tab=d.g;if(d.g==="leads"&&d.f)GR.lf=d.f;if(d.g==="clock"&&d.f){GR.cf=d.f;GR.cw="all"}render();scrollTo(0,0)};
+/* my Growth tasks this week (also on the Dashboard card): no lead names or phone numbers */
+function grMyWeek(){const me0=tcMe(),end=addDays(today(),7),L=STK().filter(t=>(t.gev||t.pb)&&t.to===me0&&!gTkDone(t)&&t.due&&t.due<=end).sort((a,b)=>a.due.localeCompare(b.due));
+  return `<div class="card"><div class="ch" style="margin:0"><h2>My tasks this week</h2><span class="mut sm">${L.length}</span></div>${L.length?`<div class="list">${L.map(t=>{const s=gTkStat(t);return `<div class="li grtk"><div class="t"><b>${esc(t.gev&&GSTEPS[t.gs]?GSTEPS[t.gs][2]:t.t)}</b><small>${t.gev?esc(gEvName(gEv(t.gev)||{})+" · "+gDay(GSTEPS[t.gs][0])):"Plan B"} · due ${fmtD(t.due,{weekday:"short",month:"short",day:"numeric"})}</small></div><span class="tag ${gStCls(s)}">${s}</span><button class="btn sm blu" data-a="grTkDone" data-id="${t.id}">Done</button></div>`}).join("")}</div>`:'<p class="mut sm" style="margin:6px 0 0">Nothing due this week. 👍</p>'}</div>`}
+function grHomeCard(){if(!grOk())return "";const c=gCfg(),S=gScore(c)[gMoNow()-1],bar=(l,a,g)=>{const p=g?Math.min(100,Math.round(a/g*100)):0;return `<div class="grbar"><div class="grbl"><span>${l}</span><b>${a} / ${g}</b></div><i><s style="width:${p}%"></s></i></div>`};
+  grPlanB();return `<div class="card"><div class="ch"><h2>📈 Growth · ${GMON[gMoNow()-1]}</h2><a class="btn sm" href="#growth">Open</a></div>${bar("New students enrolled",S.K,S.F)}${bar("Leads",S.H,S.G)}</div>${grMyWeek()}`}
+/* ---- Scorecard ---- */
+function grScore(){const c=gCfg(),S=gScore(c),pc=x=>x==null?"—":Math.round(x*100)+"%",tot=k=>S.reduce((a,x)=>a+(x[k]||0),0),drT=S.reduce((a,x)=>a+(x.L||0),0);
+  return `<p class="mut sm" style="margin:0 0 8px">Targets: Booking ${pc(c.rb)} · Show ${pc(c.rs)} · Close ${pc(c.rc)} · a rate more than 15% under target is flagged as the weakest step. Enter drops (students who quit) at month end. Shortfalls roll forward automatically.</p>
+  <div class="card" style="overflow:auto;padding:6px 8px"><table class="tbl grsc"><thead><tr><th>Month</th><th>Enroll goal</th><th>+ Carried</th><th>Goal (adj.)</th><th>Lead goal</th><th>Leads</th><th>Booked</th><th>Showed</th><th>Enrolled</th><th>Drops</th><th>Net</th><th>Active</th><th>Target path</th><th>Booking</th><th>Show</th><th>Close</th><th>Status</th><th>Weakest step → Plan B</th></tr></thead><tbody>
+  ${S.map(x=>`<tr class="${x.m===gMoNow()?"grcur":""}"><td><b>${GMON[x.m-1].slice(0,3)}</b></td><td>${x.D}</td><td>${x.E||""}</td><td><b>${x.F}</b></td><td><b>${x.G}</b></td><td>${x.H}</td><td>${x.I}</td><td>${x.J}</td><td>${x.K}</td>
+    <td><input class="inp" type="number" min="0" data-ch="grDr" data-m="${x.m}" value="${x.L??""}" style="width:64px" placeholder="${x.B<=today()&&x.hint?x.hint:""}" title="${x.hint?"Kickly saw "+x.hint+" student(s) leave this month":""}"></td>
+    <td>${x.M??""}</td><td>${x.N??""}</td><td>${x.O}</td><td>${pc(x.P)}</td><td>${pc(x.Q)}</td><td>${pc(x.R)}</td><td><span class="tag ${gStCls(x.S.replace(/^BEHIND.*/,"OVERDUE").replace(/^ON PACE.*/,"ON TARGET"))}">${esc(x.S)}</span></td><td>${esc(x.T)}</td></tr>`).join("")}
+  <tr class="grtot"><td><b>YEAR</b></td><td>${tot("D")}</td><td></td><td></td><td></td><td>${tot("H")}</td><td>${tot("I")}</td><td>${tot("J")}</td><td>${tot("K")}</td><td>${drT}</td><td>${tot("K")-drT}</td><td>${c.now+tot("K")-drT}</td><td>${c.goal}</td><td>${pc(tot("H")?tot("I")/tot("H"):null)}</td><td>${pc(tot("I")?tot("J")/tot("I"):null)}</td><td>${pc(tot("J")?tot("K")/tot("J"):null)}</td><td></td><td></td></tr></tbody></table></div>
+  <p class="mut sm">Counts come from Leads: leads by the day they came in, booked by the day the intro was booked, showed by the intro date, enrolled by the enroll date. The grey number in Drops is how many students Kickly saw leave that month.</p>`}
+IN.grDr=t=>{const c=GRO().find(x=>x.kind==="cfg");if(!c)return;c.dr=c.dr||{};if(t.value==="")delete c.dr[t.dataset.m];else c.dr[t.dataset.m]=Math.max(0,+t.value||0);save();render()};
+/* ---- Weekly Pulse ---- */
+function grWeekly(){const W=gWeeks(),t=today(),cur=W.findIndex(w=>t>=w.B&&t<=w.C);
+  return `<p class="mut sm" style="margin:0 0 8px">For the Monday meeting. Weeks start Monday. Weekly lead target = that month’s lead goal spread over its days.</p>
+  <div class="card" style="overflow:auto;padding:6px 8px"><table class="tbl grsc"><thead><tr><th>Week</th><th>Mon – Sun</th><th>Lead target</th><th>Leads</th><th>Booked</th><th>Showed</th><th>Enrolled</th><th>Not called in 24h</th><th>Status</th><th>Plan B we ran</th><th>Owner / notes</th></tr></thead><tbody>
+  ${W.map((w,i)=>`<tr class="${i===cur?"grcur":""}" ${i===cur?'id="grWk"':""}><td><b>${w.n}</b></td><td style="white-space:nowrap">${fmtD(w.B)} – ${fmtD(w.C)}</td><td>${w.Dt}</td><td>${w.E}</td><td>${w.F}</td><td>${w.G}</td><td>${w.H}</td><td>${w.I?`<b class="redc">${w.I}</b>`:0}</td><td>${w.J?`<span class="tag ${gStCls(w.J.replace(/^SHORT.*/,"OVERDUE"))}">${esc(w.J)}</span>`:""}</td>
+    <td><input class="inp" data-ch="grWk" data-n="${w.n}" data-k="pb" value="${esc(w.x.pb||"")}" placeholder="e.g. T1" style="width:80px"></td><td><input class="inp" data-ch="grWk" data-n="${w.n}" data-k="no" value="${esc(w.x.no||"")}" style="min-width:160px"></td></tr>`).join("")}</tbody></table></div>`}
+IN.grWk=t=>{const c=GRO().find(x=>x.kind==="cfg");if(!c)return;c.wk=c.wk||{};const o=c.wk[t.dataset.n]||(c.wk[t.dataset.n]={});o[t.dataset.k]=t.value.trim().slice(0,300);if(!o.pb&&!o.no)delete c.wk[t.dataset.n];save()};
+/* ---- Annual Plan ---- */
+function grAnnual(){const A=gAnnual(),c=gCfg();
+  return `<p class="mut sm" style="margin:0 0 8px">12 months, ${c.minEv}+ events each. Every month must say READY. Tap a month to open its events.</p>
+  <div class="card" style="overflow:auto;padding:6px 8px"><table class="tbl grsc"><thead><tr><th>Month</th><th>Main (A)</th><th>Event 2 (B)</th><th>Event 3 (C)</th><th>Safety slot (D)</th><th>Dated</th><th>Enroll goal</th><th>Lead target</th><th>Everyday</th><th>Event goals</th><th>Total</th><th>Gap</th><th>Captain + backup</th><th>Status</th></tr></thead><tbody>
+  ${A.map(a=>{const ev=s=>{const e=a.E.find(x=>x.slot===s);return e&&e.title?esc(e.title)+(e.date?` <small class="mut">(${fmtD(e.date,{month:"numeric",day:"numeric"})})</small>`:""):""};
+    return `<tr class="${a.m===gMoNow()?"grcur":""}"><td><button class="lnk" data-a="grMoGo" data-m="${a.m}"><b>${a.mn}</b></button></td><td>${ev("A")}</td><td>${ev("B")}</td><td>${ev("C")}</td><td>${ev("D")}</td><td>${a.F}</td><td>${a.G}</td><td>${a.H}</td><td>${a.I}</td><td>${a.J}</td><td>${a.K}</td><td class="${a.L<0?"redc":""}">${a.L}</td><td>${a.M}</td><td><span class="tag ${a.N.startsWith("READY")?"g":"a"}">${esc(a.N)}</span>${a.late.length?`<br><small class="redc">LATE: ${a.late.map(e=>esc(gEvName(e))).join(", ")}</small>`:""}${a.miss.length?`<br><small class="redc">Missed lead goal: ${a.miss.map(e=>esc(gEvName(e))).join(", ")}</small>`:""}</td></tr>`}).join("")}</tbody></table></div>`}
+P.grMoGo=d=>{GR.mo=+d.m;GR.tab="events";render();scrollTo(0,0)};
+/* ---- Plan B: store T1–T11; when a trigger fires, the trigger's owner gets a task with the actions as a checklist ---- */
+const GPBROLE=["Captain","Leader","Owner","Follow-up caller"];
+function gPbWho(own,ctx){const T=TEAM();if(own&&T.some(m=>m.id===own&&m.status==="active"))return own;const e=ctx&&ctx.ev;if(own==="Captain"&&e&&(e.r||{}).cap)return e.r.cap;if(own==="Follow-up caller"&&e&&(e.r||{}).fu)return e.r.fu;return gOwner()}
+function gPbDue(dl){const t=today(),s=String(dl||"").toLowerCase();if(/same day|today/.test(s))return t;if(/24h/.test(s))return addDays(t,1);if(/48h/.test(s))return addDays(t,2);if(/3 days/.test(s))return addDays(t,3);if(/7 days/.test(s))return addDays(t,7);if(/next intro/.test(s))return addDays(t,2);
+  const dow=(parseD(t).getDay()+6)%7;if(/this week/.test(s))return addDays(t,6-dow);if(/first monday/.test(s))return addDays(t,7-dow);return addDays(t,3)}
+const gPbList=a=>{const p=String(a).split(/\s*\(\d+\)\s*/).filter(Boolean);return (p.length>1?p:String(a).split(/(?<=\.)\s+(?=[A-Z0-9])/)).map(x=>"☐ "+x.trim()).join("\n")};
+function gPbFire(code,key,ctx,why){const c=GRO().find(x=>x.kind==="cfg");if(!c)return 0;const id=`pb_${code}_${key}`.replace(/[^\w-]/g,"_");c.pbm=c.pbm||[];if(c.pbm.includes(id)||STK().some(t=>t.id===id))return 0;
+  const ck=ctx&&ctx.ev?ctx.ev.id:(ctx&&ctx.k)||"";if(STK().some(t=>t.pb===code&&(t.pbk||"")===ck&&!gTkDone(t)))return 0; /* one open Plan B per trigger at a time */
+  const pb=(c.pb||GCFG0().pb).find(x=>x[0]===code);if(!pb)return 0;const to=gPbWho(pb[3],ctx);
+  STK().push({id,t:`Plan B ${code}: ${why}`,to,due:gPbDue(pb[4]),note:`Trigger: ${pb[1]}\n\nWhat we do (all of it):\n${gPbList(pb[2])}\n\nDeadline: ${pb[4]}`,by:"Kickly (Plan B)",at:nowTs(),done:{},pb:code,pbk:ck});
+  c.pbm.push(id);if(c.pbm.length>500)c.pbm=c.pbm.slice(-500);return 1}
+let gPbAt=0;
+function grPlanB(force){if(!grOk()||!GRO().some(x=>x.kind==="cfg"))return 0;if(!force&&Date.now()-gPbAt<60000)return 0;gPbAt=Date.now();const c=gCfg(),t=today(),from=gFrom(),y=+t.slice(0,4),n0=STK().length;let n=0;
+  const wkKey=addDays(t,-((parseD(t).getDay()+6)%7));
+  /* month triggers only inside the plan year, from the month Growth started */
+  if(y===c.y){const S=gScore(c),mo=+t.slice(5,7),cur=S[mo-1],day=+t.slice(8,10);
+    if(cur.C>=from){if(day>=15&&cur.H<Math.ceil(cur.G/2-1e-9))n+=gPbFire("T1",`${c.y}-${mo}-d15`,{k:"leads"},`Day-15 checkpoint: ${cur.H} leads, need ${Math.ceil(cur.G/2-1e-9)}`);
+      if(day>=8){const w=cur.T;if(/^Leads/.test(w))n+=gPbFire("T1",`${wkKey}-ws`,{k:"leads"},`Leads are the weakest step (${cur.H} of ${cur.G})`);
+        [["Booking","T2","Booking rate under target"],["Show-up","T3","Show-up rate under target"],["Closing","T4","Close rate under target"]].forEach(([k,code,l])=>{if(w.startsWith(k))n+=gPbFire(code,`${c.y}-${mo}`,{k:code},l+` (${GMON[mo-1]})`)})}}
+    const W=gWeeks(c),lw=W.find(x=>x.C===addDays(wkKey,-1));if(lw&&lw.B>=from&&/^SHORT/.test(lw.J))n+=gPbFire("T1",`w${lw.B}`,{k:"leads"},`Last week was ${lw.J.replace(" → T1","")}`);
+    S.forEach((x,i)=>{if(x.C<from||t<=x.C)return;if(x.K<x.F){n+=gPbFire("T9",`${c.y}-${x.m}`,{k:"m"+x.m},`${GMON[i]} missed the enroll goal by ${x.F-x.K}`);if(i&&S[i-1].C>=from&&S[i-1].K<S[i-1].F)n+=gPbFire("T10",`${c.y}-${x.m}`,{k:"m"+x.m},`Two months in a row below goal (${GMON[i-1]} + ${GMON[i]})`)}});
+    S.forEach((x,i)=>{if(x.C>=from&&x.L!=null&&x.L>c.drops)n+=gPbFire("T8",`${c.y}-${x.m}`,{k:"d"+x.m},`${x.L} drops in ${GMON[i]} (expected ${c.drops})`)})}
+  gEvs().forEach(e=>{const s=gEvStat(e);if(s.k==="late"&&e.date>=t)n+=gPbFire("T7",`${e.id}-${wkKey}`,{ev:e},`${gEvName(e)} is LATE (needs ${gMissing(e).join(", ")})`);
+    const g=gGoal(e),nl=D.L.filter(l=>l.gev===e.id).length;if(e.date&&e.date>=from&&e.date<t&&g&&nl<g)n+=gPbFire("T5",e.id,{ev:e},`${gEvName(e)} missed its lead goal (${nl} of ${g})`);
+    const od=gTasks(e.id).filter(x=>gTkStat(x)==="OVERDUE").length;if(od)n+=gPbFire("T6",`${e.id}-${wkKey}`,{ev:e},`${od} 21-Day Clock task${od>1?"s":""} overdue for ${gEvName(e)}`)});
+  const cn=gLeads().filter(l=>gStat(l).startsWith("CALL NOW"));if(cn.length)n+=gPbFire("T11",t,{k:"calls"},`${cn.length} lead${cn.length>1?"s":""} not called within 24h`);
+  if(n)save();return n}
+function grPlanBView(){const c=gCfg(),PB=c.pb||GCFG0().pb,T=TEAM().filter(m=>m.status==="active"),open=STK().filter(t=>t.pb&&!gTkDone(t)).sort((a,b)=>a.due.localeCompare(b.due));
+  const own=(v,i)=>`<select class="inp" data-ch="grPbO" data-i="${i}"><option value="">Owner (default)</option><optgroup label="Role">${GPBROLE.map(r=>`<option ${v===r?"selected":""}>${r}</option>`).join("")}</optgroup><optgroup label="Person">${T.map(m=>`<option value="${m.id}" ${v===m.id?"selected":""}>${esc(m.name||m.email)}</option>`).join("")}</optgroup></select>`;
+  return `<div class="card"><div class="ch" style="margin:0"><h2>Running now</h2><button class="btn sm" data-a="grPbCheck">↻ Check triggers</button></div>
+    ${open.length?`<div class="list">${open.map(t=>`<div class="li grtk"><div class="t"><b>${esc(t.t)}</b><small>${esc(tcName(t.to))} · due ${fmtD(t.due,{weekday:"short",month:"short",day:"numeric"})}</small></div><span class="tag ${gStCls(gTkStat(t))}">${gTkStat(t)}</span><button class="btn sm" data-a="tkEdit" data-id="${t.id}">Open</button></div>`).join("")}</div>`:'<p class="mut sm" style="margin:6px 0 0">No Plan B running. Kickly checks the triggers on its own and gives the owner a task with the full checklist when one turns red.</p>'}</div>
+  <div class="card" style="margin-top:12px"><div class="ch" style="margin:0"><h2>Plan B Playbook</h2><span class="mut sm">what we do the moment a flag turns red</span></div>
+    <div class="grpb">${PB.map((p,i)=>`<div class="grpbr"><div class="grpbh"><span class="tag b">${p[0]}</span><b>${esc(p[1])}</b></div><p>${esc(p[2])}</p><div class="row" style="gap:8px;flex-wrap:wrap">${own(p[3],i)}<input class="inp" data-ch="grPbD" data-i="${i}" value="${esc(p[4])}" style="max-width:160px" aria-label="Deadline"></div></div>`).join("")}</div></div>`}
+IN.grPbO=t=>{const c=GRO().find(x=>x.kind==="cfg");if(!c)return;c.pb=c.pb||GCFG0().pb;c.pb[+t.dataset.i][3]=t.value;save()};
+IN.grPbD=t=>{const c=GRO().find(x=>x.kind==="cfg");if(!c)return;c.pb=c.pb||GCFG0().pb;c.pb[+t.dataset.i][4]=t.value.trim()||c.pb[+t.dataset.i][4];save()};
+P.grPbCheck=()=>{const n=grPlanB(true);render();toast(n?`🛟 ${n} Plan B task${n>1?"s":""} started.`:"All clear: no new Plan B needed.")};
 
 V.memberships=()=>["Memberships",`<p class="mut sm" style="margin:0 0 12px">What families can sign up for. Changes here also show in Settings, student profiles and the Billing page.</p><div style="max-width:760px">${payCard()}${dpCard()}${listCard("mems")}<div class="card"><div class="ch"><h2>Membership terms</h2></div><textarea data-ch="cfgText" data-k="memNote" placeholder="e.g. All memberships are non-refundable…" aria-label="Membership terms">${esc(D.cfg.memNote||"")}</textarea><small class="mut">Shown under your plans. Saves when you tap outside the box.</small></div></div>`,`<button class="btn pri" data-a="memNew">+ Membership</button>`];
 V.programs=()=>["Programs",`<p class="mut sm" style="margin:0 0 12px">Your class programs. Renaming one updates the schedule, students and attendance everywhere.</p><div style="max-width:760px">${listCard("programs")}<div class="card"><div class="ch"><h2>Staff programs</h2></div><p class="mut sm" style="margin:-4px 0 6px">Turn on for staff-only programs. Their check-ins are recorded but never counted in a class.</p><div class="list">${D.cfg.programs.map((p,i)=>`<label class="li" style="cursor:pointer"><span class="dot" style="background:${p.color}"></span><div class="t"><b>${esc(p.name)}</b></div><input type="checkbox" class="pstf" data-ch="progStaff" data-i="${i}" ${p.staff?"checked":""} aria-label="${esc(p.name)} is a staff program"></label>`).join("")}</div></div></div>`];

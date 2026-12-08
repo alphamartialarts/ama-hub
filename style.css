@@ -1526,3 +1526,18 @@ td.sced:not(:has(.scs)):not(:has(.scoff)):hover::after{opacity:1}
 .grcalc dt{font-weight:500}
 .grtbl td{padding:4px 6px}.grtbl .inp{padding:6px 8px;font-size:14px}
 .tag.a{background:#fff4dc;color:#8a5a00}
+.grnote{padding:12px 16px;margin-bottom:12px;background:#fff4dc;border-color:#f3dca5;color:#8a5a00;font-weight:600}
+.grct{width:100%;margin-top:8px}.grct td,.grct th{padding:7px 8px;text-align:left;vertical-align:top}
+.grbig{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.grbig div{background:var(--soft);border-radius:12px;padding:10px 12px}.grbig b{display:block;font-size:26px;line-height:1.1}.grbig small{color:var(--mut)}
+.grfls{display:grid;gap:6px;margin-top:8px}
+.grfl{display:grid;grid-template-columns:44px 1fr;column-gap:10px;align-items:center;text-align:left;border:1px solid var(--line);background:var(--card,#fff);color:inherit;border-radius:12px;padding:8px 12px;font:inherit;cursor:pointer}
+.grfl b{grid-row:span 2;font-size:24px;text-align:center;color:var(--ok)}.grfl span{font-weight:600;font-size:14.5px}.grfl small{color:var(--mut);font-size:12.5px}
+.grfl.on{border-color:#f3c0c0;background:var(--rdbg)}.grfl.on b{color:var(--red)}
+.grsc{font-size:13.5px;white-space:nowrap}.grsc td,.grsc th{padding:6px 8px;text-align:left}.grsc td:last-child{white-space:normal;min-width:180px}
+.grsc tr.grcur td{background:#fff8e6}.grsc tr.grtot td{border-top:2px solid var(--line);font-weight:700}
+.grbar{margin:8px 0 4px}.grbl{display:flex;justify-content:space-between;font-size:14px;margin-bottom:4px}
+.grbar i{display:block;height:10px;border-radius:99px;background:var(--soft);overflow:hidden}.grbar s{display:block;height:100%;background:var(--ok);border-radius:99px;text-decoration:none}
+.grpb{display:grid;gap:10px;margin-top:8px}.grpbr{border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.grpbh{display:flex;gap:8px;align-items:flex-start}.grpbr p{margin:6px 0 8px;font-size:14px;color:var(--mut)}
+@media (prefers-color-scheme:dark){.grsc tr.grcur td{background:rgba(255,200,80,.08)}.grnote{background:rgba(255,200,80,.1);border-color:rgba(255,200,80,.25);color:#f3c46b}}
