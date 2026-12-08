@@ -214,7 +214,7 @@ I.agreements='<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17c1.2-1.6
 I.chat='<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 10.5h7M8.5 14h4.5"/>';
 I.schedule='<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8 14h3v3H8z"/>';I.manual='<path d="M4 5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5M8 7h6M8 11h6"/>';
 const ico=k=>`<svg viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>`;
-const VIEWS=[["home","Dashboard"],["checkin","Check-in"],["timeclock","Time Clock"],["people","Students"],["attendance","Attendance"],["belts","Belt Testing"],["videos","Videos"],["calendar","Calendar"],["booking","Booking"],["events","Events"],["aone","Alpha One"],["schedule","Schedule"],["manual","Manual & Kits"],["chat","Team Chat"],["messages","Communication"],["fams","Forms"],["forms","Lead Capture"],["agreements","Agreements"],["memberships","Memberships"],["programs","Programs"],["reports","Reports"],["growth","Growth"],["money","Billing"],["team","Team"],["settings","Settings"],["kadmin","Kickly Admin"],["account","My account"]];
+const VIEWS=[["home","Dashboard"],["checkin","Check-in"],["timeclock","Time Clock"],["people","Students"],["attendance","Attendance"],["belts","Belt Testing"],["videos","Videos"],["calendar","Calendar"],["booking","Booking"],["events","Events"],["aone","Alpha One"],["schedule","Schedule"],["manual","Manual & Kits"],["chat","Team Chat"],["messages","Communication"],["fams","Forms"],["forms","Lead Capture"],["agreements","Agreements"],["memberships","Memberships"],["programs","Programs"],["reports","Reports"],["growth","Event Report"],["money","Billing"],["team","Team"],["settings","Settings"],["kadmin","Kickly Admin"],["account","My account"]];
 const TABS=["home","checkin","people","calendar"];
 document.addEventListener("click",e=>{if(e.target.closest("#moreBtn"))$("#more").classList.add("on")});
 $("#more").addEventListener("click",e=>{if(e.target.id==="more"||e.target.closest("a"))$("#more").classList.remove("on")});
@@ -381,7 +381,7 @@ V.home=()=>{
   <div class="dhead"><p class="mut" style="margin:0">${hi}! Here’s ${fmtD(t,{weekday:"long",month:"long",day:"numeric"})}. ${CLOUD?"":`<span class="sm">· Sample data</span>`}</p><button class="btn sm ghost" data-a="dashCust">⚙︎ Customize</button></div>
   <div class="dgrid">${blocks}</div>`]};
 /* Dashboard layout: each person picks which blocks show, their order and size (saved on this device, like the menu). */
-const DASHB=[["growth","📈 Growth this month"],["clock","⏱ Time clock"],["quick","⚡ Quick buttons"],["kpi","📊 KPIs"],["alerts","🚨 Alert student list"],["classes","📋 Today’s classes"],["birthdays","🎂 Birthdays this week"],["coming","📅 Coming up"]];
+const DASHB=[["growth","📈 Event Report this month"],["clock","⏱ Time clock"],["quick","⚡ Quick buttons"],["kpi","📊 KPIs"],["alerts","🚨 Alert student list"],["classes","📋 Today’s classes"],["birthdays","🎂 Birthdays this week"],["coming","📅 Coming up"]];
 const DASHQ=[["checkin","✅ Open check-in"],["student","+ Student"],["lead","+ Lead"],["messages","✉️ Communication"],["chat","💬 Team Chat"],["belts","🥋 Belt testing"],["calendar","📅 Calendar"],["money","💳 Billing"]];
 const DPK=()=>"amaHub.dash."+(meId()||"local");
 const dashP=()=>{let p=null;try{p=JSON.parse(localStorage.getItem(DPK())||"null")}catch(e){}p=Object.assign({order:[],hide:[],half:{classes:1,birthdays:1,coming:1},qa:["calendar","money"]},p||{});
@@ -494,7 +494,7 @@ const joinLink=m=>location.origin+location.pathname+SQ()+"#join-"+m.token;
 /* only the owner can make someone a manager (also checked by the database) */
 const roleOpts=(sel,owner)=>Object.entries(ROLES).filter(([k])=>owner||(k!=="owner"&&(k!=="manager"||sel==="manager"))).map(([k,r])=>`<option value="${k}" ${k===sel?"selected":""}>${r.l}</option>`).join("");
 function signIn(id){try{localStorage.setItem(ME,id)}catch(e){}}
-const NAVG=[["Daily",["home","checkin","calendar","booking","attendance"]],["Students",["people","belts","videos","events"]],["Team",["aone","schedule","manual","chat"]],["Engage",["messages","fams","forms","agreements"]],["Business",["growth","memberships","programs","reports","money"]],["Admin",["team","settings","kadmin"]]];
+const NAVG=[["Daily",["home","checkin","calendar","booking","attendance"]],["Students",["people","belts","videos","events"]],["Team",["aone","schedule","manual","chat"]],["Engage",["messages","fams","forms","agreements"]],["Business",["memberships","programs","reports","money"]],["Admin",["team","settings","kadmin"]]];
 const NPK=()=>"amaHub.nav."+(meId()||"local");
 const navP=()=>{let p=null;try{p=JSON.parse(localStorage.getItem(NPK())||"null")}catch(e){}return Object.assign({fav:[],hide:[],col:{}},p||{})};
 const navSave=p=>{try{localStorage.setItem(NPK(),JSON.stringify(p))}catch(e){}upPush();buildNav();route()};
@@ -508,7 +508,7 @@ function navSideHTML(){const u=tcMe(),ns=myNextShift(u),t=today(),W=TEAM().filte
   <div class="nsc"><span>👥 Working today</span>${W.length?W.map(z=>`<div class="nsw"><i class="${tcOpen(z.m.id)?"on":""}"></i>${esc(z.m.name||z.m.email)}${z.L[0]?`<small>${t12(z.L[0].start)}</small>`:""}</div>`).join(""):"<small>No one scheduled</small>"}</div></div>`}
 P.tabSc_old=d=>{if(d.t==="chat"){if(view!=="chat")location.hash="#chat";return}AO.tab=d.t;if(view!=="aone")location.hash="#aone";else{render();scrollTo(0,0)}};
 function tabHi(){if(!shortNav())return;const ns=document.querySelector("#nav .nside");if(ns){const h=navSideHTML();if(ns.outerHTML!==h)ns.outerHTML=h}}
-function buildNav(){try{logoPaint()}catch(e){}const m0=me();try{const m=me();ACCK=m?accOf(m).v.join(","):""}catch(e){}const ok=v=>can(v)&&v!=="timeclock",p=navP(),all=VIEWS.map(v=>v[0]).filter(k=>k!=="account"&&ok(k)),fav=p.fav.filter(k=>all.includes(k)),hide=new Set(p.hide);
+function buildNav(){try{logoPaint()}catch(e){}const m0=me();try{const m=me();ACCK=m?accOf(m).v.join(","):""}catch(e){}const ok=v=>can(v)&&v!=="timeclock"&&v!=="growth",p=navP(),all=VIEWS.map(v=>v[0]).filter(k=>k!=="account"&&ok(k)),fav=p.fav.filter(k=>all.includes(k)),hide=new Set(p.hide);
   const grouped=new Set(NAVG.flatMap(g=>g[1])),groups=NAVG.map(([g,ks])=>[g,ks.filter(k=>all.includes(k))]).concat([["More",all.filter(k=>!grouped.has(k))]]).filter(g=>g[1].length);
   const item=(k,f)=>`<a href="#${k}" data-v="${k}"${f?` draggable="true" data-fav="${k}"`:""}>${ico(k)}<span>${vLabel(k)}</span><button class="nstar${f?" on":""}" data-a="navFav" data-k="${k}" aria-label="${f?"Remove from":"Add to"} favorites" title="${f?"Unpin":"Pin to favorites"}">★</button></a>`;
   $("#nav").innerHTML=((!CLOUD||m0)&&!isKiosk()?`<button class="nqs" data-a="qsOpen" aria-label="Search">🔍<span>Search</span><kbd>${qsMac?"⌘K":"Ctrl K"}</kbd></button>`:"")+(fav.length?`<div class="ngrp nfav"><div class="ngh fav" data-drop="fav">★ Favorites</div>${fav.map(k=>item(k,true)).join("")}</div>`:"")+
@@ -2148,9 +2148,9 @@ P.aoImp=()=>{const f=document.createElement("input");f.type="file";f.accept=".js
   const keep=AOD().filter(y=>y.k==="staff"||(y.k==="doc"&&String(y.id).startsWith("doc")&&!String(y.id).startsWith("doc-"))),add=[{id:"teams",k:"teams",list:j.teams},{id:"training",k:"training",...j.training},...(j.src?[{id:"src",k:"src",...j.src}]:[]),...j.positions,...j.items,...j.docs,...j.staff.map(s=>({id:"hint-"+aoNorm(s.name),k:"hint",...s}))];
   D.ao=[...keep,...add];save();render();toast(`Imported ${j.positions.length} positions, ${j.items.length} checklist items and ${j.docs.length} manual pages.`)};r.readAsText(x)};f.click()};
 V.manual=()=>["Manual & Kits",aoManual(),""];
-V.aone=()=>{const boss=isBoss();if(window.__aoTab){AO.tab=window.__aoTab;window.__aoTab=null}if(AOD().some(x=>x.k==="staff"&&aoIsOwner(x.uid))&&tcBoss()){D.ao=AOD().filter(x=>!(x.k==="staff"&&aoIsOwner(x.uid)));save()}if(AO.tab==="schedule"||AO.tab==="manual"){const t=AO.tab;AO.tab=null;setTimeout(()=>location.hash="#"+t,0)}if(AO.tab==="kpi"||(AO.tab==="meet"&&!mtgOk()))AO.tab=null;if(!AO.tab)AO.tab=boss&&!aoStaff(tcMe())?"team":"today";if((!boss&&(AO.tab==="team"||AO.tab==="setup"))||(AO.tab==="owner"&&!tcBoss()))AO.tab="today";
-  const tabs=[["today","Today"],...(boss?[["team","Team today"]]:[]),...(mtgOk()?[["meet","Meetings"]]:[]),...(tcBoss()?[["owner","Owner 🔒"]]:[]),...(boss?[["setup","Setup"]]:[])];
-  const body=AO.tab==="meet"?aoMeet():AO.tab==="today"&&SV.open?svForm():AO.tab==="schedule"?V.schedule()[1]:AO.tab==="owner"?owOwner():AO.tab==="team"?aoTeam():AO.tab==="manual"?aoManual():AO.tab==="setup"?aoSetup():aoToday();
+V.aone=()=>{const boss=isBoss();if(window.__aoTab){AO.tab=window.__aoTab;window.__aoTab=null}if(AOD().some(x=>x.k==="staff"&&aoIsOwner(x.uid))&&tcBoss()){D.ao=AOD().filter(x=>!(x.k==="staff"&&aoIsOwner(x.uid)));save()}if(AO.tab==="schedule"||AO.tab==="manual"){const t=AO.tab;AO.tab=null;setTimeout(()=>location.hash="#"+t,0)}if(AO.tab==="kpi"||(AO.tab==="meet"&&!mtgOk())||(AO.tab==="growth"&&!grOk()))AO.tab=null;if(!AO.tab)AO.tab=boss&&!aoStaff(tcMe())?"team":"today";if((!boss&&(AO.tab==="team"||AO.tab==="setup"))||(AO.tab==="owner"&&!tcBoss()))AO.tab="today";
+  const tabs=[["today","Today"],...(boss?[["team","Team today"]]:[]),...(mtgOk()?[["meet","Meetings"]]:[]),...(grOk()?[["growth","📈 Event Report"]]:[]),...(tcBoss()?[["owner","Owner 🔒"]]:[]),...(boss?[["setup","Setup"]]:[])];
+  const body=AO.tab==="meet"?aoMeet():AO.tab==="growth"?grBody():AO.tab==="today"&&SV.open?svForm():AO.tab==="schedule"?V.schedule()[1]:AO.tab==="owner"?owOwner():AO.tab==="team"?aoTeam():AO.tab==="manual"?aoManual():AO.tab==="setup"?aoSetup():aoToday();
   return [SCHL().hub,`<div class="ptabs" role="tablist" ${tabs.length<2?"hidden":""}>${tabs.map(([k,l])=>`<button role="tab" data-a="aoTab" data-t="${k}" aria-selected="${k===AO.tab}">${l}</button>`).join("")}</div>${body}`,tcBoss()?`<a class="btn" href="#timeclock">⏱ Timesheets</a>`:""]};
 /* clock in → open checklist; clock out → remind about unfinished items */
 const AOMSG=["Get the job done 💪 You’ve got this.","We finish what we start.","Almost there — finish strong!","Leaders close the loop. Just a few more."];
@@ -3625,8 +3625,8 @@ const GSTEPS=[[-21,"cap","LOCK: title, date, message, offer 5/5, all names, lead
   [-3,"cap","Last-call email + 2nd text + 4th social post."],
   [-1,"cap","Reminder text to everyone signed up. Pack and set up. 5-min role walk-through with the team."],
   [0,"lc","EVENT: greet every family, capture every name + phone, closer books intros on the spot."],
-  [1,"fu","Call EVERY lead within 24 hours. Enter all leads in Kickly (Growth → Leads)."],
-  [3,"closer","Offer deadline reminder. Fill in the event result (Growth → Events). What broke? What worked?"],
+  [1,"fu","Call EVERY lead within 24 hours. Enter all leads in Kickly (Alpha One → Event Report → Leads)."],
+  [3,"closer","Offer deadline reminder. Fill in the event result (Alpha One → Event Report → Events). What broke? What worked?"],
   [7,"fu","Last-chance message. Unbooked leads → long follow-up list + invite to next event."]];
 const gDay=n=>n===0?"D-day":n<0?"D"+n:"D+"+n;
 /* sheet "1 Goals" + "8 Plan B Playbook" */
@@ -3654,6 +3654,9 @@ const gEvs=()=>GRO().filter(x=>x.kind==="ev"&&x.y===gCfg().y).sort((a,b)=>a.mo-b
 const gEv=id=>GRO().find(x=>x.kind==="ev"&&x.id===id);
 const gCode=e=>pad(e.mo)+"-"+e.slot;
 const gSlotL=e=>GSLOT[e.slot]||"Extra event";
+const gIsN=v=>typeof v==="string"&&v.startsWith("n:");
+const gPName=v=>!v?"":gIsN(v)?v.slice(2):tcName(v);
+const gStaffOf=v=>v&&!gIsN(v)&&TEAM().some(m=>m.id===v&&m.status==="active")?v:"";
 const gEvName=e=>e.title||(gSlotL(e)+" · "+GMON[e.mo-1]);
 const gType=t=>gCfg().types.find(x=>x[0]===t);
 /* "1 Goals" calculated block */
@@ -3703,7 +3706,7 @@ function gTkStat(t){if(gTkDone(t))return "Done";const d=t.due,n=today();if(n>d)r
 function gClockSync(e){if(!e)return 0;const L=gTasks(e.id);let n=0;
   if(!e.date){L.filter(t=>!gTkDone(t)).forEach(t=>{const i=STK().indexOf(t);if(i>=0){STK().splice(i,1);n++}});e.made=[];return n}
   const made=new Set(e.made||[]),nm=gEvName(e);
-  GSTEPS.forEach(([off,role,txt],i)=>{const pp=(e.r||{})[role]||"",to=pp||gOwner(),due=addDays(e.date,off),t=`${pp?"":"(no name!) "}${nm} · ${gDay(off)}: ${txt}`,note=`21-Day Clock · ${nm} (${fmtD(e.date,{month:"short",day:"numeric"})}) · ${GROLES.find(r=>r[0]===role)[1]}${pp?"":" — nobody is assigned yet. Pick a name in Growth → Events."}`;
+  GSTEPS.forEach(([off,role,txt],i)=>{const pp=(e.r||{})[role]||"",out=gIsN(pp),to=(out?gStaffOf((e.r||{}).cap):gStaffOf(pp)||(pp&&!out?pp:""))||gOwner(),due=addDays(e.date,off),t=`${pp?"":"(no name!) "}${out?`[for ${pp.slice(2)}] `:""}${nm} · ${gDay(off)}: ${txt}`,note=`21-Day Clock · ${nm} (${fmtD(e.date,{month:"short",day:"numeric"})}) · ${GROLES.find(r=>r[0]===role)[1]}${pp?"":" — nobody is assigned yet. Pick a name in Alpha One → Event Report → Events."}${out?` — ${pp.slice(2)} is not on the Kickly team, so this reminder comes to you to pass on.`:""}`;
     let x=L.find(y=>y.gs===i);
     if(x){if(gTkDone(x))return;if(x.due!==due||x.to!==to||x.t!==t){x.due=due;x.to=to;x.t=t;x.note=note;x.nn=!pp;n++}return}
     if(made.has(i))return; /* cleared after it was done: leave it gone */
@@ -3712,10 +3715,13 @@ function gClockSync(e){if(!e)return 0;const L=gTasks(e.id);let n=0;
 /* ---- screen ---- */
 const GR={tab:"cmd",mo:0,cf:"open",cw:"me",lf:"todo",q:""};
 const gMoNow=()=>{const y=gCfg().y,t=today(),ty=+t.slice(0,4);return ty<y?1:ty>y?12:+t.slice(5,7)};
-V.growth=()=>{if(!grOk())return ["Growth",'<p class="empty">Growth isn’t available for your account.</p>',""];grSeed();if(!GR.mo)GR.mo=gMoNow();
+V.growth=()=>{AO.tab="growth";setTimeout(()=>{if(location.hash!=="#aone")location.hash="#aone"},0);return V.aone()};
+P.grOpen=()=>{AO.tab="growth";if(view==="aone"){render();scrollTo(0,0)}else location.hash="#aone"};
+const grActs=()=>`<button class="btn" data-a="grPr">🖨 Print</button><button class="btn pri" data-a="grDay">📋 Event-day leads</button>`;
+function grBody(){if(!grOk())return '<p class="empty">The Event Report isn’t available for your account.</p>';grSeed();if(!GR.mo)GR.mo=gMoNow();
   grPlanB();const T=[["cmd","🎯 Command Center"],["events","📅 Events"],["clock","⏱ 21-Day Clock"],["leads","📞 Leads"],["score","📊 Scorecard"],["weekly","📆 Weekly Pulse"],["annual","🗓 Annual Plan"],["planb","🛟 Plan B"],["settings","⚙️ Settings"]];
   const VW={cmd:grCmd,events:grEvents,clock:grClock,leads:grLeads,score:grScore,weekly:grWeekly,annual:grAnnual,planb:grPlanBView,settings:grSettings},body=(VW[GR.tab]||grCmd)();
-  return [`Growth ${gCfg().y}`,`<div class="ptabs" role="tablist">${T.map(([k,l])=>`<button role="tab" data-a="grTab" data-t="${k}" aria-selected="${k===GR.tab}">${l}</button>`).join("")}</div>${body}`,`<button class="btn" data-a="grPr">🖨 Print</button><button class="btn pri" data-a="grDay">📋 Event-day leads</button>`]};
+  return `<div class="grhd"><h2>Event Report ${gCfg().y}</h2><div class="row grhda">${grActs()}</div></div><div class="grsub" role="tablist">${T.map(([k,l])=>`<button role="tab" data-a="grTab" data-t="${k}" aria-selected="${k===GR.tab}">${l}</button>`).join("")}</div>${body}`}
 P.grTab=d=>{GR.tab=d.t;render();scrollTo(0,0)};
 /* ---- Print (black and white): tasks for the week, event-day lead sheet, monthly wall board ---- */
 P.grPr=()=>{const T=TEAM().filter(m=>m.status==="active"),E=gEvs().filter(e=>e.date&&e.date>=addDays(today(),-7)).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,30),mo=GR.mo||gMoNow();
@@ -3730,12 +3736,12 @@ P.grPrGo=()=>window.print();
 P.grPrX=()=>{const o=$("#grpr");if(o)o.remove();document.body.classList.remove("grprint")};
 P.grPrTasks=()=>{const u=$("#grPrP").value,t=today(),mon=addDays(t,-((parseD(t).getDay()+6)%7)),sun=addDays(mon,6),ids=u?[u]:[...new Set(STK().filter(x=>(x.gev||x.pb)&&!gTkDone(x)&&x.due&&x.due<=sun).map(x=>x.to))];
   const pg=id=>{const L=STK().filter(x=>(x.gev||x.pb)&&x.to===id&&!gTkDone(x)&&x.due&&x.due<=sun).sort((a,b)=>a.due.localeCompare(b.due));
-    return `<section class="grpp"><h1>${esc(tcName(id))}</h1><p>Growth tasks · week of ${fmtD(mon,{weekday:"short",month:"short",day:"numeric"})} – ${fmtD(sun,{month:"short",day:"numeric",year:"numeric"})}</p>
-    ${L.length?`<table><thead><tr><th style="width:34px">Done</th><th style="width:110px">Due</th><th>Task</th><th style="width:28%">Event</th></tr></thead><tbody>${L.map(x=>`<tr><td class="grbox">☐</td><td>${fmtD(x.due,{weekday:"short",month:"short",day:"numeric"})}${x.due<t?"<br><b>OVERDUE</b>":""}</td><td>${esc(x.gev&&GSTEPS[x.gs]?GSTEPS[x.gs][2]:x.t)}${x.pb?`<div class="grpnote">${esc(x.note||"").replace(/\n/g,"<br>")}</div>`:""}</td><td>${x.gev&&gEv(x.gev)?esc(gEvName(gEv(x.gev)))+" · "+gDay(GSTEPS[x.gs][0]):"Plan B"}</td></tr>`).join("")}</tbody></table>`:"<p><b>No Growth tasks this week.</b></p>"}
+    return `<section class="grpp"><h1>${esc(tcName(id))}</h1><p>Event Report tasks · week of ${fmtD(mon,{weekday:"short",month:"short",day:"numeric"})} – ${fmtD(sun,{month:"short",day:"numeric",year:"numeric"})}</p>
+    ${L.length?`<table><thead><tr><th style="width:34px">Done</th><th style="width:110px">Due</th><th>Task</th><th style="width:28%">Event</th></tr></thead><tbody>${L.map(x=>`<tr><td class="grbox">☐</td><td>${fmtD(x.due,{weekday:"short",month:"short",day:"numeric"})}${x.due<t?"<br><b>OVERDUE</b>":""}</td><td>${esc(x.gev&&GSTEPS[x.gs]?GSTEPS[x.gs][2]:x.t)}${x.pb?`<div class="grpnote">${esc(x.note||"").replace(/\n/g,"<br>")}</div>`:""}</td><td>${x.gev&&gEv(x.gev)?esc(gEvName(gEv(x.gev)))+" · "+gDay(GSTEPS[x.gs][0]):"Plan B"}</td></tr>`).join("")}</tbody></table>`:"<p><b>No Event Report tasks this week.</b></p>"}
     <p class="grpf">One name per job. Finish each task by its due date and tap Done in Kickly.</p></section>`};
   grPrint(ids.length?ids.map(pg).join(""):pg(tcMe()))};
 P.grPrLeads=()=>{const e=gEv($("#grPrE").value),lc=e&&(e.r||{}).lc;
-  grPrint(`<section class="grpp"><h1>${e?esc(gEvName(e)):"Event"} — lead sheet</h1><p>${e?fmtD(e.date,{weekday:"long",month:"long",day:"numeric",year:"numeric"}):"Date: ____________"} · Lead capture: ${lc?esc(tcName(lc)):"____________"} · Page ___</p>
+  grPrint(`<section class="grpp"><h1>${e?esc(gEvName(e)):"Event"} — lead sheet</h1><p>${e?fmtD(e.date,{weekday:"long",month:"long",day:"numeric",year:"numeric"}):"Date: ____________"} · Lead capture: ${lc?esc(gPName(lc)):"____________"} · Page ___</p>
   <table class="grpl"><thead><tr><th style="width:30px">#</th><th>Parent name</th><th style="width:22%">Phone</th><th style="width:24%">Child</th><th style="width:60px">Age</th></tr></thead><tbody>${Array.from({length:25},(_,i)=>`<tr><td>${i+1}</td><td></td><td></td><td></td><td></td></tr>`).join("")}</tbody></table>
   <p class="grpf">A lead = a name + a phone number. Enter every lead in Kickly the same day. Call within 24 hours.</p></section>`)};
 P.grPrBoard=()=>{const m=+$("#grPrM").value,c=gCfg(),S=gScore(c)[m-1],t=today(),dl=t>=S.B&&t<=S.C?(parseD(S.C)-parseD(t))/864e5:null;
@@ -3749,7 +3755,7 @@ function grEvents(){const c=gCfg(),mo=GR.mo,E=gEvs().filter(e=>e.mo===mo),gm=gMa
   const card=e=>{const s=gEvStat(e),L=D.L.filter(l=>l.gev===e.id),g=gGoal(e),past=e.date&&e.date<today(),T=gTasks(e.id),od=T.filter(t=>gTkStat(t)==="OVERDUE").length;
     return `<div class="card grev" data-a="grEv" data-id="${e.id}" role="button" tabindex="0"><div class="grevh"><span class="grslot">${e.slot} · ${gSlotL(e)}</span>${e.type?`<span class="tag">${esc(e.type)}</span>`:""}${e.ann?'<span class="tag g">📣 Announced</span>':""}</div>
       <b class="grevt">${esc(e.title||"(no title yet)")}</b>
-      <small class="mut">${e.date?`${fmtD(e.date,{weekday:"short",month:"short",day:"numeric"})} · lock by ${fmtD(gLock(e))}`:"No date yet"}${g?` · lead goal ${g}`:""}${e.r&&e.r.cap?` · Captain ${esc(tcName(e.r.cap))}`:""}</small>
+      <small class="mut">${e.date?`${fmtD(e.date,{weekday:"short",month:"short",day:"numeric"})} · lock by ${fmtD(gLock(e))}`:"No date yet"}${g?` · lead goal ${g}`:""}${e.r&&e.r.cap?` · Captain ${esc(gPName(e.r.cap))}`:""}</small>
       <div class="grst ${s.k}">${esc(s.l)}</div>
       ${e.date?`<small class="mut">Leads ${L.length} · booked ${L.filter(gBk).length} · showed ${L.filter(l=>gShw(l)==="Y").length} · enrolled ${L.filter(gEnr).length}${od?` · <b class="redc">${od} clock task${od>1?"s":""} overdue</b>`:""}</small>`:""}
       ${past&&g?`<div class="grres ${L.length>=g?"hit":"miss"}">${L.length>=g?`HIT lead goal (${L.length} vs ${g})`:`MISSED by ${g-L.length} leads → scorecard review in 48h`}</div>`:""}</div>`};
@@ -3759,7 +3765,7 @@ function grEvents(){const c=gCfg(),mo=GR.mo,E=gEvs().filter(e=>e.mo===mo),gm=gMa
   <p class="mut sm">Give an event a date and Kickly makes its 12 checkpoint tasks (D-21 → D+7) for the right people. Change the date or a name and the tasks move with it.</p>`}
 P.grMo=d=>{GR.mo=+d.m;render()};
 function grEv(id){const e=gEv(id);if(!e)return;const r=e.r||{},T=TEAM().filter(m=>m.status==="active"),ty=gType(e.type),s=gEvStat(e),ok=gReady(e);
-  const ppl=k=>`<select name="r_${k}"><option value="">— pick —</option>${T.map(m=>`<option value="${m.id}" ${r[k]===m.id?"selected":""}>${esc(m.name||m.email)}</option>`).join("")}</select>`;
+  const ppl=k=>`<input name="r_${k}" list="grStaffL" value="${esc(gPName(r[k]))}" placeholder="Pick or type a name" autocomplete="off">`;
   panel(`<div class="ch"><h2>${e.slot} · ${GMON[e.mo-1]}</h2><button class="btn sm" data-close>Close</button></div>
   <div class="grst ${s.k}" style="margin-bottom:10px">${esc(s.l)}</div>
   <form class="form" data-form="grEvSave" data-id="${e.id}">
@@ -3767,7 +3773,7 @@ function grEv(id){const e=gEv(id);if(!e)return;const r=e.r||{},T=TEAM().filter(m
     <div class="two"><label>Type<select name="type"><option value="">—</option>${gCfg().types.map(t=>`<option ${t[0]===e.type?"selected":""}>${esc(t[0])}</option>`).join("")}</select></label><label>Event date<input name="date" type="date" value="${esc(e.date)}"></label></div>
     ${e.date?`<p class="mut sm" style="margin:-4px 0 0">Lock by (D-21): <b>${fmtD(gLock(e),{weekday:"short",month:"short",day:"numeric"})}</b></p>`:""}
     ${ty?`<p class="mut sm" style="margin:0">Minimum touches: ${ty[1]} emails · ${ty[2]} texts · ${ty[3]} posts · in-class: ${esc(ty[4])} · flyers: ${esc(ty[5])}</p>`:""}
-    <h3 class="grh">One name per job</h3><div class="two">${GROLES.map(([k,l])=>`<label>${l}${ppl(k)}</label>`).join("")}</div>
+    <h3 class="grh">One name per job</h3><datalist id="grStaffL">${T.map(m=>`<option value="${esc(m.name||m.email)}">`).join("")}</datalist><p class="mut sm" style="margin:-2px 0 0">Pick someone on the team, or type any name (a parent, a leader from another school…). Kickly reminders go to team members; for anyone else they go to the captain to pass on.</p><div class="two">${GROLES.map(([k,l])=>`<label>${l}${ppl(k)}</label>`).join("")}</div>
     <label>Message <span class="mut sm">"[Event] helps kids build ___ so they can ___"</span><textarea name="msg" rows="2">${esc(e.msg)}</textarea></label>
     <label>Offer details<textarea name="offer" rows="2" placeholder="e.g. Friends come free + 1-month Beginner Package; 10 spots; ends at the event">${esc(e.offer)}</textarea></label>
     <div><span style="font-size:14px;font-weight:600">Offer check</span><div class="grchk">${GOFFER.map(([k,l])=>`<label class="chk"><input type="checkbox" name="o_${k}" ${(e.oc||{})[k]?"checked":""}> ${l}</label>`).join("")}</div></div>
@@ -3786,13 +3792,13 @@ P.grEvDelGo=d=>{const e=gEv(d.id);if(!e)return;const i=GRO().indexOf(e),T=gTasks
   toast(`${gEvName(e)} deleted.`,()=>{GRO().splice(i,0,e);D.stk=[...STK(),...T];Ls.forEach(l=>l.gev=e.id);save();render()})};
 P.grEvSave=f=>{const e=gEv(f.dataset.id);if(!e)return;const old=JSON.stringify(e),v=k=>f[k].value.trim();
   e.title=v("title");e.type=f.type.value;e.date=f.date.value;e.msg=v("msg");e.offer=v("offer");e.goal=f.goal.value===""?"":Math.max(0,+f.goal.value||0);
-  e.r={};GROLES.forEach(([k])=>{if(f["r_"+k].value)e.r[k]=f["r_"+k].value});e.oc={};GOFFER.forEach(([k])=>{if(f["o_"+k].checked)e.oc[k]=true});
+  const T0=TEAM().filter(m=>m.status==="active");e.r={};GROLES.forEach(([k])=>{const v=f["r_"+k].value.trim().slice(0,60);if(!v)return;const m=T0.find(x=>(x.name||x.email||"").toLowerCase()===v.toLowerCase());e.r[k]=m?m.id:"n:"+v});e.oc={};GOFFER.forEach(([k])=>{if(f["o_"+k].checked)e.oc[k]=true});
   if(e.date&&+e.date.slice(0,4)===e.y&&+e.date.slice(5,7)!==e.mo){const nm=+e.date.slice(5,7);if(gEvs().some(x=>x!==e&&x.mo===nm&&x.slot===e.slot))e.slot=gNextSlot(nm);e.mo=nm;GR.mo=nm}
   const want=!!f.ann.checked;if(want&&!gReady(e)){e.ann=false;save();grEv(e.id);return toast("It can be announced once it is READY. Fill in what’s missing first.")}e.ann=want&&gReady(e);
   const n=gClockSync(e);save();render();grEv(e.id);toast(e.date?`Saved. ${n?n+" clock task"+(n>1?"s":"")+" updated.":"Clock tasks are up to date."}`:"Saved.",()=>{Object.assign(e,JSON.parse(old));gClockSync(e);save();render();grEv(e.id)})};
 /* 21-Day Clock list */
 function grTkRow(t){const e=gEv(t.gev),s=gTkStat(t),off=GSTEPS[t.gs]?GSTEPS[t.gs][0]:0,dn=gTkDone(t),mine=t.to===tcMe();
-  return `<div class="li grtk"><div class="t"><b>${t.nn?'<span class="redc">(no name!)</span> ':""}${esc(GSTEPS[t.gs]?GSTEPS[t.gs][2]:t.t)}</b><small>${gDay(off)} · due ${fmtD(t.due,{weekday:"short",month:"short",day:"numeric"})} · ${esc(e?gEvName(e):"")} · ${t.nn?"owner (until someone is picked)":esc(tcName(t.to))}</small></div><span class="tag ${gStCls(s)}">${s}</span>${dn?"":`<button class="btn sm${mine?" blu":""}" data-a="grTkDone" data-id="${t.id}">Done</button>`}</div>`}
+  return `<div class="li grtk"><div class="t"><b>${t.nn?'<span class="redc">(no name!)</span> ':""}${esc(GSTEPS[t.gs]?GSTEPS[t.gs][2]:t.t)}</b><small>${gDay(off)} · due ${fmtD(t.due,{weekday:"short",month:"short",day:"numeric"})} · ${esc(e?gEvName(e):"")} · ${t.nn?"owner (until someone is picked)":(()=>{const pp=e&&GSTEPS[t.gs]?(e.r||{})[GSTEPS[t.gs][1]]:"";return gIsN(pp)?`${esc(pp.slice(2))} (reminders go to ${esc(tcName(t.to))})`:esc(tcName(t.to))})()}</small></div><span class="tag ${gStCls(s)}">${s}</span>${dn?"":`<button class="btn sm${mine?" blu":""}" data-a="grTkDone" data-id="${t.id}">Done</button>`}</div>`}
 function grClock(){const me0=tcMe(),L=STK().filter(t=>t.gev&&gEv(t.gev)&&(GR.cw==="all"||t.to===me0)).filter(t=>{const s=gTkStat(t);return GR.cf==="all"?true:GR.cf==="od"?s==="OVERDUE":GR.cf==="soon"?s==="DUE SOON":GR.cf==="nn"?!!t.nn&&s!=="Done":s!=="Done"}).sort((a,b)=>a.due.localeCompare(b.due)||a.gs-b.gs);
   const all=STK().filter(t=>t.gev&&gEv(t.gev)),od=all.filter(t=>gTkStat(t)==="OVERDUE").length,nn=all.filter(t=>t.nn&&!gTkDone(t)).length;
   const seg=(k,o)=>`<div class="seg">${o.map(([v,l])=>`<button data-a="grCf" data-k="${k}" data-v="${v}" aria-pressed="${GR[k]===v}">${l}</button>`).join("")}</div>`;
@@ -3816,7 +3822,7 @@ function grLeads(){const t=today(),pr=s=>{const i=GACT.indexOf(s);return i<0?99:
   const flags=[["CALL NOW","Not called in 24h"],["NO-SHOW","No-shows to rebook"],["FOLLOW-UP DUE","Follow-ups due"],["Mark showed","Intros to mark showed"],["CALL TODAY","Call today"]].map(([k,l])=>[l,cnt(k),k]).filter(x=>x[1]);
   return `<form class="card grq" data-form="grQuick"><b>➕ Quick add</b><div class="grqf"><input name="n" placeholder="Parent name" autocomplete="off" required><input name="p" type="tel" inputmode="tel" placeholder="Phone" required><select name="s">${grSrcOpts("")}</select><button class="btn pri">Add</button></div><p class="err" id="grqErr"></p></form>
   ${flags.length?`<div class="grflags">${flags.map(([l,n,k])=>`<span class="tag ${gStCls(k)}">${n} · ${l}</span>`).join("")}</div>`:""}
-  <div class="row" style="gap:8px;flex-wrap:wrap;margin:10px 0"><div class="seg">${[["todo","To do"],["open","Open"],["all","All"]].map(([v,l])=>`<button data-a="grLf" data-v="${v}" aria-pressed="${GR.lf===v}">${l}</button>`).join("")}</div>${GR.lf.startsWith("s:")?`<span class="tag a">${esc(GR.lf.slice(2))} <button class="lnk" data-a="grLf" data-v="todo" aria-label="Clear filter">✕</button></span>`:""}<small class="mut">${GR.lf==="all"?"Every lead in Kickly":`Leads since ${fmtD(gFrom())} (when Growth started)`}</small><input class="inp sp" data-in="grQ" value="${esc(GR.q)}" placeholder="Search name or phone" style="max-width:240px"></div>
+  <div class="row" style="gap:8px;flex-wrap:wrap;margin:10px 0"><div class="seg">${[["todo","To do"],["open","Open"],["all","All"]].map(([v,l])=>`<button data-a="grLf" data-v="${v}" aria-pressed="${GR.lf===v}">${l}</button>`).join("")}</div>${GR.lf.startsWith("s:")?`<span class="tag a">${esc(GR.lf.slice(2))} <button class="lnk" data-a="grLf" data-v="todo" aria-label="Clear filter">✕</button></span>`:""}<small class="mut">${GR.lf==="all"?"Every lead in Kickly":`Leads since ${fmtD(gFrom())} (when the Event Report started)`}</small><input class="inp sp" data-in="grQ" value="${esc(GR.q)}" placeholder="Search name or phone" style="max-width:240px"></div>
   ${L.length?`<div class="card" style="padding:4px 12px"><div class="list" id="grLL">${L.slice(0,300).map(({l,s})=>{const e=l.gev&&gEv(l.gev);return `<div class="li rowb" data-a="grLead" data-id="${l.id}" tabindex="0"><div class="t"><b>${esc(gLName(l))}</b><small>${esc(l.phone||"")} · in ${fmtD(gIn(l))} · ${esc(e?gEvName(e):l.source||"")}${l.age?" · age "+esc(l.age):""}</small></div><span class="tag ${gStCls(s)}">${esc(s)}</span></div>`}).join("")}</div></div>`:`<p class="empty">${GR.lf==="todo"?"Nothing to do right now. 🎉":"No leads here."}</p>`}`}
 P.grLf=d=>{GR.lf=d.v;render()};
 IN.grQ=t=>{GR.q=t.value;const p=t.selectionStart;render();const x=document.querySelector('[data-in="grQ"]');if(x){x.focus();try{x.setSelectionRange(p,p)}catch(e){}}};
@@ -3828,7 +3834,7 @@ P.grDay=()=>{grSeed();const t=today(),E=gEvs().filter(e=>e.date&&Math.abs(daysAg
   sheet(`<h3 style="font-size:22px">📋 Event-day leads</h3><p class="mut sm" style="margin:2px 0 10px">Name + phone, tap Add, hand the tablet to the next family.</p>
   <form class="form" data-form="grDayGo"><label>Parent name<input name="n" autocomplete="off" required style="font-size:20px"></label><label>Phone<input name="p" type="tel" inputmode="tel" required style="font-size:20px"></label><label>Event<select name="s">${grSrcOpts(sel)}</select></label><p class="err" id="grdErr"></p><button class="btn pri" style="width:100%;font-size:19px;padding:14px">Add lead</button></form><p class="mut sm" id="grdN" style="text-align:center;margin:8px 0 0"></p>`);setTimeout(()=>{const x=document.querySelector('[data-form="grDayGo"] [name=n]');if(x)x.focus()},80)};
 P.grDayGo=f=>{const r=grNewLead(f.n.value.trim(),f.p.value.trim(),f.s.value);if(typeof r==="string"){$("#grdErr").textContent=r;return}$("#grdErr").textContent="";f.n.value="";f.p.value="";f.n.focus();
-  const ev=r.gev&&gEv(r.gev),n=ev?D.L.filter(l=>l.gev===ev.id).length:0;$("#grdN").textContent=`✓ ${r.parent} added${ev?` · ${n} lead${n>1?"s":""} for ${gEvName(ev)}`:""}`;if(view==="growth")render()};
+  const ev=r.gev&&gEv(r.gev),n=ev?D.L.filter(l=>l.gev===ev.id).length:0;$("#grdN").textContent=`✓ ${r.parent} added${ev?` · ${n} lead${n>1?"s":""} for ${gEvName(ev)}`:""}`;if(view==="aone")render()};
 /* one lead: the Lead Log row */
 function grLead(id){const l=lead(id);if(!l)return;const s=gStat(l),c24=gCall24(l),T=TEAM().filter(m=>m.status==="active"),ev=l.gev?"ev:"+l.gev:(l.source||"Walk-in"),t=today();
   panel(`<div class="ch"><h2>${esc(gLName(l))}</h2><button class="btn sm" data-close>Close</button></div>
@@ -3941,7 +3947,7 @@ P.grGo=d=>{GR.tab=d.g;if(d.g==="leads"&&d.f)GR.lf=d.f;if(d.g==="clock"&&d.f){GR.
 function grMyWeek(){const me0=tcMe(),end=addDays(today(),7),L=STK().filter(t=>(t.gev||t.pb)&&t.to===me0&&!gTkDone(t)&&t.due&&t.due<=end).sort((a,b)=>a.due.localeCompare(b.due));
   return `<div class="card"><div class="ch" style="margin:0"><h2>My tasks this week</h2><span class="mut sm">${L.length}</span></div>${L.length?`<div class="list">${L.map(t=>{const s=gTkStat(t);return `<div class="li grtk"><div class="t"><b>${esc(t.gev&&GSTEPS[t.gs]?GSTEPS[t.gs][2]:t.t)}</b><small>${t.gev?esc(gEvName(gEv(t.gev)||{})+" · "+gDay(GSTEPS[t.gs][0])):"Plan B"} · due ${fmtD(t.due,{weekday:"short",month:"short",day:"numeric"})}</small></div><span class="tag ${gStCls(s)}">${s}</span><button class="btn sm blu" data-a="grTkDone" data-id="${t.id}">Done</button></div>`}).join("")}</div>`:'<p class="mut sm" style="margin:6px 0 0">Nothing due this week. 👍</p>'}</div>`}
 function grHomeCard(){if(!grOk())return "";const c=gCfg(),S=gScore(c)[gMoNow()-1],bar=(l,a,g)=>{const p=g?Math.min(100,Math.round(a/g*100)):0;return `<div class="grbar"><div class="grbl"><span>${l}</span><b>${a} / ${g}</b></div><i><s style="width:${p}%"></s></i></div>`};
-  grPlanB();return `<div class="card"><div class="ch"><h2>📈 Growth · ${GMON[gMoNow()-1]}</h2><a class="btn sm" href="#growth">Open</a></div>${bar("New students enrolled",S.K,S.F)}${bar("Leads",S.H,S.G)}</div>${grMyWeek()}`}
+  grPlanB();return `<div class="card"><div class="ch"><h2>📈 Event Report · ${GMON[gMoNow()-1]}</h2><button class="btn sm" data-a="grOpen">Open</button></div>${bar("New students enrolled",S.K,S.F)}${bar("Leads",S.H,S.G)}</div>${grMyWeek()}`}
 /* ---- Scorecard ---- */
 function grScore(){const c=gCfg(),S=gScore(c),pc=x=>x==null?"—":Math.round(x*100)+"%",tot=k=>S.reduce((a,x)=>a+(x[k]||0),0),drT=S.reduce((a,x)=>a+(x.L||0),0);
   return `<p class="mut sm" style="margin:0 0 8px">Targets: Booking ${pc(c.rb)} · Show ${pc(c.rs)} · Close ${pc(c.rc)} · a rate more than 15% under target is flagged as the weakest step. Enter drops (students who quit) at month end. Shortfalls roll forward automatically.</p>
@@ -3968,7 +3974,7 @@ function grAnnual(){const A=gAnnual(),c=gCfg();
 P.grMoGo=d=>{GR.mo=+d.m;GR.tab="events";render();scrollTo(0,0)};
 /* ---- Plan B: store T1–T11; when a trigger fires, the trigger's owner gets a task with the actions as a checklist ---- */
 const GPBROLE=["Captain","Leader","Owner","Follow-up caller"];
-function gPbWho(own,ctx){const T=TEAM();if(own&&T.some(m=>m.id===own&&m.status==="active"))return own;const e=ctx&&ctx.ev;if(own==="Captain"&&e&&(e.r||{}).cap)return e.r.cap;if(own==="Follow-up caller"&&e&&(e.r||{}).fu)return e.r.fu;return gOwner()}
+function gPbWho(own,ctx){const T=TEAM();if(own&&T.some(m=>m.id===own&&m.status==="active"))return own;const e=ctx&&ctx.ev;if(own==="Captain"&&e&&gStaffOf((e.r||{}).cap))return e.r.cap;if(own==="Follow-up caller"&&e&&gStaffOf((e.r||{}).fu))return e.r.fu;return gOwner()}
 function gPbDue(dl){const t=today(),s=String(dl||"").toLowerCase();if(/same day|today/.test(s))return t;if(/24h/.test(s))return addDays(t,1);if(/48h/.test(s))return addDays(t,2);if(/3 days/.test(s))return addDays(t,3);if(/7 days/.test(s))return addDays(t,7);if(/next intro/.test(s))return addDays(t,2);
   const dow=(parseD(t).getDay()+6)%7;if(/this week/.test(s))return addDays(t,6-dow);if(/first monday/.test(s))return addDays(t,7-dow);return addDays(t,3)}
 const gPbList=a=>{const p=String(a).split(/\s*\(\d+\)\s*/).filter(Boolean);return (p.length>1?p:String(a).split(/(?<=\.)\s+(?=[A-Z0-9])/)).map(x=>"☐ "+x.trim()).join("\n")};

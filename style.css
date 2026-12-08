@@ -1556,3 +1556,7 @@ td.sced:not(:has(.scs)):not(:has(.scoff)):hover::after{opacity:1}
 .grwn span,.grws span{display:block;font-size:20px;font-weight:700;letter-spacing:.06em}.grwn b{display:block;font-size:96px;line-height:1.05;margin-top:8px}
 .grws{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:18px}.grws div{border:2px solid #000;border-radius:12px;padding:12px}.grws span{font-size:13px}.grws b{display:block;font-size:36px}
 @media print{body.grprint>*:not(#grpr){display:none!important}#grpr{position:static;padding:0;overflow:visible}.grprbar{display:none}}
+.grhd{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:2px 0 10px}.grhd h2{margin:0;font-size:24px}.grhda{gap:8px}
+.grsub{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin:0 0 12px;border-bottom:1px solid var(--line)}
+.grsub button{flex:0 0 auto;border:0;background:transparent;color:var(--mut);font:inherit;font-size:14.5px;font-weight:600;padding:8px 10px;border-radius:10px;cursor:pointer}
+.grsub button[aria-selected="true"]{background:var(--soft);color:inherit}

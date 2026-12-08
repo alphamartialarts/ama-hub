@@ -1262,7 +1262,7 @@ const growthRun_ = async () => { await sch(); const G = GR_;
     const seenRef = db.doc(`grlog/seen_${l.id}`); let seen = l.cat ? Date.parse(l.cat) : 0;
     if (!seen) { const s = await seenRef.get(); if (s.exists) seen = s.data().at; else { seen = Date.now(); await seenRef.set({ at: seen }); } }
     const h = (Date.now() - seen) / 36e5, who = caller(l), e = l.gev && ev(l.gev), line = `${l.parent || [l.first, l.last].filter(Boolean).join(" ")} · ${l.phone || ""}${e ? " · " + evName(e) : l.source ? " · " + l.source : ""}`;
-    if (h >= 20 && await grOnce(`l20_${l.id}`)) await grDM(who, `📞 Hi ${first(who)}! A new lead hasn’t been called yet (20 hours in):\n${line}\nPlease call within the next 4 hours, then tap “Called today” in Growth → Leads.`);
+    if (h >= 20 && await grOnce(`l20_${l.id}`)) await grDM(who, `📞 Hi ${first(who)}! A new lead hasn’t been called yet (20 hours in):\n${line}\nPlease call within the next 4 hours, then tap “Called today” in Alpha One → Event Report → Leads.`);
     if ((h >= 24 || G.gStat(l, t).startsWith("CALL NOW")) && await grOnce(`l24_${l.id}`)) { const msg = `🚨 CALL NOW (24h missed): ${line}\nCall today before anything else. (Plan B T11)`; await grDM(who, msg); if (owner && owner !== who) await grDM(owner, msg + `\nFollow-up caller: ${nm(who)}.`); } }
   /* 2) owner: a Growth task overdue more than 24h */
   for (const x of open) if (x.due && G.ago(x.due, t) >= 2 && await grOnce(`od_${x.id}`)) await grDM(owner, `⏱ Overdue more than 24h: ${stepTxt(x)}\nAssigned to ${nm(x.to)} · was due ${G.fmt(x.due)}. (Plan B T6: finish within 24h)`);
@@ -1276,17 +1276,17 @@ const growthRun_ = async () => { await sch(); const G = GR_;
     /* 5) each person: Growth tasks due today or overdue */
     const by = {}; open.filter((x) => x.due && x.due <= t).forEach((x) => { (by[x.to] = by[x.to] || []).push(x); });
     for (const u of Object.keys(by)) { if (!active(u) || !(await grOnce(`day_${u}_${t}`))) continue; const X = by[u].sort((a, b) => a.due.localeCompare(b.due));
-      await grDM(u, `☀️ Good morning ${first(u)}! Your Growth tasks for today:\n${X.slice(0, 15).map((x) => `${x.due < t ? "🔴 OVERDUE · " : "• "}${stepTxt(x)}${x.gev && ev(x.gev) ? " — " + evName(ev(x.gev)) : ""}`).join("\n")}${X.length > 15 ? `\n…and ${X.length - 15} more` : ""}\nTap Done in Growth → 21-Day Clock (or your task list) when finished.`); }
+      await grDM(u, `☀️ Good morning ${first(u)}! Your Event Report tasks for today:\n${X.slice(0, 15).map((x) => `${x.due < t ? "🔴 OVERDUE · " : "• "}${stepTxt(x)}${x.gev && ev(x.gev) ? " — " + evName(ev(x.gev)) : ""}`).join("\n")}${X.length > 15 ? `\n…and ${X.length - 15} more` : ""}\nTap Done in Alpha One → Event Report → 21-Day Clock (or your task list) when finished.`); }
   }
   /* 6) owner: Monday 8am summary for the team meeting */
   if (mon && hr >= 8 && owner && await grOnce(`wk_${t}`)) {
     const M = +t.slice(0, 4) === c.y ? G.month(c, L, t) : null, cnt = (k) => L.filter((l) => l && G.gIn(l) >= from && G.gStat(l, t).startsWith(k)).length, end = G.add(t, 6);
     const wk = open.filter((x) => x.due && x.due <= end), byP = {}; wk.forEach((x) => { (byP[x.to] = byP[x.to] || []).push(x); });
-    const lines = [`📋 Monday Growth summary (${G.fmt(t)})`];
+    const lines = [`📋 Monday Event Report summary (${G.fmt(t)})`];
     if (M) lines.push(`This month: enrolled ${M.K}/${M.F} · leads ${M.H}/${M.G} · booked ${M.I} · showed ${M.J}${M.E ? ` (goal includes ${M.E} carried from last month)` : ""}`);
-    else lines.push(`The plan starts January ${c.y}. Make every month READY in Growth → Annual Plan.`);
+    else lines.push(`The plan starts January ${c.y}. Make every month READY in Alpha One → Event Report → Annual Plan.`);
     lines.push(`Red flags: not called in 24h ${cnt("CALL NOW")} · no-shows ${cnt("NO-SHOW")} · follow-ups due ${cnt("FOLLOW-UP DUE")} · mark showed ${cnt("Mark showed")} · overdue tasks ${open.filter((x) => x.due && x.due < t).length} · no-name tasks ${open.filter((x) => x.nn).length}`);
-    lines.push(wk.length ? "This week, by name:\n" + Object.keys(byP).map((u) => `• ${nm(u)}: ${byP[u].length} task${byP[u].length > 1 ? "s" : ""}${byP[u].some((x) => x.due < t) ? " (some overdue)" : ""}`).join("\n") : "No Growth tasks due this week.");
+    lines.push(wk.length ? "This week, by name:\n" + Object.keys(byP).map((u) => `• ${nm(u)}: ${byP[u].length} task${byP[u].length > 1 ? "s" : ""}${byP[u].some((x) => x.due < t) ? " (some overdue)" : ""}`).join("\n") : "No Event Report tasks due this week.");
     const pb = open.filter((x) => x.pb); if (pb.length) lines.push("Plan B running:\n" + pb.map((x) => `• ${x.t} — ${nm(x.to)}`).join("\n"));
     await grDM(owner, lines.join("\n\n")); }
 };
