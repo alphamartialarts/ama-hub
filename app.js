@@ -3665,6 +3665,7 @@ function gMath(c=gCfg()){const need=c.goal-c.now,lose=c.drops*12,newY=need+lose,
 /* lead target for any enroll goal: ROUNDUP(goal ÷ (booking × show × close) × (1 + buffer)) */
 const gLT=(g,c=gCfg())=>Math.ceil(g/(c.rb*c.rs*c.rc)*(1+c.buf)-1e-9);
 const gGoal=e=>e.goal!==""&&e.goal!=null?+e.goal:(e.type&&gType(e.type)?+gType(e.type)[6]:0);
+const gTime=e=>e.st?t12(e.st)+(e.et?"–"+t12(e.et):""):"";
 const gLock=e=>e.date?addDays(e.date,-21):"";
 /* event status (column AD/AE) */
 function gMissing(e){const m=[];if(!e.title)m.push("title");if(!e.date)m.push("date");GROLES.forEach(([k,l])=>{if(!(e.r||{})[k])m.push({cap:"captain",bcap:"backup",greet:"greeter",demo:"demo",lc:"lead capture",closer:"closer",fu:"follow-up caller"}[k])});
@@ -3741,7 +3742,7 @@ P.grPrTasks=()=>{const u=$("#grPrP").value,t=today(),mon=addDays(t,-((parseD(t).
     <p class="grpf">One name per job. Finish each task by its due date and tap Done in Kickly.</p></section>`};
   grPrint(ids.length?ids.map(pg).join(""):pg(tcMe()))};
 P.grPrLeads=()=>{const e=gEv($("#grPrE").value),lc=e&&(e.r||{}).lc;
-  grPrint(`<section class="grpp"><h1>${e?esc(gEvName(e)):"Event"} — lead sheet</h1><p>${e?fmtD(e.date,{weekday:"long",month:"long",day:"numeric",year:"numeric"}):"Date: ____________"} · Lead capture: ${lc?esc(gPName(lc)):"____________"} · Page ___</p>
+  grPrint(`<section class="grpp"><h1>${e?esc(gEvName(e)):"Event"} — lead sheet</h1><p>${e?fmtD(e.date,{weekday:"long",month:"long",day:"numeric",year:"numeric"})+(gTime(e)?" · "+gTime(e):""):"Date: ____________"} · Lead capture: ${lc?esc(gPName(lc)):"____________"} · Page ___</p>
   <table class="grpl"><thead><tr><th style="width:30px">#</th><th>Parent name</th><th style="width:22%">Phone</th><th style="width:24%">Child</th><th style="width:60px">Age</th></tr></thead><tbody>${Array.from({length:25},(_,i)=>`<tr><td>${i+1}</td><td></td><td></td><td></td><td></td></tr>`).join("")}</tbody></table>
   <p class="grpf">A lead = a name + a phone number. Enter every lead in Kickly the same day. Call within 24 hours.</p></section>`)};
 P.grPrBoard=()=>{const m=+$("#grPrM").value,c=gCfg(),S=gScore(c)[m-1],t=today(),dl=t>=S.B&&t<=S.C?(parseD(S.C)-parseD(t))/864e5:null;
@@ -3755,7 +3756,7 @@ function grEvents(){const c=gCfg(),mo=GR.mo,E=gEvs().filter(e=>e.mo===mo),gm=gMa
   const card=e=>{const s=gEvStat(e),L=D.L.filter(l=>l.gev===e.id),g=gGoal(e),past=e.date&&e.date<today(),T=gTasks(e.id),od=T.filter(t=>gTkStat(t)==="OVERDUE").length;
     return `<div class="card grev" data-a="grEv" data-id="${e.id}" role="button" tabindex="0"><div class="grevh"><span class="grslot">${e.slot} · ${gSlotL(e)}</span>${e.type?`<span class="tag">${esc(e.type)}</span>`:""}${e.ann?'<span class="tag g">📣 Announced</span>':""}</div>
       <b class="grevt">${esc(e.title||"(no title yet)")}</b>
-      <small class="mut">${e.date?`${fmtD(e.date,{weekday:"short",month:"short",day:"numeric"})} · lock by ${fmtD(gLock(e))}`:"No date yet"}${g?` · lead goal ${g}`:""}${e.r&&e.r.cap?` · Captain ${esc(gPName(e.r.cap))}`:""}</small>
+      <small class="mut">${e.date?`${fmtD(e.date,{weekday:"short",month:"short",day:"numeric"})}${gTime(e)?" · "+gTime(e):""} · lock by ${fmtD(gLock(e))}`:"No date yet"}${g?` · lead goal ${g}`:""}${e.r&&e.r.cap?` · Captain ${esc(gPName(e.r.cap))}`:""}</small>
       <div class="grst ${s.k}">${esc(s.l)}</div>
       ${e.date?`<small class="mut">Leads ${L.length} · booked ${L.filter(gBk).length} · showed ${L.filter(l=>gShw(l)==="Y").length} · enrolled ${L.filter(gEnr).length}${od?` · <b class="redc">${od} clock task${od>1?"s":""} overdue</b>`:""}</small>`:""}
       ${past&&g?`<div class="grres ${L.length>=g?"hit":"miss"}">${L.length>=g?`HIT lead goal (${L.length} vs ${g})`:`MISSED by ${g-L.length} leads → scorecard review in 48h`}</div>`:""}</div>`};
@@ -3771,6 +3772,7 @@ function grEv(id){const e=gEv(id);if(!e)return;const r=e.r||{},T=TEAM().filter(m
   <form class="form" data-form="grEvSave" data-id="${e.id}">
     <label>Event title<input name="title" value="${esc(e.title)}" placeholder="${esc(gSlotL(e))}"></label>
     <div class="two"><label>Type<select name="type"><option value="">—</option>${gCfg().types.map(t=>`<option ${t[0]===e.type?"selected":""}>${esc(t[0])}</option>`).join("")}</select></label><label>Event date<input name="date" type="date" value="${esc(e.date)}"></label></div>
+    <div class="two"><label>Start time<input name="st" type="time" value="${esc(e.st||"")}"></label><label>End time<input name="et" type="time" value="${esc(e.et||"")}"></label></div>
     ${e.date?`<p class="mut sm" style="margin:-4px 0 0">Lock by (D-21): <b>${fmtD(gLock(e),{weekday:"short",month:"short",day:"numeric"})}</b></p>`:""}
     ${ty?`<p class="mut sm" style="margin:0">Minimum touches: ${ty[1]} emails · ${ty[2]} texts · ${ty[3]} posts · in-class: ${esc(ty[4])} · flyers: ${esc(ty[5])}</p>`:""}
     <h3 class="grh">One name per job</h3><datalist id="grStaffL">${T.map(m=>`<option value="${esc(m.name||m.email)}">`).join("")}</datalist><p class="mut sm" style="margin:-2px 0 0">Pick someone on the team, or type any name (a parent, a leader from another school…). Kickly reminders go to team members; for anyone else they go to the captain to pass on.</p><div class="grroles">${GROLES.map(([k,l])=>`<label>${l}${ppl(k)}</label>`).join("")}</div>
@@ -3795,7 +3797,7 @@ P.grEvDelGo=d=>{const e=gEv(d.id);if(!e)return;const i=GRO().indexOf(e),T=gTasks
   toast(`${gEvName(e)} deleted.`,()=>{GRO().splice(i,0,e);if(K)GRO().push(K);D.stk=[...STK(),...T];Ls.forEach(l=>l.gev=e.id);save();render()})};
 function grEvApply(f){const e=gEv(f.dataset.id);if(!e)return null;const old=JSON.stringify(e),v=k=>f[k].value.trim();
   e.q={};GKQ.forEach(([k])=>{if(k!=="offer"&&f["k_"+k])e.q[k]=f["k_"+k].value.trim().slice(0,1500)});
-  e.title=v("title");e.type=f.type.value;e.date=f.date.value;e.msg=v("msg");e.offer=v("offer");e.goal=f.goal.value===""?"":Math.max(0,+f.goal.value||0);
+  e.title=v("title");e.type=f.type.value;e.date=f.date.value;e.st=f.st.value;e.et=f.et.value;e.msg=v("msg");e.offer=v("offer");e.goal=f.goal.value===""?"":Math.max(0,+f.goal.value||0);
   const T0=TEAM().filter(m=>m.status==="active");e.r={};GROLES.forEach(([k])=>{const v=f["r_"+k].value.trim().slice(0,60);if(!v)return;const m=T0.find(x=>(x.name||x.email||"").toLowerCase()===v.toLowerCase());e.r[k]=m?m.id:"n:"+v});e.oc={};GOFFER.forEach(([k])=>{if(f["o_"+k].checked)e.oc[k]=true});
   if(e.date&&+e.date.slice(0,4)===e.y&&+e.date.slice(5,7)!==e.mo){const nm=+e.date.slice(5,7);if(gEvs().some(x=>x!==e&&x.mo===nm&&x.slot===e.slot))e.slot=gNextSlot(nm);e.mo=nm;GR.mo=nm}
   const want=!!f.ann.checked,annNo=want&&!gReady(e);e.ann=want&&gReady(e);
@@ -4040,7 +4042,7 @@ P.grKitRun=async d=>{const f=$("#pan form[data-form=grEvSave]");if(!f)return;con
 P.grKitGo=async f=>{const e=gEv(f.dataset.id);if(!e)return;const q={};GKQ.forEach(([k])=>q[k]=f[k].value.trim().slice(0,1500));if(!q.what)return $("#grkErr").textContent="Please describe the event.";return grKitGen(e,q)};
 async function grKitGen(e,q){
   const ty=gType(e.type)||["Other",2,2,3,"Last week","As needed",10],ED=gkDays("e",ty[1]),TD=gkDays("t",ty[2]),PD=gkDays("p",ty[3]),st=m=>{const x=$("#grkSt");if(x)x.textContent=m};$("#grkErr").textContent="";
-  const S=SCHL(),ctx=`School: ${S.name||"our martial arts school"}${D.cfg.phone?" · phone "+D.cfg.phone:""}. Event: "${e.title||gEvName(e)}" (${e.type||"event"}) on ${e.date?fmtD(e.date,{weekday:"long",month:"long",day:"numeric",year:"numeric"}):"(date to be set)"}.
+  const S=SCHL(),ctx=`School: ${S.name||"our martial arts school"}${D.cfg.phone?" · phone "+D.cfg.phone:""}. Event: "${e.title||gEvName(e)}" (${e.type||"event"}) on ${e.date?fmtD(e.date,{weekday:"long",month:"long",day:"numeric",year:"numeric"}):"(date to be set)"}${gTime(e)?", "+gTime(e):""}.
 What happens: ${q.what}\nWho it's for: ${q.who||"-"}\nWhat kids build/get: ${q.why||"-"}\nOffer for new families: ${q.offer||"-"}\nTime/place/price/sign-up: ${q.info||"-"}\nMust say / avoid: ${q.note||"-"}`;
   const rule=`You write marketing for a kids' martial arts school (US families). Warm, clear, short, upbeat, no hype words, no emojis overload (one or two is fine). Write in English. Use only the facts given; where a detail is missing, write [brackets] for the staff to fill in. Every piece points to one action (sign up / bring a friend / reply). Use the offer's deadline and limited spots honestly. Do not use any tools. Reply with ONLY a JSON object, nothing else.`;
   /* small pieces (so no reply gets cut off) and one retry if a reply isn't clean JSON */
@@ -4083,7 +4085,7 @@ const gkGet=(k,p)=>p.split(".").reduce((o,x)=>o==null?o:o[x],k);
 IN.grKitEd=t=>{const k=gKit(t.dataset.id);if(!k)return;const ps=t.dataset.p.split("."),last=ps.pop(),o=ps.reduce((a,x)=>a[x],k);o[last]=t.value;save()};
 P.grKitCopy=async d=>{const k=gKit(d.id);if(!k)return;const v=gkGet(k,d.p);const txt=typeof v==="string"?v:v&&v.subject!=null?`Subject: ${v.subject}\n\n${v.body}`:v&&v.body||"";try{await navigator.clipboard.writeText(txt);toast("Copied.")}catch(e){toast("Couldn’t copy — select the text and copy it.")}};
 P.grKitFly=d=>{const e=gEv(d.id),k=gKit(d.id);if(!e||!k)return;closePanel();const F=k.flyer;
-  grPrint(`<section class="grpp grfly"><h1>${esc(F.head)}</h1><p class="grfs">${esc(F.sub)}</p><p class="grfd">${esc(e.title||"")}${e.date?" · "+fmtD(e.date,{weekday:"long",month:"long",day:"numeric"}):""}</p><ul>${(F.bullets||[]).map(b=>`<li>${esc(b)}</li>`).join("")}</ul><p class="grfc">${esc(F.cta)}</p><p class="grpf">${esc(SCHL().name||"")}${D.cfg.phone?" · "+esc(D.cfg.phone):""}</p></section>`)};
+  grPrint(`<section class="grpp grfly"><h1>${esc(F.head)}</h1><p class="grfs">${esc(F.sub)}</p><p class="grfd">${esc(e.title||"")}${e.date?" · "+fmtD(e.date,{weekday:"long",month:"long",day:"numeric"}):""}${gTime(e)?" · "+gTime(e):""}</p><ul>${(F.bullets||[]).map(b=>`<li>${esc(b)}</li>`).join("")}</ul><p class="grfc">${esc(F.cta)}</p><p class="grpf">${esc(SCHL().name||"")}${D.cfg.phone?" · "+esc(D.cfg.phone):""}</p></section>`)};
 
 V.memberships=()=>["Memberships",`<p class="mut sm" style="margin:0 0 12px">What families can sign up for. Changes here also show in Settings, student profiles and the Billing page.</p><div style="max-width:760px">${payCard()}${dpCard()}${listCard("mems")}<div class="card"><div class="ch"><h2>Membership terms</h2></div><textarea data-ch="cfgText" data-k="memNote" placeholder="e.g. All memberships are non-refundable…" aria-label="Membership terms">${esc(D.cfg.memNote||"")}</textarea><small class="mut">Shown under your plans. Saves when you tap outside the box.</small></div></div>`,`<button class="btn pri" data-a="memNew">+ Membership</button>`];
 V.programs=()=>["Programs",`<p class="mut sm" style="margin:0 0 12px">Your class programs. Renaming one updates the schedule, students and attendance everywhere.</p><div style="max-width:760px">${listCard("programs")}<div class="card"><div class="ch"><h2>Staff programs</h2></div><p class="mut sm" style="margin:-4px 0 6px">Turn on for staff-only programs. Their check-ins are recorded but never counted in a class.</p><div class="list">${D.cfg.programs.map((p,i)=>`<label class="li" style="cursor:pointer"><span class="dot" style="background:${p.color}"></span><div class="t"><b>${esc(p.name)}</b></div><input type="checkbox" class="pstf" data-ch="progStaff" data-i="${i}" ${p.staff?"checked":""} aria-label="${esc(p.name)} is a staff program"></label>`).join("")}</div></div></div>`];
