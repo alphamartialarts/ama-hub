@@ -1481,3 +1481,5 @@ body.kmode .kpad>*{max-width:640px;width:100%;margin-inline:auto}
 /* kiosk always fills the screen, even if a loading screen's layout was still on */
 body.kmode .page{max-width:none!important;padding:0!important}
 body.kmode .main{background:var(--blk)!important}
+/* chat filter chips wrap to a second line instead of hiding off the edge (no sideways scroll needed with a mouse) */
+.chchips{flex-wrap:wrap;overflow:visible;row-gap:6px}
