@@ -1232,7 +1232,7 @@ const GR_ = (() => {
     if (s === "Y") return fu ? "FOLLOW-UP DUE" : "Showed: close + set follow-up"; const k = gIntro(l); return k && k < t ? "Mark showed Y/N" : "Intro booked"; };
   const ROLES = [["cap", "captain"], ["bcap", "backup"], ["greet", "greeter"], ["demo", "demo"], ["lc", "lead capture"], ["closer", "closer"], ["fu", "follow-up caller"]];
   const goal = (e, c) => (e.goal !== "" && e.goal != null ? +e.goal : ((c.types || []).find((x) => x[0] === e.type) || [])[6] || 0);
-  const missing = (e, c) => { const m = []; if (!e.title) m.push("title"); if (!e.date) m.push("date"); ROLES.forEach(([k, l]) => { if (!(e.r || {})[k]) m.push(l); });
+  const missing = (e, c) => { const m = []; if (!e.title) m.push("title"); if (!e.date) m.push("date"); if (!e.loc) m.push("location"); ROLES.forEach(([k, l]) => { if (!(e.r || {})[k]) m.push(l); });
     if (!e.msg) m.push("message"); if (!goal(e, c)) m.push("lead goal"); return m; };
   const lt = (g, c) => Math.ceil(g / (c.rb * c.rs * c.rc) * (1 + c.buf) - 1e-9);
   const enr = (c) => Math.ceil((c.goal - c.now + c.drops * 12) / 12);

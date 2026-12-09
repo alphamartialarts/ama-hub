@@ -1577,3 +1577,11 @@ td.sced:not(:has(.scs)):not(:has(.scoff)):hover::after{opacity:1}
 .grki input,.grki textarea{width:100%;max-width:100%;box-sizing:border-box;min-width:0}
 .grkih b{min-width:0;overflow-wrap:anywhere}
 .auatt{align-items:center;gap:10px}.auatt img{width:46px;height:46px;object-fit:cover;border-radius:8px;flex:0 0 auto}
+.grg3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.grg3 label{min-width:0}
+.grsg{display:grid;gap:6px}
+.grsgr{display:grid;grid-template-columns:1fr 1fr;gap:6px 8px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.grsgr .chk{grid-column:1/-1;margin:0!important;padding:0!important;background:none!important;display:flex;align-items:center;gap:8px;font-weight:600}
+.grsgr .chk input{width:18px;height:18px;flex:0 0 auto}
+.grsgr input:not([type=checkbox]){min-width:0;width:100%;box-sizing:border-box;font-size:14px!important;padding:8px 10px!important;font-weight:400!important}
+.grsgr .btn{grid-column:1/-1;justify-self:start}
+.grqr{display:flex;flex-direction:column;align-items:center;margin:18px auto}.grqr svg{width:320px;height:320px}.grqr.sm svg{width:150px;height:150px}.grqr small{font-size:14px;margin-top:4px}
