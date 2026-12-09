@@ -3609,13 +3609,13 @@ P.payBy=d=>{const s=byId(d.id);if(!s)return;s.payBy=d.k;save();render();toast(`$
    Built from "Alpha_2027_Monthly_Goal_Planner.xlsx". Every formula, list and wording follows the workbook.
    Who: every staff member except Junior Instructors (they never see it). Other schools never get this screen.
    Data: D.gro (collection "growth") = one settings doc {kind:"cfg"} + one doc per event slot {kind:"ev"}.
-   21-Day Clock steps become real tasks in D.stk (each with gev = event id), so they show on each person's own task list with Done. */
+   Checklist Timeline steps become real tasks in D.stk (each with gev = event id), so they show on each person's own task list with Done. */
 const GRO=()=>D.gro||(D.gro=[]);
 function grOk(){if(!HOMEL())return false;if(!hasAccounts())return true;const m=me();return !!m&&!accOf(m).jr}
 const GMON=["January","February","March","April","May","June","July","August","September","October","November","December"];
 const GROLES=[["cap","Captain"],["bcap","Backup captain"],["greet","Greeter"],["demo","Demo"],["lc","Lead capture"],["closer","Closer"],["fu","Follow-up caller (24h)"]];
 const GOFFER=[["big","Big value"],["dl","Deadline"],["lim","Limited spots"],["perk","Event-only perk"],["risk","Low risk"]];
-/* sheet "4 21-Day Clock": day, who (role), task */
+/* sheet "4 Checklist Timeline": day, who (role), task */
 const GSTEPS=[[-21,"cap","LOCK: title, date, time, offer, all names, lead goal, marketing kit. Put it on the calendar + newsletter."],
   [-18,"cap","Order signs and flyers. Book the booth space / room. Write the email, text and in-class script."],
   [-14,"cap","1st email + 1st social post. Flyers out. Lobby sign up."],
@@ -3648,7 +3648,7 @@ const GSIGNS=[["banner","Banner or feather flag",1],["offer","Offer sign with th
 const gDay=n=>n===0?"D-day":n<0?"D"+n:"D+"+n;
 /* internal events (belt tests, outings): a simple checklist instead of the marketing clock */
 const GINT=[[-21,"cap","LOCK: date, place, every job name. Put it on the calendar + newsletter."],[-14,"cap","Send the details to families (email + in-class)."],[-7,"cap","Reminder to families. Get materials, forms and payments ready."],[-1,"cap","Reminder text. Set up. 5-min role walk-through with the team."],[0,"cap","EVENT DAY."],[1,"cap","Thank-you message, photos and results to families."]];
-/* every step for one event: [id, days, role, words]. Ids 0–12 = 21-Day Clock, 13–16 = prep and first announcement, 30+ = internal checklist */
+/* every step for one event: [id, days, role, words]. Ids 0–12 = Checklist Timeline, 13–16 = prep and first announcement, 30+ = internal checklist */
 function gStepsFor(e){const S=gPrepW(e)*7,A=gAnnW(e)*7,out=[];
   if(S>21)out.push([13,-S,"cap",`Kick off (${S/7} weeks out): confirm date, place (book it / deposit), offer, captain and budget.`]);
   if(S>35)out.push([14,-35,"cap","Order signs, flyers and shirts. Pay booth or venue deposits."]);
@@ -3666,7 +3666,7 @@ const GCFG0=()=>({id:"g_cfg",kind:"cfg",y:2027,from:today(),now:240,goal:350,dro
     ["T3","Show-up rate under target (fewer than half of booked intros come).","Confirmation text 24h before + 2h before. Personal call the day before (\"Coach ___ is excited to meet Leo\"). Rebook every no-show within 24h. Offer 2 time choices, never \"when works for you?\".","","Next intro"],
     ["T4","Close rate under target (fewer than half of intros enroll).","Role-play the intro + offer at the Monday meeting. A leader watches the next 3 intros and coaches after (does not take over). Re-check the offer: all 5? Add an enroll-today perk with a real deadline.","","Within 7 days"],
     ["T5","An event missed its lead goal.","Scorecard review within 48h: which step broke (message, offer, touches, lead capture, follow-up)? Write the fix into the next event's D-21 lock. Run its follow-up calls anyway: every lead, 24h.","Captain","Within 48h"],
-    ["T6","A 21-Day Clock task is OVERDUE.","The named person finishes it within 24h. 2+ overdue on one event → the leader meets the captain that day and coaches (does not take over). If the event cannot catch up, cut scope, not touches.","Leader","Within 24h"],
+    ["T6","A Checklist Timeline task is OVERDUE.","The named person finishes it within 24h. 2+ overdue on one event → the leader meets the captain that day and coaches (does not take over). If the event cannot catch up, cut scope, not touches.","Leader","Within 24h"],
     ["T7","Event is LATE: lock date passed and still missing names, message, offer or date.","Do not announce until it is locked. Assign the missing names at the next Monday meeting at the latest. If it can't be locked within 3 days, move it and use slot D.","Leader","Within 3 days"],
     ["T8","More than the expected drops in a month.","Call every student absent 2 weeks. Parent check-in on goals + belt progress. Review: which class, which instructor, which reason? (Retention protects the 350.)","","This week"],
     ["T9","A month ends below the enroll goal.","Automatic: the shortfall is added to next month's goal (Monthly Scorecard). Open slot D next month. Raise next month's event lead goals to cover the new lead target.","Owner","First Monday"],
@@ -3728,7 +3728,7 @@ function gStat(l){const a=gIn(l),t=today();if(!a)return "";if(gEnr(l))return "EN
   const k=gIntro(l);return k&&k<t?"Mark showed Y/N":"Intro booked"}
 const gStCls=s=>/^CALL NOW|^NO-SHOW|^LATE|OVERDUE|MISSED/.test(s)?"r":/^CALL TODAY|FOLLOW-UP DUE|^Mark showed|DUE SOON|^Missing|NOT PLANNED/.test(s)?"a":/ENROLLED|READY|^Done|ON TARGET|HIT/.test(s)?"g":"";
 const GACT=["CALL NOW (24h missed)","NO-SHOW: rebook in 24h","CALL TODAY","FOLLOW-UP DUE","Mark showed Y/N","Showed: close + set follow-up","Called, not booked yet","Intro booked"];
-/* ---- 21-Day Clock → tasks ---- */
+/* ---- Checklist Timeline → tasks ---- */
 const gOwner=()=>(TEAM().find(m=>m.role==="owner"&&m.status==="active")||{}).id||"local";
 const gTasks=id=>STK().filter(t=>t.gev===id);
 const gTkDone=t=>!!(t.done&&t.done[t.to]);
@@ -3737,7 +3737,7 @@ function gClockSync(e){if(!e)return 0;const L=gTasks(e.id);let n=0;
   if(!e.date){L.filter(t=>!gTkDone(t)).forEach(t=>{const i=STK().indexOf(t);if(i>=0){STK().splice(i,1);n++}});e.made=[];return n}
   const made=new Set(e.made||[]),nm=gEvName(e);
   const ST=gStepsFor(e),act=new Set(ST.map(x=>x[0]));L.filter(t=>t.gs>=0&&!act.has(t.gs)&&!gTkDone(t)).forEach(t=>{const j=STK().indexOf(t);if(j>=0){STK().splice(j,1);n++}});
-  ST.forEach(([i,off,role,txt])=>{const pp=(e.r||{})[role]||"",out=gIsN(pp),to=(out?gStaffOf((e.r||{}).cap):gStaffOf(pp)||(pp&&!out?pp:""))||gOwner(),due=addDays(e.date,off),t=`${pp?"":"(no name!) "}${out?`[for ${pp.slice(2)}] `:""}${nm} · ${gDay(off)}: ${txt}`,note=`21-Day Clock · ${nm} (${fmtD(e.date,{month:"short",day:"numeric"})}) · ${GROLES.find(r=>r[0]===role)[1]}${pp?"":" — nobody is assigned yet. Pick a name in Alpha One → Event Report → Events."}${out?` — ${pp.slice(2)} is not on the Kickly team, so this reminder comes to you to pass on.`:""}`;
+  ST.forEach(([i,off,role,txt])=>{const pp=(e.r||{})[role]||"",out=gIsN(pp),to=(out?gStaffOf((e.r||{}).cap):gStaffOf(pp)||(pp&&!out?pp:""))||gOwner(),due=addDays(e.date,off),t=`${pp?"":"(no name!) "}${out?`[for ${pp.slice(2)}] `:""}${nm} · ${gDay(off)}: ${txt}`,note=`Checklist Timeline · ${nm} (${fmtD(e.date,{month:"short",day:"numeric"})}) · ${GROLES.find(r=>r[0]===role)[1]}${pp?"":" — nobody is assigned yet. Pick a name in Alpha One → Event Report → Events."}${out?` — ${pp.slice(2)} is not on the Kickly team, so this reminder comes to you to pass on.`:""}`;
     let x=L.find(y=>y.gs===i);
     if(x){if(gTkDone(x))return;if(x.due!==due||x.to!==to||x.t!==t||x.gt!==txt){x.due=due;x.to=to;x.t=t;x.note=note;x.nn=!pp;x.go=off;x.gt=txt;x.grl=role;n++}return}
     if(made.has(i))return; /* cleared after it was done: leave it gone */
@@ -3755,7 +3755,7 @@ V.growth=()=>{AO.tab="growth";setTimeout(()=>{if(location.hash!=="#aone")locatio
 P.grOpen=()=>{AO.tab="growth";if(view==="aone"){render();scrollTo(0,0)}else location.hash="#aone"};
 const grActs=()=>`<button class="btn" data-a="grPr">🖨 Print</button><button class="btn pri" data-a="grDay">📋 Event-day leads</button>`;
 function grBody(){if(!grOk())return '<p class="empty">The Event Report isn’t available for your account.</p>';grSeed();grTypesV2();if(!GR.mo)GR.mo=gMoNow();
-  grPlanB();const T=[["cmd","🎯 Command Center"],["events","📅 Events"],["clock","⏱ 21-Day Clock"],["leads","📞 Leads"],["score","📊 Scorecard"],["weekly","📆 Weekly Pulse"],["annual","🗓 Annual Plan"],["planb","🛟 Plan B"],["settings","⚙️ Settings"]];
+  grPlanB();const T=[["cmd","🎯 Command Center"],["events","📅 Events"],["clock","⏱ Checklist Timeline"],["leads","📞 Leads"],["score","📊 Scorecard"],["weekly","📆 Weekly Pulse"],["annual","🗓 Annual Plan"],["planb","🛟 Plan B"],["settings","⚙️ Settings"]];
   const VW={cmd:grCmd,events:grEvents,clock:grClock,leads:grLeads,score:grScore,weekly:grWeekly,annual:grAnnual,planb:grPlanBView,settings:grSettings},body=(VW[GR.tab]||grCmd)();
   return `<div class="grhd"><h2>Event Report ${gCfg().y}</h2><div class="row grhda">${grActs()}</div></div><div class="grsub" role="tablist">${T.map(([k,l])=>`<button role="tab" data-a="grTab" data-t="${k}" aria-selected="${k===GR.tab}">${l}</button>`).join("")}</div>${body}`}
 P.grTab=d=>{GR.tab=d.t;render();scrollTo(0,0)};
@@ -3813,7 +3813,7 @@ function grEv0(id){const e=gEv(id);if(!e)return;const r=e.r||{},T=TEAM().filter(
     <label>Location<input name="loc" value="${esc(e.loc||"")}" placeholder="e.g. At the dojang · Livermore Farmers Market, booth #12"></label>
     <label>Sign-up page <span class="mut sm">for the QR code on the flyer and QR sign</span><select name="pg"><option value="">— none —</option>${(D.pages||[]).filter(x=>x.status==="active"||x.id===e.pg).map(x=>`<option value="${x.id}" ${x.id===e.pg?"selected":""}>${esc(x.title)}</option>`).join("")}</select></label>
     ${e.date?`<p class="mut sm" style="margin:-4px 0 0">Lock by (D-21): <b>${fmtD(gLock(e),{weekday:"short",month:"short",day:"numeric"})}</b></p>`:""}
-    ${ty?`<p class="mut sm" style="margin:0">Minimum touches: ${ty[1]} emails · ${ty[2]} texts · ${ty[3]} posts · in-class: ${esc(ty[4])} · flyers: ${esc(ty[5])}${gShort(e)?" · short 21-Day Clock":""}</p><p class="mut sm" style="margin:-6px 0 0">Prep starts <b>${gPrepW(e)} weeks</b> before${e.date?` (${fmtD(addDays(e.date,-gPrepW(e)*7),{month:"short",day:"numeric"})})`:""}${gInt(e)?" · internal event: no lead goal needed":` · first announcement <b>${gAnnW(e)} weeks</b> before${e.date?` (${fmtD(addDays(e.date,-gAnnW(e)*7),{month:"short",day:"numeric"})})`:""}`}</p>`:""}
+    ${ty?`<p class="mut sm" style="margin:0">Minimum touches: ${ty[1]} emails · ${ty[2]} texts · ${ty[3]} posts · in-class: ${esc(ty[4])} · flyers: ${esc(ty[5])}${gShort(e)?" · short Checklist Timeline":""}</p><p class="mut sm" style="margin:-6px 0 0">Prep starts <b>${gPrepW(e)} weeks</b> before${e.date?` (${fmtD(addDays(e.date,-gPrepW(e)*7),{month:"short",day:"numeric"})})`:""}${gInt(e)?" · internal event: no lead goal needed":` · first announcement <b>${gAnnW(e)} weeks</b> before${e.date?` (${fmtD(addDays(e.date,-gAnnW(e)*7),{month:"short",day:"numeric"})})`:""}`}</p>`:""}
     <label>Audience <span class="mut sm">who are we inviting, and how many?</span><textarea name="aud" rows="2" placeholder="e.g. 240 current families, 150 old leads, 300 at the market, partner: Little Gym newsletter">${esc(e.aud||"")}</textarea></label>
     <h3 class="grh">One name per job</h3><datalist id="grStaffL">${T.map(m=>`<option value="${esc(m.name||m.email)}">`).join("")}</datalist><p class="mut sm" style="margin:-2px 0 0">Pick someone on the team, or type any name (a parent, a leader from another school…). Kickly reminders go to team members; for anyone else they go to the captain to pass on.</p><div class="grroles">${GROLES.map(([k,l])=>`<label>${l}${ppl(k)}</label>`).join("")}</div>
     <h3 class="grh" id="grAbout">About this event <small class="mut" style="font-weight:500">for the marketing kit</small></h3>
@@ -3828,13 +3828,13 @@ function grEv0(id){const e=gEv(id);if(!e)return;const r=e.r||{},T=TEAM().filter(
     <button class="btn pri" style="width:100%">Save</button></form>
   <div class="grkbox" style="margin-top:10px"><b>📣 Marketing kit</b>${e.msg?`<small class="mut">Message</small><div style="margin-top:-4px"><b style="font-weight:600">${esc(e.msg)}</b></div>`:""}${gKit(e.id)?`<button class="btn" data-a="grKitV" data-id="${e.id}">📣 Open the marketing kit</button>`:""}${aiOk()?`<button class="btn blu" data-a="grKitRun" data-id="${e.id}">${gKit(e.id)?"↻ Save & write it again":"✨ Save & write it with Kickly AI"}</button><p class="err" id="grkErr" style="margin:0"></p><p class="mut sm" id="grkSt" style="margin:0;text-align:center"></p><small class="mut">Uses the answers above. Kickly AI writes every email, text, social post, the in-class announcement and a flyer for this event type, each on its day.</small>`:'<small class="mut">Someone with Kickly AI (like the owner) can write this event’s emails, texts and announcement from the answers above.</small>'}</div>
   <button class="btn ghost" style="width:100%;margin-top:12px;color:var(--red)" data-a="grEvDel" data-id="${e.id}">🗑 Delete this event</button>
-  ${e.date?`<h3 class="grh">Checklist <small class="mut" style="font-weight:500">prep + 21-Day Clock, by date</small></h3><div class="list">${gTasks(e.id).sort((a,b)=>String(a.due).localeCompare(String(b.due))||gStepOff(a)-gStepOff(b)).map(grTkRow).join("")}</div>`:""}`)}
+  ${e.date?`<h3 class="grh">Checklist Timeline <small class="mut" style="font-weight:500">by date</small></h3><div class="list">${gTasks(e.id).sort((a,b)=>String(a.due).localeCompare(String(b.due))||gStepOff(a)-gStepOff(b)).map(grTkRow).join("")}</div>`:""}`)}
 P.grEv=d=>grEv(d.id);
 P.grSgNA=(d,el)=>{const row=el.closest(".grsgr");if(!row)return;const h=row.querySelector("input[type=hidden]"),cb=row.querySelector("input[type=checkbox]"),na=!h.value;h.value=na?"1":"";row.classList.toggle("na",na);el.setAttribute("aria-pressed",na);cb.disabled=na;if(na)cb.checked=false};
 const gNextSlot=mo=>{const U=new Set(gEvs().filter(x=>x.mo===mo).map(x=>x.slot));for(const L of "ABCDEFGHIJKLMNOPQRSTUVWXYZ")if(!U.has(L))return L;return "Z"};
 P.grEvAdd=()=>{const c=gCfg(),mo=GR.mo||gMoNow(),e={id:`g${c.y}_${uid("e")}`,kind:"ev",y:c.y,mo,slot:gNextSlot(mo),title:"",type:"Other",date:"",r:{},msg:"",offer:"",oc:{},goal:"",ann:false};GRO().push(e);save();render();grEv(e.id)};
 P.grEvDel=d=>{const e=gEv(d.id);if(!e)return;const T=gTasks(e.id),L=D.L.filter(l=>l.gev===e.id).length;
-  sheet(`<h3 style="font-size:22px">Delete ${esc(gEvName(e))}?</h3><p class="mut" style="margin:0">${T.filter(t=>!gTkDone(t)).length?`Its ${T.filter(t=>!gTkDone(t)).length} open 21-Day Clock tasks are removed too. `:""}${L?`${L} lead${L>1?"s stay":" stays"} in Leads (no longer tied to this event). `:""}You can undo right after.</p><div class="row"><button class="btn sp" data-sx>Cancel</button><button class="btn pri" data-a="grEvDelGo" data-id="${e.id}" data-go>Delete</button></div>`)};
+  sheet(`<h3 style="font-size:22px">Delete ${esc(gEvName(e))}?</h3><p class="mut" style="margin:0">${T.filter(t=>!gTkDone(t)).length?`Its ${T.filter(t=>!gTkDone(t)).length} open Checklist Timeline tasks are removed too. `:""}${L?`${L} lead${L>1?"s stay":" stays"} in Leads (no longer tied to this event). `:""}You can undo right after.</p><div class="row"><button class="btn sp" data-sx>Cancel</button><button class="btn pri" data-a="grEvDelGo" data-id="${e.id}" data-go>Delete</button></div>`)};
 P.grEvDelGo=d=>{const e=gEv(d.id);if(!e)return;const i=GRO().indexOf(e),T=STK().filter(t=>(t.gev===e.id||t.pbk===e.id)&&!gTkDone(t)),Ls=D.L.filter(l=>l.gev===e.id);
   GRO().splice(i,1);const K=gKit(e.id);if(K)GRO().splice(GRO().indexOf(K),1);D.stk=STK().filter(t=>!T.includes(t));Ls.forEach(l=>delete l.gev);save();closeSheet();closePanel();render();
   toast(`${gEvName(e)} deleted.`,()=>{GRO().splice(i,0,e);if(K)GRO().push(K);D.stk=[...STK(),...T];Ls.forEach(l=>l.gev=e.id);save();render()})};
@@ -3848,7 +3848,7 @@ function grEvApply(f){const e=gEv(f.dataset.id);if(!e)return null;const old=JSON
   const want=!!f.ann.checked,annNo=want&&!gReady(e);e.ann=want&&gReady(e);
   const n=gClockSync(e);save();return {e,n,old,annNo}}
 P.grEvSave=f=>{const r=grEvApply(f);if(!r)return;const {e,n,old}=r;render();grEv(e.id);if(r.annNo)return toast("It can be announced once it is READY. Fill in what’s missing first.");toast(e.date?`Saved. ${n?n+" clock task"+(n>1?"s":"")+" updated.":"Clock tasks are up to date."}`:"Saved.",()=>{Object.assign(e,JSON.parse(old));gClockSync(e);save();render();grEv(e.id)})};
-/* 21-Day Clock list */
+/* Checklist Timeline list */
 function grTkRow(t){const GS0=t;if(t.gsig)return `<div class="li grtk"><div class="t"><b>🪧 ${esc(t.t)}</b><small>due ${fmtD(t.due,{weekday:"short",month:"short",day:"numeric"})} · ${esc(tcName(t.to))}</small></div><span class="tag ${gStCls(gTkStat(t))}">${gTkStat(t)}</span>${gTkDone(t)?"":`<button class="btn sm${t.to===tcMe()?" blu":""}" data-a="grTkDone" data-id="${t.id}">Done</button>`}</div>`;const e=gEv(t.gev),s=gTkStat(t),off=gStepOff(t),dn=gTkDone(t),mine=t.to===tcMe();
   return `<div class="li grtk"><div class="t"><b>${t.nn?'<span class="redc">(no name!)</span> ':""}${esc(gStepTxt(t))}</b><small>${gDay(off)} · due ${fmtD(t.due,{weekday:"short",month:"short",day:"numeric"})} · ${esc(e?gEvName(e):"")} · ${t.nn?"owner (until someone is picked)":(()=>{const pp=e?(e.r||{})[t.grl||(GSTEPS[t.gs]||[])[1]]:"";return gIsN(pp)?`${esc(pp.slice(2))} (reminders go to ${esc(tcName(t.to))})`:esc(tcName(t.to))})()}</small></div><span class="tag ${gStCls(s)}">${s}</span>${e&&gKit(e.id)&&[-18,-14,-10,-7,-5,-3,-1].includes(off)?`<button class="btn sm" data-a="grKitV" data-id="${e.id}" data-d="${off}" title="The words to use">📣</button>`:""}${dn?"":`<button class="btn sm${mine?" blu":""}" data-a="grTkDone" data-id="${t.id}">Done</button>`}</div>`}
 function grClock(){const me0=tcMe(),L=STK().filter(t=>t.gev&&gEv(t.gev)&&(GR.cw==="all"||t.to===me0)).filter(t=>{const s=gTkStat(t);return GR.cf==="all"?true:GR.cf==="od"?s==="OVERDUE":GR.cf==="soon"?s==="DUE SOON":GR.cf==="nn"?!!t.nn&&s!=="Done":s!=="Done"}).sort((a,b)=>a.due.localeCompare(b.due)||a.gs-b.gs);
@@ -3992,7 +3992,7 @@ function grCmd(){const c=gCfg(),mo=gMoNow(),S=gScore(c)[mo-1],t=today(),f=gFlags
     ${fl(f.noShow,"No-shows to rebook",'data-g="leads" data-f="s:NO-SHOW"',"Rebook within 24h with 2 time choices. (T3)")}
     ${fl(f.fu,"Follow-ups due",'data-g="leads" data-f="s:FOLLOW-UP DUE"',"Call / text and set the next follow-up date.")}
     ${fl(f.mark,"Intros to mark showed Y/N",'data-g="leads" data-f="s:Mark showed"',"Update the lead so the numbers stay true.")}
-    ${fl(f.od,"21-Day Clock tasks OVERDUE",'data-g="clock" data-f="od"',"Finish within 24h. (T6)")}
+    ${fl(f.od,"Checklist Timeline tasks OVERDUE",'data-g="clock" data-f="od"',"Finish within 24h. (T6)")}
     ${fl(f.nn,"Clock tasks with no name",'data-g="clock" data-f="nn"',"Pick the person in the event.")}
     ${fl(f.late,"Events LATE",'data-g="annual"',"Don’t announce until locked. (T7)")}
     ${fl(f.notReady,"Months not READY",'data-g="annual"',"Fix dates, names, lead goals.")}
@@ -4061,7 +4061,7 @@ function grPlanB(force){if(!grOk()||!GRO().some(x=>x.kind==="cfg"))return 0;if(!
     S.forEach((x,i)=>{if(x.C>=from&&x.L!=null&&x.L>c.drops)n+=gPbFire("T8",`${c.y}-${x.m}`,{k:"d"+x.m},`${x.L} drops in ${GMON[i]} (expected ${c.drops})`)})}
   gEvs().forEach(e=>{const s=gEvStat(e);if(s.k==="late"&&e.date>=t)n+=gPbFire("T7",`${e.id}-${wkKey}`,{ev:e},`${gEvName(e)} is LATE (needs ${gMissing(e).join(", ")})`);
     const g=gGoal(e),nl=D.L.filter(l=>l.gev===e.id).length;if(e.date&&e.date>=from&&e.date<t&&g&&nl<g)n+=gPbFire("T5",e.id,{ev:e},`${gEvName(e)} missed its lead goal (${nl} of ${g})`);
-    const od=gTasks(e.id).filter(x=>gTkStat(x)==="OVERDUE").length;if(od)n+=gPbFire("T6",`${e.id}-${wkKey}`,{ev:e},`${od} 21-Day Clock task${od>1?"s":""} overdue for ${gEvName(e)}`)});
+    const od=gTasks(e.id).filter(x=>gTkStat(x)==="OVERDUE").length;if(od)n+=gPbFire("T6",`${e.id}-${wkKey}`,{ev:e},`${od} Checklist Timeline task${od>1?"s":""} overdue for ${gEvName(e)}`)});
   const cn=gLeads().filter(l=>gStat(l).startsWith("CALL NOW"));if(cn.length)n+=gPbFire("T11",t,{k:"calls"},`${cn.length} lead${cn.length>1?"s":""} not called within 24h`);
   if(n)save();return n}
 function grPlanBView(){const c=gCfg(),PB=c.pb||GCFG0().pb,T=TEAM().filter(m=>m.status==="active"),open=STK().filter(t=>t.pb&&!gTkDone(t)).sort((a,b)=>a.due.localeCompare(b.due));
@@ -4075,7 +4075,7 @@ IN.grPbD=t=>{const c=GRO().find(x=>x.kind==="cfg");if(!c)return;c.pb=c.pb||GCFG0
 P.grPbCheck=()=>{const n=grPlanB(true);render();toast(n?`🛟 ${n} Plan B task${n>1?"s":""} started.`:"All clear: no new Plan B needed.")};
 
 /* ---- Marketing kit: answer a few questions about an event → Kickly AI writes the emails, texts, social posts,
-   in-class announcement and flyer, each placed on its day of the 21-Day Clock (counts = the event type's minimum touches). ---- */
+   in-class announcement and flyer, each placed on its day of the Checklist Timeline (counts = the event type's minimum touches). ---- */
 const GKDAYS={e:[[-14],[-14,-3],[-14,-7,-3],[-14,-10,-7,-3],[-14,-10,-7,-5,-3],[-14,-10,-7,-5,-3,-1]],t:[[-7],[-7,-3],[-7,-3,-1],[-10,-7,-3,-1],[-10,-7,-5,-3,-1]],p:[[-14],[-14,-7],[-14,-10,-7],[-14,-10,-7,-3],[-14,-10,-7,-5,-3],[-14,-10,-7,-5,-3,-1],[-18,-14,-10,-7,-5,-3,-1]]};
 const gkDays=(k,n)=>{n=Math.max(1,Math.min(+n||1,GKDAYS[k].length));return GKDAYS[k][n-1]};
 const gKit=id=>GRO().find(x=>x.kind==="kit"&&x.ev===id);

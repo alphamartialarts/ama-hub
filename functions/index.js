@@ -191,7 +191,7 @@ const pushTask_ = async (ev) => { await sch();
   const b = ev.data.before && ev.data.before.exists ? ev.data.before.data() : null;
   let t, pt = null; try { t = JSON.parse(a.j); if (b) pt = JSON.parse(b.j); } catch (e) { return; }
   if (!t || !t.to || (pt && pt.to === t.to)) return;
-  if (t.quiet) return; /* Growth 21-Day Clock checkpoints: made in batches of 12, so no push each (the daily task alert covers them) */
+  if (t.quiet) return; /* Growth Checklist Timeline checkpoints: made in batches of 12, so no push each (the daily task alert covers them) */
   /* The task's own "by" (the name of the person who made it) is the sender. The doc's "by" is only whoever's app last saved it,
      which can be someone else (that is how a task Master Woo made showed up as "from Master Buck"). */
   const from = String(t.by || "").trim() || (a.by ? await nameOf(a.by) : "") || (await sch()).hub;
@@ -1207,7 +1207,7 @@ const kxInvite_ = async (req) => { await kxNeed(req);
 exports.kxInvite = onCall({ region: REGION }, (req) => kxInvite_(req));
 
 /* ===== Growth alerts (Alpha only). Every hour; each alert is sent once (grlog/{key}). Sent as a Kickly DM, which also pushes to the phone.
-   - 9am: each person gets their Growth tasks due today or overdue (21-Day Clock + Plan B)
+   - 9am: each person gets their Growth tasks due today or overdue (Checklist Timeline + Plan B)
    - every new lead not called: the follow-up caller at 20h, then the caller + owner at 24h (CALL NOW)
    - owner: a Growth task overdue more than 24h, an event at its D-21 lock date that is not READY, day-15 checkpoint under 50%, Monday 8am weekly summary
    The math matches the app (Growth screen) and the planner workbook. ===== */
@@ -1281,7 +1281,7 @@ const growthRun_ = async () => { await sch(); const G = GR_;
     /* 5) each person: Growth tasks due today or overdue */
     const by = {}; open.filter((x) => x.due && x.due <= t).forEach((x) => { (by[x.to] = by[x.to] || []).push(x); });
     for (const u of Object.keys(by)) { if (!active(u) || !(await grOnce(`day_${u}_${t}`))) continue; const X = by[u].sort((a, b) => a.due.localeCompare(b.due));
-      await grDM(u, `☀️ Good morning ${first(u)}! Your Event Report tasks for today:\n${X.slice(0, 15).map((x) => `${x.due < t ? "🔴 OVERDUE · " : "• "}${stepTxt(x)}${x.gev && ev(x.gev) ? " — " + evName(ev(x.gev)) : ""}`).join("\n")}${X.length > 15 ? `\n…and ${X.length - 15} more` : ""}\nTap Done in Alpha One → Event Report → 21-Day Clock (or your task list) when finished.`); }
+      await grDM(u, `☀️ Good morning ${first(u)}! Your Event Report tasks for today:\n${X.slice(0, 15).map((x) => `${x.due < t ? "🔴 OVERDUE · " : "• "}${stepTxt(x)}${x.gev && ev(x.gev) ? " — " + evName(ev(x.gev)) : ""}`).join("\n")}${X.length > 15 ? `\n…and ${X.length - 15} more` : ""}\nTap Done in Alpha One → Event Report → Checklist Timeline (or your task list) when finished.`); }
   }
   /* 6) owner: Monday 8am summary for the team meeting */
   if (mon && hr >= 8 && owner && await grOnce(`wk_${t}`)) {
