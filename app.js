@@ -3812,7 +3812,7 @@ const gNextSlot=mo=>{const U=new Set(gEvs().filter(x=>x.mo===mo).map(x=>x.slot))
 P.grEvAdd=()=>{const c=gCfg(),mo=GR.mo||gMoNow(),e={id:`g${c.y}_${uid("e")}`,kind:"ev",y:c.y,mo,slot:gNextSlot(mo),title:"",type:"Other",date:"",r:{},msg:"",offer:"",oc:{},goal:"",ann:false};GRO().push(e);save();render();grEv(e.id)};
 P.grEvDel=d=>{const e=gEv(d.id);if(!e)return;const T=gTasks(e.id),L=D.L.filter(l=>l.gev===e.id).length;
   sheet(`<h3 style="font-size:22px">Delete ${esc(gEvName(e))}?</h3><p class="mut" style="margin:0">${T.filter(t=>!gTkDone(t)).length?`Its ${T.filter(t=>!gTkDone(t)).length} open 21-Day Clock tasks are removed too. `:""}${L?`${L} lead${L>1?"s stay":" stays"} in Leads (no longer tied to this event). `:""}You can undo right after.</p><div class="row"><button class="btn sp" data-sx>Cancel</button><button class="btn pri" data-a="grEvDelGo" data-id="${e.id}" data-go>Delete</button></div>`)};
-P.grEvDelGo=d=>{const e=gEv(d.id);if(!e)return;const i=GRO().indexOf(e),T=gTasks(e.id).filter(t=>!gTkDone(t)),Ls=D.L.filter(l=>l.gev===e.id);
+P.grEvDelGo=d=>{const e=gEv(d.id);if(!e)return;const i=GRO().indexOf(e),T=STK().filter(t=>(t.gev===e.id||t.pbk===e.id)&&!gTkDone(t)),Ls=D.L.filter(l=>l.gev===e.id);
   GRO().splice(i,1);const K=gKit(e.id);if(K)GRO().splice(GRO().indexOf(K),1);D.stk=STK().filter(t=>!T.includes(t));Ls.forEach(l=>delete l.gev);save();closeSheet();closePanel();render();
   toast(`${gEvName(e)} deleted.`,()=>{GRO().splice(i,0,e);if(K)GRO().push(K);D.stk=[...STK(),...T];Ls.forEach(l=>l.gev=e.id);save();render()})};
 function grEvApply(f){const e=gEv(f.dataset.id);if(!e)return null;const old=JSON.stringify(e),v=k=>f[k].value.trim();
@@ -4017,8 +4017,10 @@ function gPbFire(code,key,ctx,why){const c=GRO().find(x=>x.kind==="cfg");if(!c)r
   const pb=(c.pb||GCFG0().pb).find(x=>x[0]===code);if(!pb)return 0;const to=gPbWho(pb[3],ctx);
   STK().push({id,t:`Plan B ${code}: ${why}`,to,due:gPbDue(pb[4]),note:`Trigger: ${pb[1]}\n\nWhat we do (all of it):\n${gPbList(pb[2])}\n\nDeadline: ${pb[4]}`,by:"Kickly (Plan B)",at:nowTs(),done:{},pb:code,pbk:ck});
   c.pbm.push(id);if(c.pbm.length>500)c.pbm=c.pbm.slice(-500);return 1}
+function grOrphans(){if(!GRO().some(x=>x.kind==="cfg")||!GRO().some(x=>x.kind==="ev"))return 0;const ids=new Set(GRO().filter(x=>x.kind==="ev").map(x=>x.id));
+  const gone=STK().filter(t=>!gTkDone(t)&&((t.gev&&!ids.has(t.gev))||(t.pb&&/^g\d{4}_/.test(t.pbk||"")&&!ids.has(t.pbk))));if(!gone.length)return 0;const G=new Set(gone);D.stk=STK().filter(t=>!G.has(t));save();return gone.length}
 let gPbAt=0;
-function grPlanB(force){if(!grOk()||!GRO().some(x=>x.kind==="cfg"))return 0;if(!force&&Date.now()-gPbAt<60000)return 0;gPbAt=Date.now();const c=gCfg(),t=today(),from=gFrom(),y=+t.slice(0,4),n0=STK().length;let n=0;
+function grPlanB(force){if(!grOk()||!GRO().some(x=>x.kind==="cfg"))return 0;if(!force&&Date.now()-gPbAt<60000)return 0;gPbAt=Date.now();grOrphans();const c=gCfg(),t=today(),from=gFrom(),y=+t.slice(0,4),n0=STK().length;let n=0;
   const wkKey=addDays(t,-((parseD(t).getDay()+6)%7));
   /* month triggers only inside the plan year, from the month Growth started */
   if(y===c.y){const S=gScore(c),mo=+t.slice(5,7),cur=S[mo-1],day=+t.slice(8,10);
