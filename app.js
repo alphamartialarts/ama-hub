@@ -2368,9 +2368,76 @@ P.owOldGo=async f=>{const src=AOD().find(x=>x.k==="src"),err=m=>$("#owErr").text
     bg.evals.forEach(x=>{owPut("beast",x.session+"|"+(map[x.id]||"x-"+x.id),x.data);n++});
     closeSheet();render();toast(`Brought over ${n} records${R.list.some(r=>!r.sid)?" · some Beast students need matching (Edit roster)":""}.`)}
   catch(e){btn.disabled=false;btn.textContent="Bring them over";err(e.message==="Wrong password"?"That password is not right.":/fetch|network|load failed/i.test(e.message)?"Could not reach Google. Check the internet and try again.":e.message)}};
-function owOwner(){const tabs=[["beast","🐾 Beast Evaluation"],["eval",("⭐ "+SCHL().hub+" Evaluation")],["meet","💬 1:1 Meeting"]];
-  return `<div class="owtop"><div class="aochips" style="margin:0">${tabs.map(([k,l])=>`<button data-a="owTab" data-t="${k}" aria-pressed="${OW.tab===k}">${l}</button>`).join("")}</div><button class="btn sm ghost" data-a="owOld">⇣ Bring over old records</button></div>`+(OW.tab==="eval"?owEval():OW.tab==="meet"?owMeet():owBeast())}
-P.owTab=d=>{OW.tab=d.t;OW.ecur=null;OW.mstaff=null;render()};
+function owOwner(){const tabs=[["beast","🐾 Beast Evaluation"],["eval",("⭐ "+SCHL().hub+" Evaluation")],["meet","💬 1:1 Meeting"],...(HOMEL()?[["hire","🤝 Hiring Interview"]]:[])];
+  return `<div class="owtop"><div class="aochips" style="margin:0">${tabs.map(([k,l])=>`<button data-a="owTab" data-t="${k}" aria-pressed="${OW.tab===k}">${l}</button>`).join("")}</div><button class="btn sm ghost" data-a="owOld">⇣ Bring over old records</button></div>`+(OW.tab==="eval"?owEval():OW.tab==="meet"?owMeet():OW.tab==="hire"&&HOMEL()?hrView():owBeast())}
+P.owTab=d=>{OW.tab=d.t;OW.ecur=null;OW.mstaff=null;OW.hc=null;render()};
+/* ---------- Hiring interview (owner only, Alpha): one record per candidate, saves as you type ---------- */
+const HR_Q=[["goals","What are your career goals?","Listen for whether their goals line up with where the school is going. A mismatch here is the cheapest one to catch."],
+  ["great","What are you really great at professionally?","Ask for specific examples: “Give me an example of a time you did that.”"],
+  ["notgood","What are you not good at, or not interested in doing?","Make it safe to be honest. Share something you’re good at but personally dislike doing, so they feel comfortable being candid."]];
+const HR_MOT=["Days off","A raise in pay","A promotion in position","Creative freedom"];
+const HR_TELL=[["why","Tell them why you do what you do."],["big","Show them the big picture — where the school is going."],["grow","Tell them the role they’re playing now, and the role you want them to grow into."]];
+const HR_ROLE=[["title","Job title",""],["desc","Job description",""],["tasks","Daily tasks",""],["hours","Hours","e.g. Tue & Thu 1:30–7:30 · Wed & Fri 2:30–7:30"]];
+const HR_PAY=[["prob","90-day probation period"],["lessons","Perk: free lessons — we don’t charge them for classes"],["uniform","Perk: one uniform per year on us"],["review","Review every 6–12 months (depending on position) to decide raises in hourly pay or salary"]];
+const HR_DOCS={TS:["Alpha One TS Pre-Requisite","AMA Employee Manual","TS Manual","TS Training Guide","W-4 Form","Policy Summary","Disciplinary Policy","Operation Manual","TS Organizational Hierarchy"],
+  AS:["AMA Employee Manual","AS Manual","AS Training Guide","W-4 Form","Policy Summary","Disciplinary Policy","Operation Manual","AS Organizational Hierarchy"]};
+const HR_TRACK={TS:"Teaching Specialist",AS:"Administrative Specialist"};
+const HR_DIG=["What did you do?","What do you mean?","How did you handle that?","Can you give me an example?","Tell me more."];
+const HR_DEC=[["","Not decided"],["hire","Hire"],["wait","Not yet"],["pass","Pass"]];
+const hrGet=id=>owGet("hire",id);
+const hrList=()=>owAll("hire").map(r=>r.data).filter(Boolean).sort((a,b)=>(b.date||"").localeCompare(a.date||""));
+const hrPut=(id,f)=>{const c=Object.assign({},hrGet(id)||{id});f(c);owPut("hire",id,c);return c};
+const hrDone=c=>{const docs=HR_DOCS[c.track]||[],chk=c.chk||{};return {ask:HR_Q.filter(([k])=>(c[k]||"").trim()).length+(c.mot?1:0)+HR_TELL.filter(([k])=>chk[k]).length,askT:HR_Q.length+1+HR_TELL.length,
+  pay:HR_PAY.filter(([k])=>chk[k]).length+(chk.future?1:0),payT:HR_PAY.length+1,docs:docs.filter(d=>(c.docs||{})[d]==="back").length,docsT:docs.length}};
+const hrTag=c=>c.dec==="hire"?'<span class="tag g">Hire</span>':c.dec==="wait"?'<span class="tag n">Not yet</span>':c.dec==="pass"?'<span class="tag r">Pass</span>':'<span class="tag b">Interview</span>';
+function hrView(){const c=OW.hc&&hrGet(OW.hc);if(c)return hrSheet(c);const L=hrList();
+  return `<div class="card"><div class="ch"><h2>Hiring interviews</h2><button class="btn pri sm" data-a="hrNew">+ New candidate</button></div>
+  ${L.length?`<div class="list">${L.map(c=>{const n=hrDone(c);return `<button class="li rowb" data-a="hrOpen" data-id="${c.id}"><div class="t"><b>${esc(c.name||"No name")}</b><small>${c.date?fmtD(c.date,{month:"short",day:"numeric",year:"numeric"}):""}${c.track?" · "+HR_TRACK[c.track]:""} · questions ${n.ask}/${n.askT}${c.track?` · documents ${n.docs}/${n.docsT}`:""}</small></div>${hrTag(c)}<span class="mut">›</span></button>`}).join("")}</div>`:'<p class="mut sm" style="margin:0">No candidates yet. Tap “+ New candidate” before the interview.</p>'}
+  <p class="mut sm" style="margin:10px 0 0">🔒 Only owners can see this. Pay and notes stay private.</p></div>`}
+function hrSheet(c){const chk=c.chk||{},docs=HR_DOCS[c.track]||[],n=hrDone(c),id=c.id;
+  const ta=(k,ph,h)=>`<textarea class="hrta" data-in="hrF" data-id="${id}" data-k="${k}" placeholder="${esc(ph||"Notes…")}" style="min-height:${h||70}px">${esc(c[k]||"")}</textarea>`;
+  const ck=(k,l,note)=>`<div class="hrck ${chk[k]?"on":""}"><label class="chk"><input type="checkbox" data-ch="hrChk" data-id="${id}" data-k="${k}" ${chk[k]?"checked":""}> <span>${esc(l)}</span></label>${note?ta("n_"+k,"Notes (optional)",44):""}</div>`;
+  return `<div class="row" style="margin-bottom:10px"><button class="btn sm" data-a="hrBack">‹ All candidates</button><span class="sp"></span><span class="mut sm" id="owSaved">Saves automatically</span></div>
+  <div class="hrdig"><b>Always dig deeper</b>${HR_DIG.map(q=>`<span>${esc(q)}</span>`).join("")}</div>
+  <div class="card"><div class="form hrtop">
+    <label>Name<input data-in="hrF" data-id="${id}" data-k="name" value="${esc(c.name||"")}" placeholder="Candidate name"></label>
+    <label>Interview date<input type="date" data-in="hrF" data-id="${id}" data-k="date" value="${esc(c.date||"")}"></label>
+    <label>Email<input type="email" data-in="hrF" data-id="${id}" data-k="email" value="${esc(c.email||"")}" placeholder="For their Kickly account"></label>
+    <label>Phone<input type="tel" data-in="hrF" data-id="${id}" data-k="phone" value="${esc(c.phone||"")}"></label>
+    <label>Position<select data-ch="hrTrack" data-id="${id}"><option value="">Choose…</option>${Object.entries(HR_TRACK).map(([k,l])=>`<option value="${k}" ${c.track===k?"selected":""}>${l} (${k})</option>`).join("")}</select></label>
+    <label>Decision<select data-ch="hrDec" data-id="${id}">${HR_DEC.map(([k,l])=>`<option value="${k}" ${(c.dec||"")===k?"selected":""}>${l}</option>`).join("")}</select></label>
+  </div></div>
+  <div class="card"><div class="ch"><h2>Stage 4 · Making the offer</h2><span class="tag ${n.ask===n.askT?"g":"n"}">${n.ask}/${n.askT}</span></div>
+    <p class="mut sm" style="margin:0 0 12px">Connect the role to what this person actually cares about — not just a wage.</p>
+    ${HR_Q.map(([k,q,h],i)=>`<div class="hrq"><b>${i+1}. ${esc(q)}</b><small>${esc(h)}</small>${ta(k,"What they said…",80)}</div>`).join("")}
+    <div class="hrq"><b>4. Have them pick the one that matters most</b><small>Their top motivator tells you how to lead and reward this person.</small>
+      <div class="hrmot">${HR_MOT.map(m=>`<button type="button" data-a="hrMot" data-id="${id}" data-v="${esc(m)}" aria-pressed="${c.mot===m}">${esc(m)}</button>`).join("")}</div>${ta("motNote","Why this one? (optional)",44)}</div>
+    ${HR_TELL.map(([k,l],i)=>ck(k,(i+5)+". "+l,true)).join("")}
+  </div>
+  <div class="card"><div class="ch"><h2>Stage 5 · Role &amp; pay details</h2><span class="tag ${n.pay===n.payT?"g":"n"}">${n.pay}/${n.payT}</span></div>
+    <p class="mut sm" style="margin:0 0 12px">Lay everything out clearly so expectations are set from day one.</p>
+    <h3 class="hrh">Define the role</h3><div class="form">${HR_ROLE.map(([k,l,ph])=>`<label>${l}${k==="desc"||k==="tasks"?ta(k,ph,60):`<input data-in="hrF" data-id="${id}" data-k="${k}" value="${esc(c[k]||(k==="title"&&c.track?HR_TRACK[c.track]:""))}" placeholder="${esc(ph)}">`}</label>`).join("")}</div>
+    <h3 class="hrh">Pay structure</h3><div class="form hrtop"><label>Position title<input data-in="hrF" data-id="${id}" data-k="ptitle" value="${esc(c.ptitle||(c.track?HR_TRACK[c.track]:""))}" placeholder="e.g. Administrative Specialist"></label><label>Pay per hour ($)<input type="number" step="0.25" min="0" inputmode="decimal" data-in="hrF" data-id="${id}" data-k="rate" value="${esc(c.rate||"")}" placeholder="0.00"></label></div>
+    <p class="mut sm" style="margin:10px 0 6px">Check each one after you explain it:</p>${HR_PAY.map(([k,l])=>ck(k,l)).join("")}
+    <h3 class="hrh">Pre-frame future opportunities</h3><p class="mut sm" style="margin:0 0 6px">End by pointing at the future. This is how you keep ambitious people engaged.</p>${ck("future","“We will teach you to become a leader who can solve problems.”",true)}
+  </div>
+  <div class="card"><div class="ch"><h2>Document preparation</h2>${c.track?`<span class="tag ${n.docs===n.docsT?"g":"n"}">${n.docs}/${n.docsT} back</span>`:""}</div>
+    ${c.track?`<div class="hrdocs">${docs.map(d=>{const st=(c.docs||{})[d]||"";return `<div class="hrdoc"><span>${esc(d)}${d==="W-4 Form"?' <small class="mut">· paper / payroll only — don’t upload it here</small>':""}</span><span class="seg sm">${[["","Not yet"],["given","Given"],["back","Signed ✓"]].map(([k,l])=>`<button type="button" data-a="hrDoc" data-id="${id}" data-d="${esc(d)}" data-v="${k}" aria-pressed="${st===k}">${l}</button>`).join("")}</span></div>`}).join("")}</div>`:'<p class="mut sm" style="margin:0">Choose the position at the top to see the documents for it.</p>'}
+  </div>
+  <div class="card"><div class="ch"><h2>Overall notes</h2></div>${ta("notes","First impression, follow-ups, start date…",100)}
+    <div class="row" style="margin-top:12px">${c.dec==="hire"?`<button class="btn blu" data-a="hrInvite" data-id="${id}">+ Create their Kickly account</button>`:'<span class="mut sm">Set the decision to “Hire” to create their Kickly account.</span>'}<span class="sp"></span><button class="btn ghost" style="color:var(--red)" data-a="hrDel" data-id="${id}">Delete</button></div></div>`}
+P.hrNew=()=>{const id="h"+Date.now().toString(36);hrPut(id,c=>{c.date=today()});OW.hc=id;render();scrollTo(0,0)};
+P.hrOpen=d=>{OW.hc=d.id;render();scrollTo(0,0)};P.hrBack=()=>{hrFlush();OW.hc=null;render()};
+const hrFlush=()=>{document.querySelectorAll("[data-in=hrF]").forEach(el=>{const T=OW.ht||{};if(T[el.dataset.k]){clearTimeout(T[el.dataset.k]);delete T[el.dataset.k];const v=el.value;hrPut(el.dataset.id,c=>{c[el.dataset.k]=v})}})};
+const hrRe=()=>{const y=scrollY;render();scrollTo(0,y)};
+IN.hrF=t=>{const id=t.dataset.id,k=t.dataset.k,v=t.value,T=OW.ht||(OW.ht={});clearTimeout(T[k]);T[k]=setTimeout(()=>{delete T[k];hrPut(id,c=>{c[k]=v});owSaved()},400)};
+IN.hrChk=t=>{hrFlush();hrPut(t.dataset.id,c=>{(c.chk||(c.chk={}))[t.dataset.k]=t.checked});hrRe()};
+IN.hrTrack=t=>{hrFlush();hrPut(t.dataset.id,c=>{c.track=t.value});hrRe()};IN.hrDec=t=>{hrFlush();hrPut(t.dataset.id,c=>{c.dec=t.value});hrRe()};
+P.hrMot=d=>{hrFlush();hrPut(d.id,c=>{c.mot=c.mot===d.v?"":d.v});hrRe()};
+P.hrDoc=d=>{hrFlush();hrPut(d.id,c=>{(c.docs||(c.docs={}))[d.d]=d.v});hrRe()};
+P.hrDel=d=>{const c=hrGet(d.id);if(!confirm(`Delete the interview for ${c&&c.name||"this candidate"}?`))return;const i=AOP().findIndex(r=>r.id==="hire~"+d.id),[x]=AOP().splice(i,1);save();OW.hc=null;render();toast("Deleted.",()=>{AOP().splice(i,0,x);save();render()})};
+P.hrInvite=d=>{hrFlush();const c=hrGet(d.id)||{};if(TEAM().some(x=>(x.email||"").toLowerCase()===(c.email||"").toLowerCase()&&c.email))return toast("Someone with this email is already on the team.");
+  const t=c.track?HR_TRACK[c.track]:"",PL=aoPosL().map(x=>x.name),pos=t?PL.find(n=>n==="Probationary "+t)||PL.find(n=>n===t)||PL.find(n=>n.toLowerCase().includes(t.toLowerCase()))||"":"",a=accPreset(pos);TA={inv:true,n:c.name||"",e:c.email||"",pos,v:new Set(a.v),p:{...a.p}};taDraw()};
 
 /* ---------- Staff schedule & time off ---------- */
 const SCH=()=>D.sch||(D.sch=[]),TOR=()=>D.tor||(D.tor=[]);
