@@ -5412,10 +5412,21 @@ async function loadUser(user){stopListen();D=emptyD();CS.ready=false;pubReset();
 function loadPublic(){if(CS.pubListening)return;CS.pubListening=1;CS.pubUn=[];["forms","pages","bookcfg"].forEach(c=>{const k=c==="bookcfg"?"bcfg":c;CS.pubUn.push(FB.fs.onSnapshot(FB.fs.collection(FB.db,TEN+c),snap=>{const arr=D[k]||(D[k]=[]),base=CS.base[c]||(CS.base[c]={});snap.docChanges().forEach(x=>{const j=x.doc.data().j;base[x.doc.id]=j;try{const r=JSON.parse(j),i=arr.findIndex(y=>y.id===r.id);if(i>=0)arr[i]=r;else arr.push(r)}catch(e){}});CS.loaded.add(c);if(pubReady()&&isPubH(location.hash.slice(1))){document.body.classList.remove("gate");pubRender()}},()=>{CS.loaded.add(c);if(pubReady()&&isPubH(location.hash.slice(1))){document.body.classList.remove("gate");pubRender()}}))})}
 function pubReset(){(CS.pubUn||[]).forEach(u=>{try{u()}catch(e){}});CS.pubUn=[];CS.pubListening=0;["forms","pages","bookcfg"].forEach(c=>CS.loaded&&CS.loaded.delete(c))}
 const fbErr=e=>({"auth/invalid-credential":"Wrong email or password.","auth/wrong-password":"Wrong password.","auth/user-not-found":"We couldn’t find an account with that email.","auth/email-already-in-use":"This email already has an account — sign in instead.","auth/weak-password":"Use at least 8 characters.","auth/too-many-requests":"Too many tries. Wait a minute and try again.","auth/network-request-failed":"No internet connection.","auth/invalid-email":"Please enter a valid email."}[e&&e.code]||"Something went wrong. Please try again.");
+/* Sign out after 3 hours with no activity (taps, typing, scrolling). The check-in kiosk stays signed in.
+   The last activity time is shared by all Kickly tabs on this device. */
+const IDLE_MS=3*36e5,KIDLE="kickly.lastAct";
+const idleLast=()=>{try{return +localStorage.getItem(KIDLE)||0}catch(e){return 0}};
+let idleW=0;const idleMark=f=>{const n=Date.now();if(!f&&n-idleW<3e4)return;idleW=n;try{localStorage.setItem(KIDLE,String(n))}catch(e){}};
+const idleStale=()=>{const l=idleLast();return !!l&&Date.now()-l>IDLE_MS&&!isKiosk()};
+const idleOut=()=>{try{localStorage.removeItem(KIDLE)}catch(e){}idleW=0;CS.idleOut=1;Promise.resolve(P.logout()).then(()=>setTimeout(()=>toast("Signed out after 3 hours with no activity. Please sign in again."),300))};
+const idleCheck=()=>{if(CS.user&&idleStale())idleOut()};
+["pointerdown","keydown","wheel","touchstart"].forEach(t=>addEventListener(t,()=>{if(CS.user&&idleStale())return idleOut();idleMark()},{passive:true,capture:true}));
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")idleCheck()});
+setInterval(idleCheck,6e4);
 function cloudBoot(){D=emptyD();gateLoad("Connecting…");
   fbInit().then(async()=>{try{const o=await FB.fs.getDoc(fdoc("meta","owner"));CS.ownerExists=o.exists()}catch(e){CS.ownerExists=true}
     if(isPubH(location.hash.slice(1)))loadPublic();
-    FB.au.onAuthStateChanged(FB.auth,async u=>{CS.user=u;if(u){if(!CS.creating)await loadUser(u)}else{stopListen();pubReset();CS.staff=null;D=emptyD();CS.ready=true;for(const k in VK)delete VK[k];route()}})})
+    FB.au.onAuthStateChanged(FB.auth,async u=>{if(u&&idleStale()){CS.user=u;idleOut();return}CS.user=u;if(u){idleMark(1);if(!CS.creating)await loadUser(u)}else{stopListen();pubReset();CS.staff=null;D=emptyD();CS.ready=true;for(const k in VK)delete VK[k];route()}})})
   .catch(e=>{console.error(e);gateScreen(`<h1>Can’t connect</h1><p>Kickly couldn’t reach the cloud. Check the internet and reload.</p><button class="btn" onclick="location.reload()">Reload</button>`)})}
 /* cloud versions of account actions */
 if(CLOUD){
