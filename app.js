@@ -2989,7 +2989,7 @@ function chMentions(x){const L=x.toLowerCase();return chTeam().filter(t=>t.name&
 /* ---------- message HTML ---------- */
 function chAttHTML(m,k){const a=m.a||[];if(!a.length)return "";const im=a.filter(f=>/^image\//.test(f.ty)),vd=a.filter(f=>/^video\//.test(f.ty)),ot=a.filter(f=>!/^(image|video)\//.test(f.ty));
   return `<div class="chatt">${im.map((f,i)=>`<button class="chimg${im.length===1?" one":""}" data-a="chView" data-k="${k}" data-id="${m.id}" data-i="${a.indexOf(f)}" aria-label="Open ${esc(f.n)}"><img src="${esc(f.th||f.u)}" alt="${esc(f.n)}" loading="lazy"></button>`).join("")}
-  ${vd.map(f=>`<div class="chvid"><video src="${esc(f.u)}" ${f.th?`poster="${esc(f.th)}"`:""} controls preload="metadata" playsinline></video><a href="${esc(f.u)}" target="_blank" rel="noopener" download="${esc(f.n)}">${esc(f.n)} · ${chSize(f.s)} ↓</a></div>`).join("")}
+  ${vd.map(f=>`<div class="chvid"><video src="${esc(f.u)}" ${f.th?`poster="${esc(f.th)}"`:""} controls preload="metadata" playsinline></video><button class="lnk" data-a="chDl" data-u="${esc(f.u)}" data-n="${esc(f.n)}">${esc(f.n)} · ${chSize(f.s)} ↓</button></div>`).join("")}
   ${ot.map(f=>{const ext=(f.n.split(".").pop()||"file").slice(0,4).toUpperCase();return `<a class="chfile" href="${esc(f.u)}" target="_blank" rel="noopener" download="${esc(f.n)}"><i class="${ext==="PDF"?"pdf":""}">${esc(ext)}</i><span><b>${esc(f.n)}</b><small>${chSize(f.s)} · Download</small></span></a>`}).join("")}</div>`}
 function chTaskChip(m){if(!m.task)return "";const t=STK().find(x=>x.id===m.task);if(!t)return `<div class="chtask gone">✓ Task was removed</div>`;
   const done=t.to==="all"?false:!!t.done?.[t.to];return `<a class="chtask${done?" done":""}" href="#aone">✓ <b>${done?"Done":"Task"}</b><span>${esc(t.t)}</span><small>→ ${t.to==="all"?"Everyone":esc(tcName(t.to))}${t.due?" · due "+esc(t.due===today()?"today":fmtD(t.due,{weekday:"short",month:"short",day:"numeric"})):""}</small></a>`}
@@ -3225,7 +3225,12 @@ P.chEdit=d=>{const m=chMsg(d.k,d.id);if(!m)return;sheet(`<h3 style="font-size:20
 P.chEditGo=async f=>{const x=f.x.value.trim();if(!x)return;closeSheet();try{await CHB().upd(f.dataset.k,f.dataset.id,{x,e:Date.now(),mt:chMentions(x)})}catch(e){toast("Couldn’t save the change.")}};
 P.chDel=d=>sheet(`<h3 style="font-size:20px">Delete this message?</h3><p class="mut">Everyone will see “Message deleted”.</p><div class="row"><button class="btn" data-sx>Cancel</button><button class="btn dang sp" data-a="chDelGo" data-k="${d.k}" data-id="${d.id}">Delete</button></div>`);
 P.chDelGo=async d=>{closeSheet();try{await CHB().upd(d.k,d.id,{del:1,x:"",a:[],pin:0})}catch(e){toast("You can’t delete that one.")}};
-P.chView=d=>{const m=chMsg(d.k,d.id),f=m&&(m.a||[])[+d.i];if(!f)return;sheet(`<div class="chlb"><img src="${esc(f.u)}" alt="${esc(f.n)}"><div class="row"><span class="mut sm">${esc(f.n)} · ${chSize(f.s)} · ${esc(chNm(m.u))}</span><a class="btn sm sp" href="${esc(f.u)}" target="_blank" rel="noopener" download="${esc(f.n)}">Download</a><button class="btn sm" data-sx>Close</button></div></div>`)};
+/* save a chat photo or video to this device (a plain link only opened a new tab, because the file lives on another site) */
+P.chDl=async(d,el)=>{const t0=el&&el.textContent;if(el){el.disabled=true;el.textContent="Downloading…"}
+  try{const r=await fetch(d.u,{mode:"cors"});if(!r.ok)throw new Error(r.status);const b=await r.blob(),u=URL.createObjectURL(b),a=document.createElement("a");a.href=u;a.download=d.n||"photo";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast("Downloaded.")}
+  catch(e){console.warn("download",e);window.open(d.u,"_blank","noopener");toast("Opened in a new tab — press and hold (or right-click) the photo to save it.")}
+  finally{if(el){el.disabled=false;el.textContent=t0}}};
+P.chView=d=>{const m=chMsg(d.k,d.id),f=m&&(m.a||[])[+d.i];if(!f)return;sheet(`<div class="chlb"><img src="${esc(f.u)}" alt="${esc(f.n)}"><div class="row"><span class="mut sm">${esc(f.n)} · ${chSize(f.s)} · ${esc(chNm(m.u))}</span><button class="btn sm sp" data-a="chDl" data-u="${esc(f.u)}" data-n="${esc(f.n)}">Download</button><button class="btn sm" data-sx>Close</button></div></div>`)};
 
 /* → meeting agenda (same sheet as Tasks · Agenda → + New) */
 P.chAgd=d=>{const m=chMsg(d.k,d.id);if(!m)return;closeSheet();let tx=(m.x||"").replace(/\s+/g," ").trim();
