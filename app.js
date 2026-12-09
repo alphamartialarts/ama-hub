@@ -4130,13 +4130,13 @@ function grKitView(id,only){const e=gEv(id),k=gKit(id);if(!e||!k)return;const da
   const days=[...new Set(items.map(x=>x.d))];
   const ta=(p,v,r)=>`<textarea class="inp grkt" rows="${r}" data-ch="grKitEd" data-id="${e.id}" data-p="${p}">${esc(v)}</textarea>`;
   const card=x=>`<div class="grki"><div class="grkih"><b>${x.h}</b><button class="btn sm" data-a="grKitCopy" data-id="${e.id}" data-p="${x.p}">📋 Copy</button></div>${x.sub!=null?`<input class="inp" data-ch="grKitEd" data-id="${e.id}" data-p="${x.p}.subject" value="${esc(x.sub)}" aria-label="Subject">`:""}${ta(x.p+".body",x.body,x.h.startsWith("📧")?8:3)}${x.ph?`<small class="mut">📷 ${esc(x.ph)}</small>`:""}</div>`;
-  panel(`<div class="ch"><h2>📣 ${esc(gEvName(e))}</h2><button class="btn sm" data-close>Close</button></div>
+  panel(`<div class="ch grkvh"><button class="btn sm" data-a="grEv" data-id="${e.id}" aria-label="Back to the event">‹ Back</button><h2>📣 ${esc(gEvName(e))}</h2><button class="btn sm" data-close>Close</button></div>
   <p class="mut sm" style="margin:0 0 10px">${only!=null?`Just ${gDay(only)} · <button class="lnk" data-a="grKitAll" data-id="${e.id}">Show the whole kit</button>`:`Marketing kit · made ${fmtD(k.at.slice(0,10))} by ${esc(k.by||"")} · edits save on their own`}</p>
   ${only==null&&k.msg?`<div class="card" style="padding:10px 14px;margin-bottom:10px"><small class="mut">Message</small><div><b>${esc(k.msg)}</b></div></div>`:""}
   ${days.map(d=>`<h3 class="grh">${gDay(d)}${e.date?` · ${day(d)}`:""}</h3>${items.filter(x=>x.d===d).map(card).join("")}`).join("")}
   ${only==null||only===-10?`<h3 class="grh">🎤 In-class announcement <small class="mut" style="font-weight:500">${esc((gType(e.type)||[])[4]||"")}</small></h3><div class="grki"><div class="grkih"><b>Say this at the end of class</b><button class="btn sm" data-a="grKitCopy" data-id="${e.id}" data-p="ann.script">📋 Copy</button></div>${ta("ann.script",k.ann.script,6)}${k.ann.points.length?`<ul class="grkp">${k.ann.points.map(p=>`<li>${esc(p)}</li>`).join("")}</ul>`:""}</div>`:""}
   ${only==null||only===-18||only===-14?`<h3 class="grh">📄 Flyer</h3><div class="grki"><div class="grkih"><b>${esc(k.flyer.head)}</b><button class="btn sm" data-a="grKitFly" data-id="${e.id}">🖨 Print flyer</button></div><div>${esc(k.flyer.sub)}</div><ul class="grkp">${(k.flyer.bullets||[]).map(b=>`<li>${esc(b)}</li>`).join("")}</ul><b>${esc(k.flyer.cta)}</b></div>`:""}
-  ${only==null?`<button class="btn" style="width:100%;margin-top:12px" data-a="grKit" data-id="${e.id}">↻ Change the answers and write it again</button>`:""}`);$("#pan").scrollTop=0}
+  ${only==null?`<button class="btn" style="width:100%;margin-top:12px" data-a="grKit" data-id="${e.id}">↻ Change the answers and write it again</button>`:""}`);$("#pan").scrollTop=0;requestAnimationFrame(()=>requestAnimationFrame(()=>{$("#pan").scrollTop=0}))}
 P.grKitV=d=>grKitView(d.id,d.d!=null&&d.d!==""?+d.d:undefined);
 P.grKitAll=d=>grKitView(d.id);
 const gkGet=(k,p)=>p.split(".").reduce((o,x)=>o==null?o:o[x],k);

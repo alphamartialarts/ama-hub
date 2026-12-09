@@ -1596,3 +1596,4 @@ td.sced:not(:has(.scs)):not(:has(.scoff)):hover::after{opacity:1}
 #pan .grtk .t{flex:1 1 100%;min-width:0}
 #pan .grtk .tag{margin-left:auto}
 @media (max-width:600px){.grtk .t{flex:1 1 100%;min-width:0}.grtk .tag{margin-left:auto}}
+.grkvh{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px}.grkvh h2{min-width:0;font-size:20px;line-height:1.2}
