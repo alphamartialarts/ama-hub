@@ -105,7 +105,8 @@ service cloud.firestore {
           );
         allow update: if
           (isStaffS() && request.auth.uid == uid
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["name", "vault", "vsalt"]))
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["name", "vault", "vsalt", "phone"])
+            && request.resource.data.get("phone", "") is string && request.resource.data.get("phone", "").size() <= 30)
           || (isOwnerS() && request.auth.uid != uid
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["role", "status", "ai", "acc", "vw"]))
           // Managers can manage regular staff, but only the owner can make someone a manager or change a manager
@@ -304,6 +305,18 @@ service cloud.firestore {
       match /aopriv/{id} {
         allow read, delete: if isOwnerS();
         allow create, update: if isOwnerS() && okRecordS();
+      }
+
+      // Staff contact details: home address, birthday, emergency contact. Only the person and the owner can see them.
+      // (Phone numbers live on the staff record so the whole team can call each other.)
+      match /stinfo/{uid} {
+        allow read: if (isStaffS() && request.auth.uid == uid) || isOwnerS();
+        allow delete: if isOwnerS();
+        allow create, update: if ((isStaffS() && request.auth.uid == uid) || isOwnerS())
+          && request.resource.data.keys().hasOnly(["addr", "dob", "ecName", "ecRel", "ecPhone", "at"])
+          && request.resource.data.get("addr", "").size() <= 200 && request.resource.data.get("ecName", "").size() <= 200
+          && request.resource.data.get("ecRel", "").size() <= 200 && request.resource.data.get("ecPhone", "").size() <= 200
+          && request.resource.data.get("dob", "").size() <= 200;
       }
 
       // Staff agreements: the owner sends; each staff member reads and signs only their own (sign once, nothing else changes)
