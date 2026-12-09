@@ -2109,7 +2109,7 @@ P.aoWord=()=>{sheet(`<h3 style="font-size:22px">Import a Word file</h3><p class=
   <form class="form" data-form="aoWordGo"><label>Word file (.docx)<input type="file" name="f" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" required></label>
   <label>Page title<input name="t" placeholder="e.g. AMA Employee Handbook 2025–26"></label>
   <label>Section<select name="c" data-ch="aoWordCat">${AOCAT.map(([k,l])=>`<option value="${k}" ${k==="handbook"?"selected":""}>${l}</option>`).join("")}</select></label>
-  ${aoTeams().length?`<label id="aoWordTm" hidden>Team<select name="tm">${aoTeams().map(T=>`<option value="${esc(T.id)}">${esc(T.name)}</option>`).join("")}</select><small class="mut">It goes at the top of that team’s list. Use ↑ ↓ to move it.</small></label>`:""}
+  ${aoTeams().length?`<label id="aoWordTm" style="display:none">Team<select name="tm">${aoTeams().map(T=>`<option value="${esc(T.id)}">${esc(T.name)}</option>`).join("")}</select><small class="mut">It goes at the top of that team’s list. Use ↑ ↓ to move it.</small></label>`:""}
   <label class="chk"><input type="checkbox" name="toc" checked> Leave out the table of contents and pictures</label>
   <label class="chk"><input type="checkbox" name="ack" checked> Leave out the sign-here pages at the end (Acknowledgment)</label>
   <label class="chk"><input type="checkbox" name="tpl" checked> …and make them a staff template to sign online</label>
@@ -2130,7 +2130,7 @@ function impBuild(html,o){const box=document.createElement("div");box.innerHTML=
     if(n.nodeType===1&&n.tagName==="H2"&&cur){sub=document.createElement("details");sub.className="hbsub";const s=document.createElement("summary");s.textContent=impTxt(n);sub.appendChild(s);cur.appendChild(sub);return}
     (sub||cur||out).appendChild(n)});
   return {html:`<p class="mut">Tap a section to open it.</p>`+out.innerHTML,ack}}
-IN.aoWordCat=t=>{const l=$("#aoWordTm");if(l)l.hidden=t.value!=="position"};
+IN.aoWordCat=t=>{const l=$("#aoWordTm");if(l)l.style.display=t.value==="position"?"":"none"};
 P.aoWordGo=async f=>{const file=f.f.files[0],err=m=>$("#fErr").textContent=m,btn=f.querySelector("button.pri");if(!file)return err("Choose a .docx file.");if(!/\.docx$/i.test(file.name))return err("Please choose a Word .docx file (not .doc or PDF).");
   btn.disabled=true;btn.textContent="Importing…";
   try{await mamLoad();const r=await window.mammoth.convertToHtml({arrayBuffer:await file.arrayBuffer()});const B=impBuild(r.value,{toc:f.toc.checked,ack:f.ack.checked});
