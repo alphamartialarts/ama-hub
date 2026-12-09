@@ -1633,3 +1633,7 @@ td.sced:not(:has(.scs)):not(:has(.scoff)):hover::after{opacity:1}
 .hrh{font-size:15px;margin:16px 0 8px}
 .hrdocs{display:flex;flex-direction:column}.hrdoc{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 0;border-top:1px solid var(--line)}
 .hrdoc .seg button{padding:6px 10px;font-size:13px}
+
+/* staff profile */
+.sphd{display:flex;gap:14px;align-items:center}.sphd .av{width:52px;height:52px;font-size:20px;flex:none}
+.spmy{border:2px solid light-dark(#f0b429,#8a6a14)}

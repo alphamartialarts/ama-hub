@@ -260,6 +260,22 @@ service cloud.firestore {
       allow create, update: if isOwner() && okRecord();
     }
 
+    // Staff agreements: the owner sends; each staff member reads and signs only their own (sign once, nothing else changes)
+    match /stagr/{id} {
+      allow read: if isOwner() || (isStaff() && resource.data.uid == request.auth.uid);
+      allow delete: if isOwner();
+      allow create: if isOwner()
+        && request.resource.data.keys().hasOnly(["uid", "title", "tplId", "body", "sig", "link", "sentAt", "by"])
+        && request.resource.data.uid is string && request.resource.data.body is string && request.resource.data.body.size() < 400000;
+      allow update: if (isOwner()
+          && request.resource.data.keys().hasOnly(["uid", "title", "tplId", "body", "sig", "link", "sentAt", "by", "signName", "signedAt", "sigImg"])
+          && request.resource.data.get("sigImg", "").size() < 300000)
+        || (isStaff() && resource.data.uid == request.auth.uid && resource.data.get("signedAt", "") == ""
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["signName", "signedAt", "sigImg"])
+          && request.resource.data.signName is string && request.resource.data.signName.size() > 0 && request.resource.data.signName.size() <= 80
+          && request.resource.data.signedAt is string && request.resource.data.sigImg is string && request.resource.data.sigImg.size() < 300000);
+    }
+
     // Staff schedule: everyone reads, only the owner changes it
     match /sched/{id} {
       allow read: if isStaff();
