@@ -1641,11 +1641,17 @@ td.sced:not(:has(.scs)):not(:has(.scoff)):hover::after{opacity:1}
 .cibar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:light-dark(#fff4d6,#3a2f12);border:1.5px solid light-dark(#f0b429,#8a6a14);border-radius:12px;padding:10px 12px;margin-bottom:14px;font-size:14px}
 
 /* imported manual pages: sections that open on tap */
-.aodoc details.hbsec{border:1px solid var(--line);border-radius:12px;margin:8px 0;padding:0 14px;background:var(--card)}
-.aodoc details.hbsec>summary{cursor:pointer;font-weight:800;font-size:16px;padding:12px 0;list-style-position:outside}
-.aodoc details.hbsec[open]>summary{border-bottom:1px solid var(--line);margin-bottom:8px}
-.aodoc details.hbsub{border-top:1px solid var(--line);padding:0 0 0 4px}
-.aodoc details.hbsub>summary{cursor:pointer;font-weight:700;padding:10px 0}
+.aodoc details.hbsec{box-sizing:border-box;width:100%;max-width:100%;border:1px solid #e3e6ea;border-radius:12px;margin:8px 0;padding:0 14px;background:#fff}
+.aodoc details.hbsec>summary,.aodoc details.hbsub>summary,.agdoc .hbsec>summary,.agdoc .hbsub>summary,.agdoc details.hbread>summary{list-style:none;display:flex;align-items:center;gap:10px;cursor:pointer;margin:0}
+.aodoc details summary::-webkit-details-marker,.agdoc details summary::-webkit-details-marker{display:none}
+.aodoc details.hbsec>summary::after,.aodoc details.hbsub>summary::after,.agdoc .hbsec>summary::after,.agdoc .hbsub>summary::after,.agdoc details.hbread>summary::after{content:"›";margin-left:auto;font-size:20px;line-height:1;color:#8a909a;transition:transform .15s}
+.aodoc details[open]>summary::after,.agdoc details[open]>summary::after{transform:rotate(90deg)}
+.aodoc details.hbsec>summary{font-weight:800;font-size:15px;padding:13px 0;letter-spacing:.01em}
+.aodoc details.hbsec[open]>summary{border-bottom:1px solid #e3e6ea;margin-bottom:6px}
+.aodoc details.hbsub{border-top:1px solid #eef0f3;padding:0}
+.aodoc details.hbsec>details.hbsub:first-of-type{border-top:0}
+.aodoc details.hbsub>summary{font-weight:700;font-size:15px;padding:11px 0}
+.aodoc details.hbsub[open]{padding-bottom:6px}
 .aodoc details.hbsec p,.aodoc details.hbsec li{line-height:1.55}
 .agdoc details.hbread{border:1.5px solid #d0d5dd;border-radius:12px;padding:0 14px;margin:0 0 18px;background:#f8f9fb}
 .agdoc details.hbread>summary{cursor:pointer;font-weight:800;padding:12px 0}
