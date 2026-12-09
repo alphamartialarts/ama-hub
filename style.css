@@ -1607,3 +1607,14 @@ td.sced:not(:has(.scs)):not(:has(.scoff)):hover::after{opacity:1}
 .pan .grform textarea,.pan textarea.grkt{resize:none;overflow:hidden;min-height:60px;line-height:1.45}
 .pan .grform input::placeholder,.pan .grform textarea::placeholder{color:light-dark(#9aa0ab,#7d8594)}
 .pan .grform label{color:var(--ink)}
+
+/* daily Event Report card in chat */
+.chbub:has(.grdg){width:100%;max-width:520px}
+.grdg{display:flex;flex-direction:column;gap:6px;margin:6px 0 2px}
+.grdgr{display:flex;align-items:center;gap:8px;background:light-dark(#fff,#272c37);border:1px solid var(--line);border-left:5px solid #f59e0b;border-radius:10px;padding:8px 8px 8px 10px}
+.grdgr.late{border-left-color:#dc2626}.grdgr.done{border-left-color:#16a34a;opacity:.6}
+.grdgt{flex:1;min-width:0;text-align:left;background:none;border:0;padding:0;margin:0;color:inherit;font:inherit;display:flex;flex-direction:column;gap:2px;cursor:pointer}
+.grdgt:disabled{cursor:default;opacity:1}
+.grdgt b{font-size:14px;line-height:1.3}.grdgt b small{font-weight:500;color:var(--mut)}.grdgt span{font-size:13px;line-height:1.35;overflow-wrap:anywhere}
+.grdgr.done .grdgt span{text-decoration:line-through}.grdgs{font-size:12px;color:var(--mut)}.grdgr.late .grdgs{color:#dc2626;font-weight:700}
+.grdgr .btn{flex:none;white-space:nowrap}

@@ -1206,6 +1206,20 @@ const kxInvite_ = async (req) => { await kxNeed(req);
   await rdb.doc(`kickly/invites/list/${code}`).set(v); return Object.assign({ code }, v); };
 exports.kxInvite = onCall({ region: REGION }, (req) => kxInvite_(req));
 
+/* Daily Event Report message. The app shows it as a card (gd) with a Done button per task;
+   the text (x) is the short version for the phone notification and older app versions. */
+const grDigest = (name, X, t, ev, evName, stepTxt) => {
+  const G = GR_, short = (s) => String(s || "").replace(/\s*\((\d+ weeks? out|\d+ days? out|day of|day after)\)/i, "").replace(/^Plan B /, "");
+  const what = (x) => { if (x.pb) return short(stepTxt(x)).replace(/^T\d+:\s*/, ""); const e = x.gev && ev(x.gev), raw = stepTxt(x), fo = (raw.match(/^\[for [^\]]+\]\s*/) || [""])[0];
+    if (x.gt) return fo + short(x.gt); return e ? raw.replace(" — " + evName(e), "") : raw; };
+  const it = X.slice(0, 30).map((x) => { const e = x.gev && ev(x.gev);
+    return { id: x.id, ev: e ? e.id : "", n: x.pb ? `Plan B ${x.pb}` : e ? evName(e) : "Task", d: (e && e.date) || "", w: what(x).slice(0, 200), due: x.due, late: x.due < t ? G.ago(x.due, t) : 0 }; })
+    .sort((a, b) => (b.late > 0) - (a.late > 0) || a.due.localeCompare(b.due));
+  const n = X.length, late = X.filter((x) => x.due < t).length;
+  const head = `☀️ Hi ${name}! ${n} Event Report task${n === 1 ? "" : "s"} today${late ? ` (${late} late)` : ""}`;
+  const text = [head, ...it.slice(0, 15).map((i) => `${i.late ? "🔴" : "🟡"} ${i.n} · ${i.w}${i.late ? ` · ${i.late}d late` : ""}`), n > 15 ? `…and ${n - 15} more` : "", "Tap ✓ Done in the card, or Alpha One → Event Report → Checklist Timeline."].filter(Boolean).join("\n");
+  return { text, gd: { d: t, it } };
+};
 /* ===== Growth alerts (Alpha only). Every hour; each alert is sent once (grlog/{key}). Sent as a Kickly DM, which also pushes to the phone.
    - at the alert hour (Settings, default 2 PM): each person gets their Growth tasks due today or overdue (Checklist Timeline + Plan B)
    - every new lead not called: the follow-up caller at 20h, then the caller + owner at 24h (CALL NOW)
@@ -1246,10 +1260,10 @@ const GR_ = (() => {
   return { pd, ymd, add, ago, fmt, gIn, gStat, missing, goal, month };
 })();
 const grOnce = async (key, data) => { try { await db.doc(`grlog/${String(key).replace(/[^\w-]/g, "_").slice(0, 300)}`).create(Object.assign({ at: Date.now() }, data || {})); return true; } catch (e) { return false; } };
-async function grDM(u, text) { if (!u) return; const st = await db.doc(`staff/${u}`).get(); if (!st.exists || st.data().status !== "active") return;
+async function grDM(u, text, extra) { if (!u) return; const st = await db.doc(`staff/${u}`).get(); if (!st.exists || st.data().status !== "active") return;
   const cid = "ao_" + u, cref = db.doc(`dmconv/${cid}`), t = Date.now();
   if (!(await cref.get()).exists) await cref.set({ mm: { [u]: true, kickly: true }, ids: [u, "kickly"], by: "kickly", at: t, last: 0, name: "" });
-  await cref.collection("msgs").doc("m" + t.toString(36) + Math.random().toString(36).slice(2, 6)).set({ u: "kickly", t, x: String(text).slice(0, 5000), a: [], mt: [u], r: {}, pin: 0, task: "", e: 0, del: 0, q: null });
+  await cref.collection("msgs").doc("m" + t.toString(36) + Math.random().toString(36).slice(2, 6)).set({ u: "kickly", t, x: String(text).slice(0, 5000), a: [], mt: [u], r: {}, pin: 0, task: "", e: 0, del: 0, q: null, ...(extra || {}) });
   await cref.update({ last: t }); }
 const growthRun_ = async () => { await sch(); const G = GR_;
   const all = await readCol("growth"), c = all.find((x) => x && x.kind === "cfg"); if (!c) return; /* Growth not opened yet */
@@ -1281,7 +1295,7 @@ const growthRun_ = async () => { await sch(); const G = GR_;
     /* 5) each person: Growth tasks due today or overdue */
     const by = {}; open.filter((x) => x.due && x.due <= t).forEach((x) => { (by[x.to] = by[x.to] || []).push(x); });
     for (const u of Object.keys(by)) { if (!active(u) || !(await grOnce(`day_${u}_${t}`))) continue; const X = by[u].sort((a, b) => a.due.localeCompare(b.due));
-      await grDM(u, `☀️ Hi ${first(u)}! Your Event Report tasks for today:\n${X.slice(0, 15).map((x) => `${x.due < t ? "🔴 OVERDUE · " : "• "}${stepTxt(x)}${x.gev && ev(x.gev) ? " — " + evName(ev(x.gev)) : ""}`).join("\n")}${X.length > 15 ? `\n…and ${X.length - 15} more` : ""}\nTap Done in Alpha One → Event Report → Checklist Timeline (or your task list) when finished.`); }
+      const D = grDigest(first(u), X, t, ev, evName, stepTxt); await grDM(u, D.text, { gd: D.gd }); }
   }
   /* 6) owner: Monday summary for the team meeting */
   if (mon && hr >= ah && owner && await grOnce(`wk_${t}`)) {
