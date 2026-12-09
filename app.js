@@ -606,7 +606,9 @@ const spFill=(html,x)=>String(html||"").replace(/\{\{(\w+)\}\}/g,(m,k)=>STF.some
 async function stagrSet(x){const i=STAG().findIndex(y=>y.id===x.id);if(i>=0)STAG()[i]=x;else STAG().push(x);if(CLOUD&&FB){const o={...x};delete o.id;await FB.fs.setDoc(fdoc("stagr",x.id),o)}else save()}
 async function stagrDel(id){const i=STAG().findIndex(y=>y.id===id);if(i>=0)STAG().splice(i,1);if(CLOUD&&FB)await FB.fs.deleteDoc(fdoc("stagr",id));else save()}
 function stagrWatch(u){const f=FB.fs,c=f.collection(FB.db,TEN+"stagr"),q=CS.staff?.role==="owner"?c:f.query(c,f.where("uid","==",u));
-  return f.onSnapshot(q,sn=>{D.stagr=sn.docs.map(x=>Object.assign({id:x.id},x.data()));const a=document.activeElement;if(!(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))&&!$("#agov.on")&&(view==="team"||view==="aone"))render()},()=>{})}
+  return f.onSnapshot(q,sn=>{D.stagr=sn.docs.map(x=>Object.assign({id:x.id},x.data()));if(CS.staff?.role==="owner")spRelink();const a=document.activeElement;if(!(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))&&!$("#agov.on")&&(view==="team"||view==="aone"))render()},()=>{})}
+/* sent before the person joined: move it to their account once they sign up (matched by email) */
+function spRelink(){STAG().forEach(g=>{if(!g.em||TEAM().some(m=>m.id===g.uid&&m.status==="active"))return;const m=TEAM().find(y=>y.status==="active"&&(y.email||"").toLowerCase()===g.em);if(m&&m.id!==g.uid)stagrSet({...g,uid:m.id}).catch(()=>{})})}
 const spTag=g=>g.signedAt?'<span class="tag g">Signed</span>':'<span class="tag r">Waiting</span>';
 P.spOpen=d=>{SP.id=d.id;SP.tab="ag";if(view!=="team")location.hash="#team";else{render();scrollTo(0,0)}};
 P.spBack=()=>{SP.id=null;render()};P.spTab=d=>{SP.tab=d.t;render()};
@@ -620,15 +622,16 @@ function spView(){const x=TEAM().find(y=>y.id===SP.id),L=STAG().filter(g=>g.uid=
     ${h.track?`<div class="hrdocs">${(HR_DOCS[h.track]||[]).map(d0=>{const st=(h.docs||{})[d0]||"";return `<div class="hrdoc"><span>${esc(d0)}</span><span class="tag ${st==="back"?"g":st==="given"?"b":"n"}">${st==="back"?"Signed ✓":st==="given"?"Given":"Not yet"}</span></div>`}).join("")}</div>`:""}
     <button class="btn sm" style="margin-top:10px" data-a="spHireOpen" data-id="${h.id}">Open the full interview</button></div>`:`<div class="card"><p class="mut sm" style="margin:0">No hiring interview with the email ${esc(x.email||"")}. Interviews are matched to staff by email.</p></div>`;
   return [x.name||x.email,`<div class="row" style="margin-bottom:12px"><button class="btn sm" data-a="spBack">‹ Team</button></div>
-   <div class="card sphd"><span class="av">${esc(((x.name||x.email).replace(/^(Master|Mr\.?|Ms\.?|Mrs\.?|Miss)\s+/i,"")||"?")[0].toUpperCase())}</span><div><h2 style="margin:0">${esc(x.name||x.email)}</h2><div class="mut sm">${esc(posOf(x)||"No position yet")} · ${esc(x.email||"")}${x.joined?" · joined "+fmtD(x.joined,{month:"short",day:"numeric",year:"numeric"}):""}</div></div></div>
+   <div class="card sphd"><span class="av">${esc(((x.name||x.email).replace(/^(Master|Mr\.?|Ms\.?|Mrs\.?|Miss)\s+/i,"")||"?")[0].toUpperCase())}</span><div><h2 style="margin:0">${esc(x.name||x.email)}</h2><div class="mut sm">${esc(posOf(x)||"No position yet")} · ${esc(x.email||"")}${x.joined?" · joined "+fmtD(x.joined,{month:"short",day:"numeric",year:"numeric"}):""}</div>${x.status==="invited"?'<div class="tag b" style="margin-top:6px">Invited · hasn’t joined yet</div>':""}</div></div>
+   ${x.status==="invited"?`<p class="mut sm" style="margin:-4px 0 12px">You can set things up now. Anything you send waits here and shows up for them as soon as they join Kickly with ${esc(x.email||"their email")}.</p>`:""}
    <div class="ptabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" data-a="spTab" data-t="${k}" aria-selected="${SP.tab===k}">${l}</button>`).join("")}</div>${SP.tab==="hire"?hr:ag}`,""]}
 P.spHireOpen=d=>{OW.tab="hire";OW.hc=d.id;AO.tab="owner";SP.id=null;location.hash="#aone"};
 /* send */
 P.spSend=()=>{const x=TEAM().find(y=>y.id===SP.id);if(!STT().length)return toast("Make a staff template first (Staff templates → + Template).");
   sheet(`<h3 style="font-size:22px">Send to ${esc((x.name||"").split(" ")[0])} to sign</h3><form class="form" data-form="spSendGo"><fieldset class="pchk"><legend>Pick one or more</legend>${STT().map(t=>`<label class="chk"><input type="checkbox" name="t" value="${t.id}"> ${esc(t.title)}</label>`).join("")}</fieldset><p class="err" id="fErr"></p><button class="btn pri" style="width:100%">Send</button></form>`)};
 P.spSendGo=async f=>{const x=TEAM().find(y=>y.id===SP.id),ids=[...f.querySelectorAll("[name=t]:checked")].map(i=>i.value);if(!ids.length)return $("#fErr").textContent="Pick at least one.";
-  try{for(const tid of ids){const t=STT().find(y=>y.id===tid);await stagrSet({id:uid("sa"),uid:x.id,title:t.title,tplId:t.id,body:spFill(agClean(t.body),x),sig:t.sig||"box",link:t.link||"",sentAt:nowTs(),by:tcMe()})}
-    closeSheet();render();toast(`Sent ${ids.length}. ${(x.name||"").split(" ")[0]} will see ${ids.length>1?"them":"it"} in ${SCHL().hub} → Today.`)}catch(e){console.warn(e);$("#fErr").textContent="Couldn’t send. Check the internet and try again."}};
+  try{for(const tid of ids){const t=STT().find(y=>y.id===tid);await stagrSet({id:uid("sa"),uid:x.id,em:(x.email||"").toLowerCase(),title:t.title,tplId:t.id,body:spFill(agClean(t.body),x),sig:t.sig||"box",link:t.link||"",sentAt:nowTs(),by:tcMe()})}
+    closeSheet();render();toast(x.status==="invited"?`Ready. ${(x.name||"").split(" ")[0]} will see ${ids.length>1?"them":"it"} after joining Kickly.`:`Sent ${ids.length}. ${(x.name||"").split(" ")[0]} will see ${ids.length>1?"them":"it"} in ${SCHL().hub} → Today.`)}catch(e){console.warn(e);$("#fErr").textContent="Couldn’t send. Check the internet and try again."}};
 /* view one (owner or the signer) */
 const spLink=g=>g.link&&/^https?:\/\//i.test(g.link)?`<p class="noprint" style="margin:0 0 14px"><a class="btn" href="${esc(g.link)}" target="_blank" rel="noopener">📄 Open the document</a></p>`:"";
 const spSigDone=g=>`<div class="agsigp">${g.sigImg?`<img src="${esc(g.sigImg)}" alt="Signature" class="agsigimg">`:`<p>☑ I have read and agree to the above.</p>`}<div class="agline"></div><small>Signed by <b>${esc(g.signName||"—")}</b> on ${fmtD(g.signedAt.slice(0,10),{month:"long",day:"numeric",year:"numeric"})} at ${t12(g.signedAt.slice(11,16))}</small></div>`;
@@ -670,7 +673,7 @@ P.spTplSave=()=>{const t=SP.ted,title=$("#spTitle").value.trim(),link=$("#spLink
   if(t.id)Object.assign(STT().find(y=>y.id===t.id),data);else STT().push(Object.assign({id:uid("st")},data));save();SP.ted=null;render();toast("Template saved.")};
 P.spTplDel=()=>{const i=STT().findIndex(x=>x.id===SP.ted.id);if(i<0)return;const [x]=STT().splice(i,1);save();SP.ted=null;render();toast("Template deleted. Documents already sent are kept.",()=>{STT().splice(i,0,x);save();render()})};
 /* Team page */
-V.team=()=>{const T=TEAM(),m=me(),own=!hasAccounts()||m?.role==="owner";if(own&&SP.ted)return spTplView();if(own&&SP.id&&T.some(x=>x.id===SP.id))return spView();
+V.team=()=>{const T=TEAM(),m=me(),own=!hasAccounts()||m?.role==="owner";if(own)spRelink();if(own&&SP.ted)return spTplView();if(own&&SP.id&&T.some(x=>x.id===SP.id))return spView();
   if(!hasAccounts())return ["Team",`<div class="card" style="max-width:560px"><div class="ch"><h2>Create your owner account</h2></div><p class="mut sm" style="margin:0 0 12px">Do this first. Then you can invite staff by email, and everyone signs in with their own account.</p>
     <form class="form" data-form="ownerGo"><label>Your name<input name="n" placeholder="e.g. Master Woo" autocomplete="name"></label><label>Email<input name="e" type="email" inputmode="email" placeholder="${esc(SCHL().email)}" autocomplete="username"></label><label>Password (8+ characters)<input name="p" type="password" autocomplete="new-password"></label><label>Type it again<input name="p2" type="password" autocomplete="new-password"></label><p class="err" id="fErr"></p><button class="btn pri">Create owner account</button></form></div>`];
   const st={active:["Active","g"],invited:["Invited","b"],disabled:["Off","n"]};
@@ -678,7 +681,7 @@ V.team=()=>{const T=TEAM(),m=me(),own=!hasAccounts()||m?.role==="owner";if(own&&
     <span class="av">${esc(((x.name||x.email).replace(/^(Master|Mr\.?|Ms\.?|Mrs\.?|Miss)\s+/i,"")||"?")[0].toUpperCase())}</span><div class="t"><b>${esc(x.name||x.email)}${x.id===m?.id?' <span class="mut" style="font-weight:500">(you)</span>':""}</b><small>${x.id===m?.id||x.status==="invited"?esc(x.email):esc(maskEmail(x.email))}${x.status==="invited"?" · invited "+fmtD(x.invited,{month:"short",day:"numeric"})+(x.sentAt?` · ✉️ emailed ${fmtD(x.sentAt.slice(0,10),{month:"short",day:"numeric"})} ${tT(x.sentAt)}`:" · not emailed yet"):" · 🔒 private info"}</small></div>
     <span class="tag ${st[x.status][1]}">${st[x.status][0]}</span>
     <span class="mut sm tmpos">${esc(posOf(x)||"No position yet")}</span>
-    ${own&&x.status!=="invited"?`<button class="btn sm" data-a="spOpen" data-id="${x.id}">Profile</button>`:""}${x.id===m?.id||(!own&&x.role==="owner")?"":`<button class="btn sm" data-a="tmMenu" data-id="${x.id}">More</button>`}</div>`).join("")}</div></div>
+    ${own?`<button class="btn sm" data-a="spOpen" data-id="${x.id}">Profile</button>`:""}${x.id===m?.id||(!own&&x.role==="owner")?"":`<button class="btn sm" data-a="tmMenu" data-id="${x.id}">More</button>`}</div>`).join("")}</div></div>
   <div class="card"><div class="ch"><h2>🔒 Privacy</h2></div><p class="mut sm" style="margin:0">Passwords are never stored — only a scrambled code that can’t be turned back into the password, so nobody (owner included) can see them. Each person’s phone, address, birthday and emergency contact are locked with their own password and only they can open them in <b>My account</b>. If someone forgets their password, a reset link lets them set a new one, but their locked private info is cleared.</p></div>
   <div class="card"><div class="ch"><h2>🔑 Access</h2></div><p class="mut sm" style="margin:0">Positions come from <b>${esc(SCHL().hub)}</b>. When you invite someone, pick their position and their access fills in automatically. You can turn things on or off before sending, and change it anytime with <b>More → 🔑 Access & permissions</b>.</p></div>`,
   `<button class="btn pri" data-a="tmInvite">+ Invite staff</button>`]};
@@ -2453,11 +2456,10 @@ const HR_Q=[["goals","What are your career goals?","Listen for whether their goa
   ["notgood","What are you not good at, or not interested in doing?","Make it safe to be honest. Share something you’re good at but personally dislike doing, so they feel comfortable being candid."]];
 const HR_MOT=["Days off","A raise in pay","A promotion in position","Creative freedom"];
 const HR_TELL=[["why","Tell them why you do what you do."],["big","Show them the big picture — where the school is going."],["grow","Tell them the role they’re playing now, and the role you want them to grow into."]];
-const HR_ROLE=[["title","Job title",""],["desc","Job description",""],["tasks","Daily tasks",""],["hours","Hours","e.g. Tue & Thu 1:30–7:30 · Wed & Fri 2:30–7:30"]];
-const HR_PAY=[["prob","90-day probation period"],["lessons","Perk: free lessons — we don’t charge them for classes"],["uniform","Perk: one uniform per year on us"],["review","Review every 6–12 months (depending on position) to decide raises in hourly pay or salary"]];
+const HR_PAY=[["prob","90-day probation period"],["review","Review every 6–12 months (depending on position) to decide raises in hourly pay or salary"]];
 const HR_DOCS={TS:["Alpha One TS Pre-Requisite","AMA Employee Manual","TS Manual","TS Training Guide","W-4 Form","Policy Summary","Disciplinary Policy","Operation Manual","TS Organizational Hierarchy"],
   AS:["AMA Employee Manual","AS Manual","AS Training Guide","W-4 Form","Policy Summary","Disciplinary Policy","Operation Manual","AS Organizational Hierarchy"]};
-const HR_TRACK={TS:"Teaching Specialist",AS:"Administrative Specialist"};
+const HR_TRACK={TS:"Teaching Specialist",AS:"Administrative Specialist"},HR_TEAM={TS:"Teaching (TS)",AS:"Admin (AS)"};
 const HR_DIG=["What did you do?","What do you mean?","How did you handle that?","Can you give me an example?","Tell me more."];
 const HR_DEC=[["","Not decided"],["hire","Hire"],["wait","Not yet"],["pass","Pass"]];
 const hrGet=id=>owGet("hire",id);
@@ -2480,7 +2482,7 @@ function hrSheet(c){const chk=c.chk||{},docs=HR_DOCS[c.track]||[],n=hrDone(c),id
     <label>Interview date<input type="date" data-in="hrF" data-id="${id}" data-k="date" value="${esc(c.date||"")}"></label>
     <label>Email<input type="email" data-in="hrF" data-id="${id}" data-k="email" value="${esc(c.email||"")}" placeholder="For their Kickly account"></label>
     <label>Phone<input type="tel" data-in="hrF" data-id="${id}" data-k="phone" value="${esc(c.phone||"")}"></label>
-    <label>Position<select data-ch="hrTrack" data-id="${id}"><option value="">Choose…</option>${Object.entries(HR_TRACK).map(([k,l])=>`<option value="${k}" ${c.track===k?"selected":""}>${l} (${k})</option>`).join("")}</select></label>
+    <label>Team<select data-ch="hrTrack" data-id="${id}"><option value="">Choose…</option>${Object.entries(HR_TEAM).map(([k,l])=>`<option value="${k}" ${c.track===k?"selected":""}>${l}</option>`).join("")}</select></label>
     <label>Decision<select data-ch="hrDec" data-id="${id}">${HR_DEC.map(([k,l])=>`<option value="${k}" ${(c.dec||"")===k?"selected":""}>${l}</option>`).join("")}</select></label>
   </div></div>
   <div class="card"><div class="ch"><h2>Stage 1 · Making the offer</h2><span class="tag ${n.ask===n.askT?"g":"n"}">${n.ask}/${n.askT}</span></div>
@@ -2492,8 +2494,7 @@ function hrSheet(c){const chk=c.chk||{},docs=HR_DOCS[c.track]||[],n=hrDone(c),id
   </div>
   <div class="card"><div class="ch"><h2>Stage 2 · Role &amp; pay details</h2><span class="tag ${n.pay===n.payT?"g":"n"}">${n.pay}/${n.payT}</span></div>
     <p class="mut sm" style="margin:0 0 12px">Lay everything out clearly so expectations are set from day one.</p>
-    <h3 class="hrh">Define the role</h3><div class="form">${HR_ROLE.map(([k,l,ph])=>`<label>${l}${k==="desc"||k==="tasks"?ta(k,ph,60):`<input data-in="hrF" data-id="${id}" data-k="${k}" value="${esc(c[k]||(k==="title"&&c.track?HR_TRACK[c.track]:""))}" placeholder="${esc(ph)}">`}</label>`).join("")}</div>
-    <h3 class="hrh">Pay structure</h3><div class="form hrtop"><label>Position title<input data-in="hrF" data-id="${id}" data-k="ptitle" value="${esc(c.ptitle||(c.track?HR_TRACK[c.track]:""))}" placeholder="e.g. Administrative Specialist"></label><label>Pay per hour ($)<input type="number" step="0.25" min="0" inputmode="decimal" data-in="hrF" data-id="${id}" data-k="rate" value="${esc(c.rate||"")}" placeholder="0.00"></label></div>
+    <h3 class="hrh">Pay structure</h3><div class="form hrtop"><label>Position title<input data-in="hrF" data-id="${id}" data-k="ptitle" value="${esc(c.ptitle||(c.track?HR_TRACK[c.track]:""))}" placeholder="e.g. Administrative Specialist"></label><label>Pay per hour ($)<input type="number" step="0.25" min="0" inputmode="decimal" data-in="hrF" data-id="${id}" data-k="rate" value="${esc(c.rate||"")}" placeholder="0.00"></label></div><div class="form" style="margin-top:10px"><label>Hours<input data-in="hrF" data-id="${id}" data-k="hours" value="${esc(c.hours||"")}" placeholder="e.g. Tue &amp; Thu 1:30–7:30 · Wed &amp; Fri 2:30–7:30"></label></div>
     <p class="mut sm" style="margin:10px 0 6px">Check each one after you explain it:</p>${HR_PAY.map(([k,l])=>ck(k,l)).join("")}
     <h3 class="hrh">Pre-frame future opportunities</h3><p class="mut sm" style="margin:0 0 6px">End by pointing at the future. This is how you keep ambitious people engaged.</p>${ck("future","“We will teach you to become a leader who can solve problems.”",true)}
   </div>

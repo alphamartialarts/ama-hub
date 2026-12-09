@@ -265,10 +265,10 @@ service cloud.firestore {
       allow read: if isOwner() || (isStaff() && resource.data.uid == request.auth.uid);
       allow delete: if isOwner();
       allow create: if isOwner()
-        && request.resource.data.keys().hasOnly(["uid", "title", "tplId", "body", "sig", "link", "sentAt", "by"])
+        && request.resource.data.keys().hasOnly(["uid", "em", "title", "tplId", "body", "sig", "link", "sentAt", "by"])
         && request.resource.data.uid is string && request.resource.data.body is string && request.resource.data.body.size() < 400000;
       allow update: if (isOwner()
-          && request.resource.data.keys().hasOnly(["uid", "title", "tplId", "body", "sig", "link", "sentAt", "by", "signName", "signedAt", "sigImg"])
+          && request.resource.data.keys().hasOnly(["uid", "em", "title", "tplId", "body", "sig", "link", "sentAt", "by", "signName", "signedAt", "sigImg"])
           && request.resource.data.get("sigImg", "").size() < 300000)
         || (isStaff() && resource.data.uid == request.auth.uid && resource.data.get("signedAt", "") == ""
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["signName", "signedAt", "sigImg"])
