@@ -2483,24 +2483,24 @@ function hrSheet(c){const chk=c.chk||{},docs=HR_DOCS[c.track]||[],n=hrDone(c),id
     <label>Position<select data-ch="hrTrack" data-id="${id}"><option value="">Choose…</option>${Object.entries(HR_TRACK).map(([k,l])=>`<option value="${k}" ${c.track===k?"selected":""}>${l} (${k})</option>`).join("")}</select></label>
     <label>Decision<select data-ch="hrDec" data-id="${id}">${HR_DEC.map(([k,l])=>`<option value="${k}" ${(c.dec||"")===k?"selected":""}>${l}</option>`).join("")}</select></label>
   </div></div>
-  <div class="card"><div class="ch"><h2>Stage 4 · Making the offer</h2><span class="tag ${n.ask===n.askT?"g":"n"}">${n.ask}/${n.askT}</span></div>
+  <div class="card"><div class="ch"><h2>Stage 1 · Making the offer</h2><span class="tag ${n.ask===n.askT?"g":"n"}">${n.ask}/${n.askT}</span></div>
     <p class="mut sm" style="margin:0 0 12px">Connect the role to what this person actually cares about — not just a wage.</p>
     ${HR_Q.map(([k,q,h],i)=>`<div class="hrq"><b>${i+1}. ${esc(q)}</b><small>${esc(h)}</small>${ta(k,"What they said…",80)}</div>`).join("")}
     <div class="hrq"><b>4. Have them pick the one that matters most</b><small>Their top motivator tells you how to lead and reward this person.</small>
       <div class="hrmot">${HR_MOT.map(m=>`<button type="button" data-a="hrMot" data-id="${id}" data-v="${esc(m)}" aria-pressed="${c.mot===m}">${esc(m)}</button>`).join("")}</div>${ta("motNote","Why this one? (optional)",44)}</div>
     ${HR_TELL.map(([k,l],i)=>ck(k,(i+5)+". "+l,true)).join("")}
   </div>
-  <div class="card"><div class="ch"><h2>Stage 5 · Role &amp; pay details</h2><span class="tag ${n.pay===n.payT?"g":"n"}">${n.pay}/${n.payT}</span></div>
+  <div class="card"><div class="ch"><h2>Stage 2 · Role &amp; pay details</h2><span class="tag ${n.pay===n.payT?"g":"n"}">${n.pay}/${n.payT}</span></div>
     <p class="mut sm" style="margin:0 0 12px">Lay everything out clearly so expectations are set from day one.</p>
     <h3 class="hrh">Define the role</h3><div class="form">${HR_ROLE.map(([k,l,ph])=>`<label>${l}${k==="desc"||k==="tasks"?ta(k,ph,60):`<input data-in="hrF" data-id="${id}" data-k="${k}" value="${esc(c[k]||(k==="title"&&c.track?HR_TRACK[c.track]:""))}" placeholder="${esc(ph)}">`}</label>`).join("")}</div>
     <h3 class="hrh">Pay structure</h3><div class="form hrtop"><label>Position title<input data-in="hrF" data-id="${id}" data-k="ptitle" value="${esc(c.ptitle||(c.track?HR_TRACK[c.track]:""))}" placeholder="e.g. Administrative Specialist"></label><label>Pay per hour ($)<input type="number" step="0.25" min="0" inputmode="decimal" data-in="hrF" data-id="${id}" data-k="rate" value="${esc(c.rate||"")}" placeholder="0.00"></label></div>
     <p class="mut sm" style="margin:10px 0 6px">Check each one after you explain it:</p>${HR_PAY.map(([k,l])=>ck(k,l)).join("")}
     <h3 class="hrh">Pre-frame future opportunities</h3><p class="mut sm" style="margin:0 0 6px">End by pointing at the future. This is how you keep ambitious people engaged.</p>${ck("future","“We will teach you to become a leader who can solve problems.”",true)}
   </div>
-  <div class="card"><div class="ch"><h2>Document preparation</h2>${c.track?`<span class="tag ${n.docs===n.docsT?"g":"n"}">${n.docs}/${n.docsT} back</span>`:""}</div>
+  <div class="card"><div class="ch"><h2>Stage 3 · Document preparation</h2>${c.track?`<span class="tag ${n.docs===n.docsT?"g":"n"}">${n.docs}/${n.docsT} back</span>`:""}</div>
     ${c.track?`<div class="hrdocs">${docs.map(d=>{const st=(c.docs||{})[d]||"";return `<div class="hrdoc"><span>${esc(d)}${d==="W-4 Form"?' <small class="mut">· paper / payroll only — don’t upload it here</small>':""}</span><span class="seg sm">${[["","Not yet"],["given","Given"],["back","Signed ✓"]].map(([k,l])=>`<button type="button" data-a="hrDoc" data-id="${id}" data-d="${esc(d)}" data-v="${k}" aria-pressed="${st===k}">${l}</button>`).join("")}</span></div>`}).join("")}</div>`:'<p class="mut sm" style="margin:0">Choose the position at the top to see the documents for it.</p>'}
   </div>
-  <div class="card"><div class="ch"><h2>Overall notes</h2></div>${ta("notes","First impression, follow-ups, start date…",100)}
+  <div class="card"><div class="ch"><h2>Stage 4 · Decision &amp; overall notes</h2></div>${ta("notes","First impression, follow-ups, start date…",100)}
     <div class="row" style="margin-top:12px">${c.dec==="hire"?(()=>{const tm=c.email&&TEAM().find(x=>(x.email||"").toLowerCase()===c.email.toLowerCase());return tm?(tm.status==="invited"?`<span class="mut sm">✉️ Invited to Kickly — their profile opens once they join.</span>`:`<button class="btn blu" data-a="spOpen" data-id="${tm.id}">Open staff profile · send agreements</button>`):`<button class="btn blu" data-a="hrInvite" data-id="${id}">+ Create their Kickly account</button>`})():'<span class="mut sm">Set the decision to “Hire” to create their Kickly account.</span>'}<span class="sp"></span><button class="btn ghost" style="color:var(--red)" data-a="hrDel" data-id="${id}">Delete</button></div></div>`}
 P.hrNew=()=>{const id="h"+Date.now().toString(36);hrPut(id,c=>{c.date=today()});OW.hc=id;render();scrollTo(0,0)};
 P.hrOpen=d=>{OW.hc=d.id;render();scrollTo(0,0)};P.hrBack=()=>{hrFlush();OW.hc=null;render()};
