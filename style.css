@@ -1661,3 +1661,10 @@ td.sced:not(:has(.scs)):not(:has(.scoff)):hover::after{opacity:1}
 .aodrow{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line)}.aodrow:last-child{border-bottom:0}.aodrow .aodl{flex:1;min-width:0;border-bottom:0}
 .aomv{display:flex;gap:4px;flex:none}.aomv button{width:34px;height:34px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;font:inherit;font-size:16px;cursor:pointer}
 .aomv button:hover{background:var(--soft)}
+
+/* a ladder of positions (top = highest) */
+.aodoc ul.aorank,.aodoc ol.aorank{list-style:none;padding:0;margin:12px auto 16px;max-width:420px;display:flex;flex-direction:column;align-items:stretch}
+.aodoc .aorank li{margin:0;text-align:center;border:1.5px solid #d6dae0;border-radius:10px;padding:10px 12px;background:#f8f9fb;font-weight:700;position:relative}
+.aodoc .aorank li:first-child{background:#14213d;border-color:#14213d;color:#fff}
+.aodoc .aorank li+li{margin-top:24px}
+.aodoc .aorank li+li::before{content:"↑";position:absolute;left:50%;top:-23px;transform:translateX(-50%);color:#8a909a;font-weight:800;font-size:16px}

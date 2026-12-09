@@ -2108,7 +2108,8 @@ let MAMP=null;const mamLoad=()=>MAMP||(MAMP=new Promise((ok,no)=>{if(window.mamm
 P.aoWord=()=>{sheet(`<h3 style="font-size:22px">Import a Word file</h3><p class="mut sm" style="margin:0 0 10px">Turns a .docx (like the Employee Handbook) into one manual page. Each big heading becomes a section people tap to open, so the page stays short.</p>
   <form class="form" data-form="aoWordGo"><label>Word file (.docx)<input type="file" name="f" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" required></label>
   <label>Page title<input name="t" placeholder="e.g. AMA Employee Handbook 2025–26"></label>
-  <label>Section<select name="c">${AOCAT.map(([k,l])=>`<option value="${k}" ${k==="handbook"?"selected":""}>${l}</option>`).join("")}</select></label>
+  <label>Section<select name="c" data-ch="aoWordCat">${AOCAT.map(([k,l])=>`<option value="${k}" ${k==="handbook"?"selected":""}>${l}</option>`).join("")}</select></label>
+  ${aoTeams().length?`<label id="aoWordTm" hidden>Team<select name="tm">${aoTeams().map(T=>`<option value="${esc(T.id)}">${esc(T.name)}</option>`).join("")}</select><small class="mut">It goes at the top of that team’s list. Use ↑ ↓ to move it.</small></label>`:""}
   <label class="chk"><input type="checkbox" name="toc" checked> Leave out the table of contents and pictures</label>
   <label class="chk"><input type="checkbox" name="ack" checked> Leave out the sign-here pages at the end (Acknowledgment)</label>
   <label class="chk"><input type="checkbox" name="tpl" checked> …and make them a staff template to sign online</label>
@@ -2120,16 +2121,22 @@ function impBuild(html,o){const box=document.createElement("div");box.innerHTML=
   let ack="";if(o.ack){const H=[...box.querySelectorAll("h1,h2")].find(h=>/^acknowledg/i.test(impTxt(h)));if(H){const cut=[];let n=H;while(n){cut.push(n);n=n.nextSibling}const tmp=document.createElement("div");cut.forEach(c=>tmp.appendChild(c));
     tmp.querySelectorAll("p").forEach(p=>{const t=impTxt(p);if(!t||/_{3,}/.test(t)||/^(printed name|employee signature|date signed|signature|name \(please print\)|parent or legal guardian|please return|director of administration)/i.test(t))p.remove()});
     tmp.querySelectorAll("h1,h2").forEach(h=>{const n2=document.createElement("h3");n2.innerHTML=h.innerHTML;h.replaceWith(n2)});ack=tmp.innerHTML}}
+  /* a short file with no real headings (bold lines instead): keep it as one open page, bold lines become headings */
+  if(!box.querySelector("h1,h2")){box.querySelectorAll("p").forEach(p=>{const t=impTxt(p),b=[...p.querySelectorAll("strong,b")].map(impTxt).join(" ").trim();if(t&&t.length<90&&b.replace(/\s/g,"")===t.replace(/\s/g,"")){const h=document.createElement("h3");h.textContent=t;p.replaceWith(h)}});
+    box.querySelectorAll("h3").forEach(h=>{if(/hierarch|ladder|organi[sz]ation|career path/i.test(impTxt(h))){let n=h.nextElementSibling;while(n&&n.tagName==="P")n=n.nextElementSibling;if(n&&/^(UL|OL)$/.test(n.tagName))n.classList.add("aorank")}});
+    return {html:box.innerHTML,ack}}
   /* sections: h1 → tap to open; h2 inside → tap to open too */
   const out=document.createElement("div");let cur=null,sub=null;[...box.childNodes].forEach(n=>{if(n.nodeType===1&&n.tagName==="H1"){cur=document.createElement("details");cur.className="hbsec";const s=document.createElement("summary");s.textContent=impTxt(n);cur.appendChild(s);out.appendChild(cur);sub=null;return}
     if(n.nodeType===1&&n.tagName==="H2"&&cur){sub=document.createElement("details");sub.className="hbsub";const s=document.createElement("summary");s.textContent=impTxt(n);sub.appendChild(s);cur.appendChild(sub);return}
     (sub||cur||out).appendChild(n)});
   return {html:`<p class="mut">Tap a section to open it.</p>`+out.innerHTML,ack}}
+IN.aoWordCat=t=>{const l=$("#aoWordTm");if(l)l.hidden=t.value!=="position"};
 P.aoWordGo=async f=>{const file=f.f.files[0],err=m=>$("#fErr").textContent=m,btn=f.querySelector("button.pri");if(!file)return err("Choose a .docx file.");if(!/\.docx$/i.test(file.name))return err("Please choose a Word .docx file (not .doc or PDF).");
   btn.disabled=true;btn.textContent="Importing…";
   try{await mamLoad();const r=await window.mammoth.convertToHtml({arrayBuffer:await file.arrayBuffer()});const B=impBuild(r.value,{toc:f.toc.checked,ack:f.ack.checked});
     const title=f.t.value.trim()||file.name.replace(/\.docx$/i,"").replace(/[_]+/g," ").trim();if(B.html.length>800000)throw new Error("big");
-    const x={id:uid("doc"),k:"doc",ord:AOD().filter(y=>y.k==="doc").length+1,team:"",pos:"",title,cat:f.c.value,html:aoClean(B.html)};AOD().push(x);
+    const isPos=f.c.value==="position"&&f.tm,tm=isPos?f.tm.value:"",same=AOD().filter(y=>y.k==="doc"&&y.cat===f.c.value&&(!isPos||(y.team||"")===tm));
+    const x={id:uid("doc"),k:"doc",ord:isPos&&same.length?Math.min(...same.map(y=>y.ord||0))-1:AOD().filter(y=>y.k==="doc").length+1,team:tm,pos:"",title,cat:f.c.value,html:aoClean(B.html)};AOD().push(x);
     let made="";if(f.tpl.checked&&f.ack.checked&&B.ack&&tcBoss()){STT().push({id:uid("st"),title:title+" — acknowledgment",sig:"box",link:"",doc:x.id,body:agClean(`<h2 style="text-align:center">${esc(title)}</h2><p><b>{{staff}}</b> · {{position}} · {{date}}</p>`+B.ack)});made=" + a staff template to sign"}
     save();closeSheet();AO.cat=x.cat;render();toast(`Imported “${title}”${made}.`);setTimeout(()=>P.aoDoc({id:x.id}),300)}
   catch(e){console.warn(e);btn.disabled=false;btn.textContent="Import";err(e.message==="load"?"Couldn’t load the Word reader. Check the internet and try again.":e.message==="big"?"This file is too big for one page. Split it into smaller files.":"Couldn’t read this file. Make sure it’s a Word .docx file.")}};
