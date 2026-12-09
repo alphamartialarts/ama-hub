@@ -3339,7 +3339,7 @@ async function chRemind(k,x){let body=x.replace(CHR_RE,""),to=chMentions(x);if(/
 P.chSchedNew=d=>{const k=d.k,e=d.id&&CH.sched.find(x=>x.id===d.id),x=e?e.x:(CH.draft[k]||$("#chTx")?.value||""),v=t=>{const z=new Date(t);z.setMinutes(z.getMinutes()-z.getTimezoneOffset());return z.toISOString().slice(0,16)};
   const q=[["In 1 hour",Date.now()+36e5],["Tonight 8 PM",chWhen("오늘 오후 8시").at],["Tomorrow 9 AM",chWhen("내일 9am").at],["Monday 9 AM",chWhen("mon 9am").at]].filter(z=>z[1]>Date.now());
   sheet(`<h3 style="font-size:20px">${e?"Edit scheduled message":"Schedule message"}</h3><p class="mut sm" style="margin:2px 0 10px">Posts as you in <b>${esc(chLabel(chConv(k)))}</b> at the time you pick.</p>
-  <form data-form="chSchedGo" data-k="${k}" data-id="${e?e.id:""}"><label>Message<textarea name="x" rows="4" required>${esc(x)}</textarea></label>
+  <form class="form" data-form="chSchedGo" data-k="${k}" data-id="${e?e.id:""}"><label>Message<textarea name="x" rows="4" required>${esc(x)}</textarea></label>
   <div class="chqp">${q.map(([l,t])=>`<button type="button" data-a="chSchedQ" data-v="${v(t)}">${l}</button>`).join("")}</div>
   <label>Send at<input type="datetime-local" name="at" required value="${v(e?e.at:chWhen("내일 9am").at)}"></label><button class="btn pri" style="width:100%;margin-top:10px">🕒 ${e?"Save":"Schedule"}</button></form>`)};
 P.chSchedQ=(d,el)=>{const f=el.closest("form");if(f)f.at.value=d.v;el.parentNode.querySelectorAll("button").forEach(b=>b.classList.toggle("on",b===el))};
@@ -3354,7 +3354,7 @@ P.chSchedNow=async d=>{const e=CH.sched.find(x=>x.id===d.id);if(!e)return;await 
 function chPollParse(x){const b=x.replace(CHP_RE,"").trim();if(!b)return null;let q,o;
   if(b.includes("|")){[q,...o]=b.split("|")}else if(/[?？]/.test(b)){const i=b.search(/[?？]/);q=b.slice(0,i+1);o=b.slice(i+1).split(/[,，、\n]/)}else return null;
   o=o.map(z=>z.trim()).filter(Boolean).slice(0,10);return o.length>=2?{q:q.trim(),o}:null}
-P.chPollNew=d=>{const k=d.k;sheet(`<h3 style="font-size:20px">📊 Quick vote</h3><form data-form="chPollGo" data-k="${k}"><label>Question<input name="q" required maxlength="200" placeholder="송년회 날짜 언제가 좋아요?"></label>
+P.chPollNew=d=>{const k=d.k;sheet(`<h3 style="font-size:20px">📊 Quick vote</h3><form class="form" data-form="chPollGo" data-k="${k}"><label>Question<input name="q" required maxlength="200" placeholder="송년회 날짜 언제가 좋아요?"></label>
   ${[1,2,3,4].map(i=>`<label>Choice ${i}${i>2?" (optional)":""}<input name="o${i}" maxlength="80" ${i<3?"required":""}></label>`).join("")}<button class="btn pri" style="width:100%;margin-top:10px">Post vote</button></form>`)};
 P.chPollGo=f=>{const o=[1,2,3,4].map(i=>f["o"+i].value.trim()).filter(Boolean);if(o.length<2)return toast("Add at least 2 choices.");closeSheet();chSendRaw(f.dataset.k,{x:f.q.value.trim(),poll:{o},pv:{}})};
 P.chVote=async d=>{const m=chMsg(d.k,d.id);if(!m||!m.poll)return;const me=chMe(),i=+d.i,cur=(m.pv||{})[me],v=cur===i?-1:i;m.pv=Object.assign({},m.pv,{[me]:v});chUI(d.k);
