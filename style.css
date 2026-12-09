@@ -1570,6 +1570,9 @@ td.sced:not(:has(.scs)):not(:has(.scoff)):hover::after{opacity:1}
 .grroles label{display:grid;gap:4px;min-width:0;margin:0}
 .grroles input{width:100%;min-width:0;box-sizing:border-box;font-size:15px!important;font-weight:400!important;padding:10px 12px!important;height:42px}
 .grroles input::placeholder{font-weight:400}
+.grroles .grmul{grid-column:1/-1}
+.grmulti{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px}
+.grmulti .btn{height:42px}
 .grkbox{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 12px;display:grid;gap:6px}
 .grkbox .card{border:0;padding:0!important;background:transparent}
 .grkbox .btn{white-space:normal;height:auto;min-height:40px;line-height:1.3;padding:9px 14px;text-align:center}

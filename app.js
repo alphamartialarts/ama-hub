@@ -3623,7 +3623,9 @@ P.payBy=d=>{const s=byId(d.id);if(!s)return;s.payBy=d.k;save();render();toast(`$
 const GRO=()=>D.gro||(D.gro=[]);
 function grOk(){if(!HOMEL())return false;if(!hasAccounts())return true;const m=me();return !!m&&!accOf(m).jr}
 const GMON=["January","February","March","April","May","June","July","August","September","October","November","December"];
-const GROLES=[["cap","Captain"],["bcap","Backup captain"],["greet","Greeter"],["demo","Demo"],["lc","Lead capture"],["closer","Closer"],["fu","Follow-up caller (24h)"]];
+const GROLES=[["cap","Captain"],["bcap","Backup captain"],["greet","Assistant Leaders"],["demo","Demo"],["lc","Lead capture"],["closer","Closer"],["fu","Follow-up caller (24h)"]];
+/* jobs that take several names (stored as a list) */
+const GMULTI=new Set(["greet"]);
 const GOFFER=[["big","Big value"],["dl","Deadline"],["lim","Limited spots"],["perk","Event-only perk"],["risk","Low risk"]];
 /* sheet "4 Checklist Timeline": day, who (role), task */
 const GSTEPS=[[-21,"cap","LOCK: title, date, time, offer, all names, lead goal, marketing kit. Put it on the calendar + newsletter."],
@@ -3707,7 +3709,7 @@ const gGoal=e=>e.goal!==""&&e.goal!=null?+e.goal:0;
 const gTime=e=>e.st?t12(e.st)+(e.et?"–"+t12(e.et):""):"";
 const gLock=e=>e.date?addDays(e.date,-21):"";
 /* event status (column AD/AE) */
-function gMissing(e){const m=[];if(!e.title)m.push("title");if(!e.date)m.push("date");if(!e.loc)m.push("location");const I=gInt(e);GROLES.forEach(([k,l])=>{if(I&&!["cap","bcap"].includes(k))return;if(!(e.r||{})[k])m.push({cap:"captain",bcap:"backup",greet:"greeter",demo:"demo",lc:"lead capture",closer:"closer",fu:"follow-up caller"}[k])});if(I)return m;
+function gMissing(e){const m=[];if(!e.title)m.push("title");if(!e.date)m.push("date");if(!e.loc)m.push("location");const I=gInt(e);GROLES.forEach(([k,l])=>{if(I&&!["cap","bcap"].includes(k))return;{const x=(e.r||{})[k];if(!x||(Array.isArray(x)&&!x.length))m.push({cap:"captain",bcap:"backup",greet:"assistant leaders",demo:"demo",lc:"lead capture",closer:"closer",fu:"follow-up caller"}[k])}});if(I)return m;
   if(!e.msg)m.push("message (from the marketing kit)");if(!gGoal(e)&&!gInt(e))m.push("lead goal");return m}
 function gEvStat(e){const t=today(),m=gMissing(e),cap=(e.r||{}).cap;
   if(!e.date&&!cap)return e.slot==="D"?{k:"opt",l:"— optional (use if month runs short)"}:{k:"np",l:"NOT PLANNED: needs "+m.join(" · ")};
@@ -3784,7 +3786,7 @@ P.grPrTasks=()=>{const u=$("#grPrP").value,t=today(),mon=addDays(t,-((parseD(t).
   const pg=id=>{const L=STK().filter(x=>(x.gev||x.pb)&&x.to===id&&!gTkDone(x)&&x.due&&x.due<=sun).sort((a,b)=>a.due.localeCompare(b.due));
     return `<section class="grpp"><h1>${esc(tcName(id))}</h1><p>Event Report tasks · week of ${fmtD(mon,{weekday:"short",month:"short",day:"numeric"})} – ${fmtD(sun,{month:"short",day:"numeric",year:"numeric"})}</p>
     ${L.length?`<table><thead><tr><th style="width:34px">Done</th><th style="width:110px">Due</th><th>Task</th><th style="width:28%">Event</th></tr></thead><tbody>${L.map(x=>`<tr><td class="grbox">☐</td><td>${fmtD(x.due,{weekday:"short",month:"short",day:"numeric"})}${x.due<t?"<br><b>OVERDUE</b>":""}</td><td>${esc(x.gev?gStepTxt(x):x.t)}${x.pb?`<div class="grpnote">${esc(x.note||"").replace(/\n/g,"<br>")}</div>`:""}</td><td>${x.gev&&gEv(x.gev)?esc(gEvName(gEv(x.gev)))+" · "+(x.gsig?"Signs":gDay(gStepOff(x))):"Plan B"}</td></tr>`).join("")}</tbody></table>`:"<p><b>No Event Report tasks this week.</b></p>"}
-    <p class="grpf">One name per job. Finish each task by its due date and tap Done in Kickly.</p></section>`};
+    <p class="grpf">Finish each task by its due date and tap Done in Kickly.</p></section>`};
   grPrint(ids.length?ids.map(pg).join(""):pg(tcMe()))};
 P.grPrLeads=()=>{const e=gEv($("#grPrE").value),lc=e&&(e.r||{}).lc;
   grPrint(`<section class="grpp"><h1>${e?esc(gEvName(e)):"Event"} — lead sheet</h1><p>${e?fmtD(e.date,{weekday:"long",month:"long",day:"numeric",year:"numeric"})+(gTime(e)?" · "+gTime(e):""):"Date: ____________"} · Lead capture: ${lc?esc(gPName(lc)):"____________"} · Page ___</p>
@@ -3813,7 +3815,7 @@ P.grMo=d=>{GR.mo=+d.m;render()};
 /* re-opening the same event (after Save, Done, AI kit) keeps the scroll position instead of jumping to the top */
 function grEv(id){const P0=$("#pan"),sameF=$("#ov").classList.contains("on")&&P0.querySelector('form[data-form=grEvSave][data-id="'+id+'"]'),top=sameF?P0.scrollTop:0;grEv0(id);if(sameF){if(document.activeElement)document.activeElement.blur();P0.scrollTop=top;requestAnimationFrame(()=>{P0.scrollTop=top})}}
 function grEv0(id){const e=gEv(id);if(!e)return;const r=e.r||{},T=TEAM().filter(m=>m.status==="active"),ty=gType(e.type),s=gEvStat(e),ok=gReady(e);
-  const ppl=k=>`<input name="r_${k}" list="grStaffL" value="${esc(gPName(r[k]))}" placeholder="Name" autocomplete="off">`;
+  const ppl=k=>GMULTI.has(k)?`<div class="grmulti" id="grm_${k}">${([].concat(r[k]||[]).length?[].concat(r[k]):[""]).map(v=>`<input name="r_${k}" list="grStaffL" value="${esc(gPName(v))}" placeholder="Name" autocomplete="off">`).join("")}<button type="button" class="btn sm" data-a="grMAdd" data-k="${k}">+ Add a name</button></div>`:`<input name="r_${k}" list="grStaffL" value="${esc(gPName(r[k]))}" placeholder="Name" autocomplete="off">`;
   panel(`<div class="ch"><h2>${e.slot} · ${GMON[e.mo-1]}</h2><button class="btn sm" data-close>Close</button></div>
   <div class="grst ${s.k}" style="margin-bottom:10px">${esc(s.l)}</div>
   <form class="form" data-form="grEvSave" data-id="${e.id}">
@@ -3825,7 +3827,7 @@ function grEv0(id){const e=gEv(id);if(!e)return;const r=e.r||{},T=TEAM().filter(
     ${e.date?`<p class="mut sm" style="margin:-4px 0 0">Lock by (D-21): <b>${fmtD(gLock(e),{weekday:"short",month:"short",day:"numeric"})}</b></p>`:""}
     ${ty?`<p class="mut sm" style="margin:0">Minimum touches: ${ty[1]} emails · ${ty[2]} texts · ${ty[3]} posts · in-class: ${esc(ty[4])} · flyers: ${esc(ty[5])}${gShort(e)?" · short Checklist Timeline":""}</p><p class="mut sm" style="margin:-6px 0 0">Prep starts <b>${gPrepW(e)} weeks</b> before${e.date?` (${fmtD(addDays(e.date,-gPrepW(e)*7),{month:"short",day:"numeric"})})`:""}${gInt(e)?" · internal event: no lead goal needed":` · first announcement <b>${gAnnW(e)} weeks</b> before${e.date?` (${fmtD(addDays(e.date,-gAnnW(e)*7),{month:"short",day:"numeric"})})`:""}`}</p>`:""}
     <label>Audience <span class="mut sm">who are we inviting, and how many?</span><textarea name="aud" rows="2" placeholder="e.g. 240 current families, 150 old leads, 300 at the market, partner: Little Gym newsletter">${esc(e.aud||"")}</textarea></label>
-    <h3 class="grh">One name per job</h3><datalist id="grStaffL">${T.map(m=>`<option value="${esc(m.name||m.email)}">`).join("")}</datalist><p class="mut sm" style="margin:-2px 0 0">Pick someone on the team, or type any name (a parent, a leader from another school…). Kickly reminders go to team members; for anyone else they go to the captain to pass on.</p><div class="grroles">${GROLES.map(([k,l])=>`<label>${l}${ppl(k)}</label>`).join("")}</div>
+    <h3 class="grh">Who does what</h3><datalist id="grStaffL">${T.map(m=>`<option value="${esc(m.name||m.email)}">`).join("")}</datalist><p class="mut sm" style="margin:-2px 0 0">Pick someone on the team, or type any name (a parent, a leader from another school…). Kickly reminders go to team members; for anyone else they go to the captain to pass on.</p><div class="grroles">${GROLES.map(([k,l])=>GMULTI.has(k)?`<label class="grmul">${l} <small class="mut">— add as many as you need, then split the jobs among them</small>${ppl(k)}</label>`:`<label>${l}${ppl(k)}</label>`).join("")}</div>
     <h3 class="grh" id="grAbout">About this event <small class="mut" style="font-weight:500">for the marketing kit</small></h3>
     ${GKQ.map(([k,l,ph])=>`<label>${l}<textarea name="k_${k}" rows="2" placeholder="${esc(ph)}">${esc(k==="offer"?e.offer||"":(e.q||(gKit(e.id)||{}).q||{})[k]||"")}</textarea></label>`).join("")}
     <h3 class="grh">Goals and budget</h3>
@@ -3848,12 +3850,13 @@ P.grEvDel=d=>{const e=gEv(d.id);if(!e)return;const T=gTasks(e.id),L=D.L.filter(l
 P.grEvDelGo=d=>{const e=gEv(d.id);if(!e)return;const i=GRO().indexOf(e),T=STK().filter(t=>(t.gev===e.id||t.pbk===e.id)&&!gTkDone(t)),Ls=D.L.filter(l=>l.gev===e.id);
   GRO().splice(i,1);const K=gKit(e.id);if(K)GRO().splice(GRO().indexOf(K),1);D.stk=STK().filter(t=>!T.includes(t));Ls.forEach(l=>delete l.gev);save();closeSheet();closePanel();render();
   toast(`${gEvName(e)} deleted.`,()=>{GRO().splice(i,0,e);if(K)GRO().push(K);D.stk=[...STK(),...T];Ls.forEach(l=>l.gev=e.id);save();render()})};
+P.grMAdd=d=>{const w=$("#grm_"+d.k);if(!w)return;const i=document.createElement("input");i.name="r_"+d.k;i.setAttribute("list","grStaffL");i.placeholder="Name";i.autocomplete="off";w.insertBefore(i,w.lastElementChild);i.focus()};
 function grEvApply(f){const e=gEv(f.dataset.id);if(!e)return null;const old=JSON.stringify(e),v=k=>f[k].value.trim();
   e.q={};GKQ.forEach(([k])=>{if(k!=="offer"&&f["k_"+k])e.q[k]=f["k_"+k].value.trim().slice(0,1500)});
   e.title=v("title");e.type=f.type.value;e.date=f.date.value;e.st=f.st.value;e.et=f.et.value;e.loc=v("loc").slice(0,200);e.pg=f.pg.value;e.aud=v("aud").slice(0,1000);
   const num=k=>f[k].value===""?"":Math.max(0,+f[k].value||0);e.gI=num("gI");e.gN=num("gN");e.bud=num("bud");e.cost=num("cost");if(f.keep){e.keep=f.keep.value;e.learn=v("learn").slice(0,1500)}
   {const T0=TEAM().filter(m=>m.status==="active");e.sg={};GSIGNS.forEach(([k,,ord])=>{if(f["sgna_"+k].value){e.sg[k]={na:true};return}if(!f["sg_"+k].checked)return;const it={on:true};if(ord){const w=f["sgw_"+k].value.trim().slice(0,60),m=w&&T0.find(x=>(x.name||x.email||"").toLowerCase()===w.toLowerCase());if(w)it.who=m?m.id:"n:"+w;if(f["sgd_"+k].value)it.by=f["sgd_"+k].value}e.sg[k]=it})}e.offer=f.k_offer?f.k_offer.value.trim().slice(0,1500):e.offer;e.goal=f.goal.value===""?"":Math.max(0,+f.goal.value||0);
-  const T0=TEAM().filter(m=>m.status==="active");e.r={};GROLES.forEach(([k])=>{const v=f["r_"+k].value.trim().slice(0,60);if(!v)return;const m=T0.find(x=>(x.name||x.email||"").toLowerCase()===v.toLowerCase());e.r[k]=m?m.id:"n:"+v});
+  const T0=TEAM().filter(m=>m.status==="active");e.r={};const pid=v=>{const m=T0.find(x=>(x.name||x.email||"").toLowerCase()===v.toLowerCase());return m?m.id:"n:"+v};GROLES.forEach(([k])=>{if(GMULTI.has(k)){const L=[...new Set([...f.querySelectorAll(`[name="r_${k}"]`)].map(i=>i.value.trim().slice(0,60)).filter(Boolean).map(pid))].slice(0,20);if(L.length)e.r[k]=L;return}const v=f["r_"+k].value.trim().slice(0,60);if(!v)return;e.r[k]=pid(v)});
   if(e.date&&+e.date.slice(0,4)===e.y&&+e.date.slice(5,7)!==e.mo){const nm=+e.date.slice(5,7);if(gEvs().some(x=>x!==e&&x.mo===nm&&x.slot===e.slot))e.slot=gNextSlot(nm);e.mo=nm;GR.mo=nm}
   const want=!!f.ann.checked,annNo=want&&!gReady(e);e.ann=want&&gReady(e);
   const n=gClockSync(e);save();return {e,n,old,annNo}}

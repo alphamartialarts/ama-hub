@@ -1230,10 +1230,10 @@ const GR_ = (() => {
     if (!gC1(l)) return ago(a, t) > 1 ? "CALL NOW (24h missed)" : "CALL TODAY"; const fu = l.fu && l.fu <= t;
     if (!gBk(l)) return fu ? "FOLLOW-UP DUE" : "Called, not booked yet"; const s = gShw(l); if (s === "N") return "NO-SHOW: rebook in 24h";
     if (s === "Y") return fu ? "FOLLOW-UP DUE" : "Showed: close + set follow-up"; const k = gIntro(l); return k && k < t ? "Mark showed Y/N" : "Intro booked"; };
-  const ROLES = [["cap", "captain"], ["bcap", "backup"], ["greet", "greeter"], ["demo", "demo"], ["lc", "lead capture"], ["closer", "closer"], ["fu", "follow-up caller"]];
+  const ROLES = [["cap", "captain"], ["bcap", "backup"], ["greet", "assistant leaders"], ["demo", "demo"], ["lc", "lead capture"], ["closer", "closer"], ["fu", "follow-up caller"]];
   const goal = (e) => (e.goal !== "" && e.goal != null ? +e.goal : 0);
   const internal = (e, c) => !!(((c.types || []).find((x) => x[0] === e.type) || [])[9]);
-  const missing = (e, c) => { const m = [], I = internal(e, c); if (!e.title) m.push("title"); if (!e.date) m.push("date"); if (!e.loc) m.push("location"); ROLES.forEach(([k, l]) => { if (I && !["cap", "bcap"].includes(k)) return; if (!(e.r || {})[k]) m.push(l); }); if (I) return m;
+  const missing = (e, c) => { const m = [], I = internal(e, c); if (!e.title) m.push("title"); if (!e.date) m.push("date"); if (!e.loc) m.push("location"); ROLES.forEach(([k, l]) => { if (I && !["cap", "bcap"].includes(k)) return; { const x = (e.r || {})[k]; if (!x || (Array.isArray(x) && !x.length)) m.push(l); } }); if (I) return m;
     if (!e.msg) m.push("message"); if (!goal(e) && !internal(e, c)) m.push("lead goal"); return m; };
   const lt = (g, c) => Math.ceil(g / (c.rb * c.rs * c.rc) * (1 + c.buf) - 1e-9);
   const enr = (c) => Math.ceil((c.goal - c.now + c.drops * 12) / 12);
