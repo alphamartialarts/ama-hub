@@ -1657,3 +1657,7 @@ td.sced:not(:has(.scs)):not(:has(.scoff)):hover::after{opacity:1}
 .agdoc details.hbread>summary{cursor:pointer;font-weight:800;padding:12px 0}
 .agdoc details.hbread .aodoc{max-height:60vh;overflow:auto;padding-bottom:12px}
 .agdoc .hbsec{border:1px solid #e3e6ea;border-radius:10px;margin:6px 0;padding:0 12px}.agdoc .hbsec>summary,.agdoc .hbsub>summary{cursor:pointer;font-weight:700;padding:9px 0}
+
+.aodrow{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line)}.aodrow:last-child{border-bottom:0}.aodrow .aodl{flex:1;min-width:0;border-bottom:0}
+.aomv{display:flex;gap:4px;flex:none}.aomv button{width:34px;height:34px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;font:inherit;font-size:16px;cursor:pointer}
+.aomv button:hover{background:var(--soft)}
