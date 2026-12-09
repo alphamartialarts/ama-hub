@@ -1668,3 +1668,8 @@ td.sced:not(:has(.scs)):not(:has(.scoff)):hover::after{opacity:1}
 .aodoc .aorank li:first-child{background:#14213d;border-color:#14213d;color:#fff}
 .aodoc .aorank li+li{margin-top:24px}
 .aodoc .aorank li+li::before{content:"↑";position:absolute;left:50%;top:-23px;transform:translateX(-50%);color:#8a909a;font-weight:800;font-size:16px}
+
+/* warnings */
+#sheet .pen{display:none}#sheet form:has([name=lvl] option[value=pen]:checked) .pen{display:grid}
+.agdoc table th{background:#f1f2f4;color:#111;font-weight:700}
+.wncmt{border:1px solid #e3e6ea;border-radius:10px;padding:10px 12px;margin:14px 0 0;background:#f8f9fb}.wncmt p{margin:4px 0 0}
