@@ -1637,3 +1637,5 @@ td.sced:not(:has(.scs)):not(:has(.scoff)):hover::after{opacity:1}
 /* staff profile */
 .sphd{display:flex;gap:14px;align-items:center}.sphd .av{width:52px;height:52px;font-size:20px;flex:none}
 .spmy{border:2px solid light-dark(#f0b429,#8a6a14)}
+
+.cibar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:light-dark(#fff4d6,#3a2f12);border:1.5px solid light-dark(#f0b429,#8a6a14);border-radius:12px;padding:10px 12px;margin-bottom:14px;font-size:14px}
