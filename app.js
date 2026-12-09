@@ -3937,7 +3937,8 @@ function grSettings(){const c=gCfg(),m=gMath(c),pc=x=>Math.round(x*100);
     <div class="two">${inp("goal","Year-end goal: active students")}${inp("drops","Expected drops per month")}</div>
     <div class="two">${inp("rb","Lead → intro booked (%)",{p:1})}${inp("rs","Booked → showed up (%)",{p:1})}</div>
     <div class="two">${inp("rc","Showed → enrolled (%)",{p:1})}${inp("buf","Safety buffer on leads (%)",{p:1})}</div>
-    <div class="two">${inp("minEv","Minimum events per month")}${inp("every","Everyday leads / month (walk-in, web, referral)")}</div></div></div>
+    <div class="two">${inp("minEv","Minimum events per month")}${inp("every","Everyday leads / month (walk-in, web, referral)")}</div>
+    <div class="two"><label>Daily task alert time<select data-ch="grCfg" data-k="ah">${[6,7,8,9,10,11,12,13,14,15,16,17,18,19,20].map(h=>`<option value="${h}" ${h===(c.ah!=null&&c.ah!==""?+c.ah:14)?"selected":""}>${h%12||12}:00 ${h<12?"AM":"PM"}</option>`).join("")}</select></label><p class="mut sm" style="align-self:end">Each person gets their Event Report tasks for the day at this time. The Monday summary comes at the same time.</p></div></div></div></div>
   <div class="col"><div class="card"><div class="ch" style="margin:0"><h2>Calculated</h2></div><dl class="dl grcalc">
     <dt>Net growth needed this year</dt><dd>${m.need}</dd><dt>Students we expect to lose</dt><dd>${m.lose}</dd><dt>New enrollments needed</dt><dd>${m.newY}</dd>
     <dt><b>MONTHLY ENROLLMENT GOAL</b></dt><dd><b>${m.enr}</b></dd><dt>Intros that must show up / month</dt><dd>${m.shw}</dd><dt>Intros to book / month</dt><dd>${m.bk}</dd><dt>Leads needed / month (math)</dt><dd>${m.lm}</dd>

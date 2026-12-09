@@ -1207,9 +1207,9 @@ const kxInvite_ = async (req) => { await kxNeed(req);
 exports.kxInvite = onCall({ region: REGION }, (req) => kxInvite_(req));
 
 /* ===== Growth alerts (Alpha only). Every hour; each alert is sent once (grlog/{key}). Sent as a Kickly DM, which also pushes to the phone.
-   - 9am: each person gets their Growth tasks due today or overdue (Checklist Timeline + Plan B)
+   - at the alert hour (Settings, default 2 PM): each person gets their Growth tasks due today or overdue (Checklist Timeline + Plan B)
    - every new lead not called: the follow-up caller at 20h, then the caller + owner at 24h (CALL NOW)
-   - owner: a Growth task overdue more than 24h, an event at its D-21 lock date that is not READY, day-15 checkpoint under 50%, Monday 8am weekly summary
+   - owner: a Growth task overdue more than 24h, an event at its D-21 lock date that is not READY, day-15 checkpoint under 50%, Monday weekly summary at the same hour
    The math matches the app (Growth screen) and the planner workbook. ===== */
 const GR_ = (() => {
   const pd = (s) => { const [y, m, d] = String(s).slice(0, 10).split("-").map(Number); return new Date(y, m - 1, d); };
@@ -1254,7 +1254,7 @@ async function grDM(u, text) { if (!u) return; const st = await db.doc(`staff/${
 const growthRun_ = async () => { await sch(); const G = GR_;
   const all = await readCol("growth"), c = all.find((x) => x && x.kind === "cfg"); if (!c) return; /* Growth not opened yet */
   const t = dayKey(), parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", hour: "numeric", hour12: false, weekday: "short" }).formatToParts(new Date()).map((p) => [p.type, p.value]));
-  const hr = +parts.hour % 24, mon = parts.weekday === "Mon", from = c.from || "2026-12-08";
+  const hr = +parts.hour % 24, mon = parts.weekday === "Mon", from = c.from || "2026-12-08", ah = c.ah != null && c.ah !== "" && isFinite(+c.ah) ? +c.ah : 14;
   const staffQ = await db.collection("staff").get(), staff = {}; staffQ.forEach((d) => { staff[d.id] = d.data(); });
   const active = (u) => staff[u] && staff[u].status === "active", owner = Object.keys(staff).find((u) => staff[u].role === "owner" && active(u));
   const nm = (u) => (staff[u] && (staff[u].name || staff[u].email)) || "someone", first = (u) => String(nm(u)).replace(/^(Master|Mr\.?|Ms\.?|Mrs\.?)\s+/i, "").split(" ")[0];
@@ -1271,7 +1271,7 @@ const growthRun_ = async () => { await sch(); const G = GR_;
     if ((h >= 24 || G.gStat(l, t).startsWith("CALL NOW")) && await grOnce(`l24_${l.id}`)) { const msg = `🚨 CALL NOW (24h missed): ${line}\nCall today before anything else. (Plan B T11)`; await grDM(who, msg); if (owner && owner !== who) await grDM(owner, msg + `\nFollow-up caller: ${nm(who)}.`); } }
   /* 2) owner: a Growth task overdue more than 24h */
   for (const x of open) if (x.due && G.ago(x.due, t) >= 2 && await grOnce(`od_${x.id}`)) await grDM(owner, `⏱ Overdue more than 24h: ${stepTxt(x)}\nAssigned to ${nm(x.to)} · was due ${G.fmt(x.due)}. (Plan B T6: finish within 24h)`);
-  if (hr >= 9) {
+  if (hr >= ah) {
     /* 3) owner: event at its lock date (D-21) or later, still not READY */
     for (const e of evs) { if (!e.date || e.date < t || G.add(e.date, -21) > t) continue; const m = G.missing(e, c); if (!m.length) continue;
       if (await grOnce(`lock_${e.id}_${e.date}`)) await grDM(owner, `📅 ${evName(e)} (${G.fmt(e.date)}) is 21 days out or less and not READY.\nMissing: ${m.join(" · ")}\nDon’t announce until it’s locked. (Plan B T7)`); }
@@ -1281,10 +1281,10 @@ const growthRun_ = async () => { await sch(); const G = GR_;
     /* 5) each person: Growth tasks due today or overdue */
     const by = {}; open.filter((x) => x.due && x.due <= t).forEach((x) => { (by[x.to] = by[x.to] || []).push(x); });
     for (const u of Object.keys(by)) { if (!active(u) || !(await grOnce(`day_${u}_${t}`))) continue; const X = by[u].sort((a, b) => a.due.localeCompare(b.due));
-      await grDM(u, `☀️ Good morning ${first(u)}! Your Event Report tasks for today:\n${X.slice(0, 15).map((x) => `${x.due < t ? "🔴 OVERDUE · " : "• "}${stepTxt(x)}${x.gev && ev(x.gev) ? " — " + evName(ev(x.gev)) : ""}`).join("\n")}${X.length > 15 ? `\n…and ${X.length - 15} more` : ""}\nTap Done in Alpha One → Event Report → Checklist Timeline (or your task list) when finished.`); }
+      await grDM(u, `☀️ Hi ${first(u)}! Your Event Report tasks for today:\n${X.slice(0, 15).map((x) => `${x.due < t ? "🔴 OVERDUE · " : "• "}${stepTxt(x)}${x.gev && ev(x.gev) ? " — " + evName(ev(x.gev)) : ""}`).join("\n")}${X.length > 15 ? `\n…and ${X.length - 15} more` : ""}\nTap Done in Alpha One → Event Report → Checklist Timeline (or your task list) when finished.`); }
   }
-  /* 6) owner: Monday 8am summary for the team meeting */
-  if (mon && hr >= 8 && owner && await grOnce(`wk_${t}`)) {
+  /* 6) owner: Monday summary for the team meeting */
+  if (mon && hr >= ah && owner && await grOnce(`wk_${t}`)) {
     const M = +t.slice(0, 4) === c.y ? G.month(c, L, t) : null, cnt = (k) => L.filter((l) => l && G.gIn(l) >= from && G.gStat(l, t).startsWith(k)).length, end = G.add(t, 6);
     const wk = open.filter((x) => x.due && x.due <= end), byP = {}; wk.forEach((x) => { (byP[x.to] = byP[x.to] || []).push(x); });
     const lines = [`📋 Monday Event Report summary (${G.fmt(t)})`];
