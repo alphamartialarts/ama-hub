@@ -1600,3 +1600,10 @@ td.sced:not(:has(.scs)):not(:has(.scoff)):hover::after{opacity:1}
 #pan .grtk .tag{margin-left:auto}
 @media (max-width:600px){.grtk .t{flex:1 1 100%;min-width:0}.grtk .tag{margin-left:auto}}
 .grkvh{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px}.grkvh h2{min-width:0;font-size:20px;line-height:1.2}
+
+/* Event Report form: easy-to-see boxes (dark mode too); long text grows instead of scrolling */
+.pan .grform input:not([type=checkbox]):not([type=file]):not([type=radio]),.pan .grform select,.pan .grform textarea,.pan textarea.grkt{background:light-dark(#fff,#20242d);border:1.5px solid light-dark(#cfd3da,#454c5a);color:var(--ink)}
+.pan .grform input:focus,.pan .grform select:focus,.pan .grform textarea:focus,.pan textarea.grkt:focus{border-color:var(--blue);outline:2px solid light-dark(rgba(22,86,176,.18),rgba(90,150,255,.35));outline-offset:0}
+.pan .grform textarea,.pan textarea.grkt{resize:none;overflow:hidden;min-height:60px;line-height:1.45}
+.pan .grform input::placeholder,.pan .grform textarea::placeholder{color:light-dark(#9aa0ab,#7d8594)}
+.pan .grform label{color:var(--ink)}

@@ -186,7 +186,7 @@ const paidFor=(sid,month)=>D.pays.filter(p=>p.sid===sid&&p.month===month).reduce
 let undoFn=null,tt;
 function toast(msg,undo){$("#toastMsg").textContent=msg;undoFn=undo||null;$("#toastUndo").hidden=!undo;$("#toast").classList.add("on");clearTimeout(tt);tt=setTimeout(()=>$("#toast").classList.remove("on"),6000)}
 $("#toastUndo").addEventListener("click",()=>{if(undoFn){undoFn();save();render()}$("#toast").classList.remove("on")});
-function panel(html){$("#pan").classList.remove("panw");delete $("#pan").dataset.mt;$("#pan").innerHTML=html;$("#ov").classList.add("on");const f=$("#pan").querySelector("input,select,textarea,button");if(f)f.focus()}
+function panel(html){$("#pan").classList.remove("panw");delete $("#pan").dataset.mt;$("#pan").innerHTML=html;$("#ov").classList.add("on");$("#pan").querySelectorAll(".grform textarea,textarea.grkt").forEach(mtFit);const f=$("#pan").querySelector("input,select,textarea,button");if(f)f.focus()}
 function closePanel(){$("#ov").classList.remove("on");eCamStop()}
 function sheet(html){$("#sbox").innerHTML=html;$("#sheet").classList.add("on");const f=$("#sbox").querySelector("[data-go]")||$("#sbox").querySelector("button");if(f)f.focus()}
 function closeSheet(){$("#sheet").classList.remove("on")}
@@ -2608,6 +2608,8 @@ function mtPatch(html){const pan=$("#pan"),t=document.createElement("div");t.inn
 function mtAnchor(){const pan=$("#pan"),top=pan.getBoundingClientRect().top,a=document.activeElement;let el=a&&a.closest&&a.closest("#pan")&&a.dataset&&a.dataset.k?a:[...pan.querySelectorAll("[data-k]")].find(x=>x.getBoundingClientRect().top>=top);return el?{k:mtKey(el),off:el.getBoundingClientRect().top-top}:null}
 function mtAnchorBack(an){const pan=$("#pan"),el=[...pan.querySelectorAll("[data-k]")].find(x=>mtKey(x)===an.k);if(el)pan.scrollTop+=el.getBoundingClientRect().top-pan.getBoundingClientRect().top-an.off}
 const mtFit=el=>{el.style.height="auto";el.style.height=(el.scrollHeight+2)+"px"};
+/* Event Report: long answers grow with their text instead of scrolling inside a small box */
+document.addEventListener("input",e=>{const t=e.target;if(t&&t.matches&&t.matches(".grform textarea,textarea.grkt"))mtFit(t)});
 const mtRowOf=(m,k,rid)=>(m.form==="round"?m.data.lists[k]:m.data[k]).find(r=>r.rid===rid);
 IN.mtF=t=>{const m=mtById(t.dataset.id),r=m&&mtRowOf(m,t.dataset.k,t.dataset.r);if(!r)return;r[t.dataset.c]=t.type==="checkbox"?t.checked:t.value;r.u=Date.now();if(t.classList.contains("mtt"))mtFit(t);mtPres(t,1);mtSave(m)};
 IN.mtV=t=>{const m=mtById(t.dataset.id);m.data[t.dataset.k]=t.value;mtStamp(m,"d."+t.dataset.k);mtPres(t,1);mtSave(m)};
@@ -3818,7 +3820,7 @@ function grEv0(id){const e=gEv(id);if(!e)return;const r=e.r||{},T=TEAM().filter(
   const ppl=k=>GMULTI.has(k)?`<div class="grmulti" id="grm_${k}">${([].concat(r[k]||[]).length?[].concat(r[k]):[""]).map(v=>`<input name="r_${k}" list="grStaffL" value="${esc(gPName(v))}" placeholder="Name" autocomplete="off">`).join("")}<button type="button" class="btn sm" data-a="grMAdd" data-k="${k}">+ Add a name</button></div>`:`<input name="r_${k}" list="grStaffL" value="${esc(gPName(r[k]))}" placeholder="Name" autocomplete="off">`;
   panel(`<div class="ch"><h2>${e.slot} · ${GMON[e.mo-1]}</h2><button class="btn sm" data-close>Close</button></div>
   <div class="grst ${s.k}" style="margin-bottom:10px">${esc(s.l)}</div>
-  <form class="form" data-form="grEvSave" data-id="${e.id}">
+  <form class="form grform" data-form="grEvSave" data-id="${e.id}">
     <label>Event title<input name="title" value="${esc(e.title)}" placeholder="${esc(gSlotL(e))}"></label>
     <div class="two"><label>Type<select name="type"><option value="">—</option>${gCfg().types.map(t=>`<option ${t[0]===e.type?"selected":""}>${esc(t[0])}</option>`).join("")}</select></label><label>Event date<input name="date" type="date" value="${esc(e.date)}"></label></div>
     <div class="two"><label>Start time<input name="st" type="time" value="${esc(e.st||"")}"></label><label>End time<input name="et" type="time" value="${esc(e.et||"")}"></label></div>
