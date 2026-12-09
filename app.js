@@ -1604,12 +1604,17 @@ const SIGN_DAYS=30;
 async function signReqPut(s,x){const t=x.tok||(x.tok=sgTok());x.linkAt=today();const req={title:x.title,body:x.body,sig:x.sig||"box",first:s.first,parent:s.parent||"",exp:addDays(today(),SIGN_DAYS)};
   if(CLOUD){await fbInit();await FB.fs.setDoc(fdoc("signreq",t),{j:JSON.stringify(req),by:CS.user?CS.user.uid:"",at:nowTs()})}else{(D.signreq||(D.signreq={}))[t]=req}save();return t}
 async function signReqDel(t){if(!t)return;try{if(CLOUD){await FB.fs.deleteDoc(fdoc("signreq",t))}else if(D.signreq)delete D.signreq[t]}catch(e){}}
+/* email the signing link straight from Kickly (a mailto: link only opened a new tab on computers without a mail app) */
+P.agMail=async(d,el)=>{const s=agOwn(d.id),x=s&&(s.agr||[]).find(y=>y.id===d.x);if(!s||!x||!s.email)return;if(!CLOUD)return toast("Emails send from the live app.");
+  const first=s.parent?s.parent.split(" ")[0]:"there",S=SCHL(),body=`<p>Hi ${esc(first)},</p><p>Please review and sign <b>${esc(x.title)}</b> for ${esc(s.first||"your child")} at ${esc(S.name)}. It takes about a minute on your phone — no account needed.</p><p style="text-align:center;margin:22px 0"><a href="${esc(d.u)}" style="background:#d62a2a;color:#fff;padding:12px 22px;border-radius:10px;text-decoration:none;font-weight:700">Review and sign</a></p><p style="color:#646a78;font-size:13px">Or open this link: ${esc(d.u)}</p><p>Thank you!<br>${esc(S.name)}</p>`;
+  try{await FB.fs.setDoc(fdoc("outbox","sign_"+x.id+"_"+Date.now().toString(36)),{...OBX(),to:s.email,replyTo:D.cfg.replyTo||S.email,message:{subject:`Please sign: ${x.title}`,html:mailHTML({body},null)},by:CS.user?.uid||"",at:nowTs()});
+    logH(s,`Signing link emailed to ${s.email}: ${x.title}`);save();if(el){el.disabled=true;el.textContent="✓ Email sent"}toast(`Emailed to ${s.email}.`)}catch(e){console.error(e);toast("Couldn’t send the email. Use Copy and send the link yourself.")}};
 P.agSendLink=async d=>{const s=agOwn(d.id),x=(s.agr||[]).find(y=>y.id===d.x);if(!x)return;let t;try{t=await signReqPut(s,x)}catch(e){return toast("Couldn’t make the link. Check your connection and try again.")}
   logH(s,`Signing link made: ${x.title}`);save();const url=signUrl(t),msg=`Hi ${s.parent?s.parent.split(" ")[0]:"there"}! Please review and sign “${x.title}” for ${s.first} at ${SCHL().name}: ${url}`;
   const ph=(s.phone||"").replace(/\D/g,"");
   sheet(`<h3 style="font-size:22px">Signing link ready</h3><p class="mut" style="margin:0">Send this link to ${esc(s.parent||"the family")}. They can sign on their phone — no account needed. It works for ${SIGN_DAYS} days.</p>
   <div class="row"><input class="inp" readonly value="${esc(url)}" id="sgL" style="flex:1"><button class="btn" data-a="copy" data-t="sgL">Copy</button></div>
-  <div class="row">${ph?`<a class="btn blu sp" href="sms:${ph}?&body=${encodeURIComponent(msg)}">Text ${esc(s.phone)}</a>`:""}${s.email?`<a class="btn sp" href="mailto:${esc(s.email)}?subject=${encodeURIComponent("Please sign: "+x.title)}&body=${encodeURIComponent(msg)}">Email</a>`:""}</div>
+  <div class="row">${ph?`<a class="btn blu sp" href="sms:${ph}?&body=${encodeURIComponent(msg)}">Text ${esc(s.phone)}</a>`:""}${s.email?`<button class="btn sp" data-a="agMail" data-id="${s.id}" data-x="${x.id}" data-u="${esc(url)}">📧 Email ${esc(s.email)}</button>`:""}</div>
   ${CLOUD?"":`<p class="mut sm" style="margin:0">Prototype: this link only works on this device. On your live site it works anywhere.</p>`}<button class="btn" data-sx>Done</button>`);render();if($("#agov.on"))P.agOpen({id:s.id,x:x.id})};
 /* public signing page */
 let SG=null;
