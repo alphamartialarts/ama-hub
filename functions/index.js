@@ -390,7 +390,10 @@ async function stripeV2(path, body) {
 const FN = "https://us-central1-ama-hub-6f6fc.cloudfunctions.net/";
 const fkOf = (email) => "e_" + Buffer.from(String(email || "").trim().toLowerCase()).toString("base64url");
 const money = (n) => "$" + (Math.round(n * 100) / 100).toFixed(2).replace(/\.00$/, "");
-async function cfgOf() { try { return JSON.parse((await db.doc("config/main").get()).data().j) || {}; } catch (e) { return {}; } }
+async function cfgOf() { let c = {}; try { c = JSON.parse((await db.doc("config/main").get()).data().j) || {}; } catch (e) {}
+  // membership plans may be saved by staff in their own doc (config/mems); that copy is the latest
+  try { const m = await db.doc("config/mems").get(); if (m.exists) Object.assign(c, JSON.parse(m.data().j || "{}")); } catch (e) {}
+  return c; }
 function priceFns(cfg) {
   const d = Object.assign({ on: false, pct: 3, round: "dollar" }, cfg.dual || {});
   const cardP = (v) => { v = +v || 0; if (!d.on || !v) return v; const x = v * (1 + (+d.pct || 0) / 100); return d.round === "dollar" ? Math.ceil(x - 1e-9) : d.round === "half" ? Math.ceil(x * 2 - 1e-9) / 2 : Math.round(x * 100) / 100; };

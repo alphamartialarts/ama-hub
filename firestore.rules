@@ -148,7 +148,10 @@ service cloud.firestore {
       }
       match /config/{d} {
         allow read: if isStaffS();
-        allow create, update: if isBossS() && (okRecordS()
+        // Agreement templates and membership plans: every staff member except Junior instructors may save them
+        allow create, update: if (d in ["agtpl", "mems"] && isStaffS() && okRecordS()
+              && (get(staffPathS()).data.get("acc", null) == null || get(staffPathS()).data.acc.get("jr", false) != true))
+          || isBossS() && (okRecordS()
           || (d == "perm" && request.resource.data.keys().hasOnly(["delBoss", "outboxBoss", "by", "at"])
               && request.resource.data.delBoss is bool && request.resource.data.outboxBoss is bool));
         allow delete: if false;
