@@ -203,6 +203,53 @@ const pushTask_ = async (ev) => { await sch();
   const due = t.due ? " · due " + new Date(t.due + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "";
   await pushTo(who, { title: `New task from ${from}`, body: (t.t || "").slice(0, 160) + due, k: "h:aone" });
 };
+/* Time off: a new request goes to the owner (who approves) and the person's team leader (so they can plan) */
+const timeoffNew_ = async (ev) => {
+  const d = ev.data && ev.data.data(); if (!d) return; let r = {}; try { r = JSON.parse(d.j || "{}"); } catch (e) { return; }
+  if (r.status !== "pending" || !r.uid) return;
+  const staffQ = await db.collection("staff").get(), staff = {}; staffQ.forEach((x) => { staff[x.id] = x.data(); });
+  const nm = (staff[r.uid] && staff[r.uid].name) || "Someone", fd = (x) => new Date(x + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+  const when = r.from === r.to || !r.to ? fd(r.from) : `${fd(r.from)} – ${fd(r.to)}`, part = r.allDay === false && r.start ? ` · ${r.start}–${r.end}` : "";
+  const base = `🌴 Time off request · ${nm}\n${r.type || "Time off"} · ${when}${part}` + (r.note ? `\nReason: ${r.note}` : "");
+  const owners = Object.keys(staff).filter((u) => staff[u].role === "owner" && staff[u].status === "active");
+  for (const u of owners) if (u !== r.uid) await grDM(u, base + "\n\nApprove or deny in Schedule → Time off requests.");
+  if (r.sv && r.sv !== r.uid && !owners.includes(r.sv)) await grDM(r.sv, base + "\n\nApprove or deny in Schedule → Time off requests.");
+};
+exports.timeoffNew = onDocumentCreated({ document: "timeoff/{id}", region: REGION }, (ev) => inTen(null, () => timeoffNew_(ev)));
+exports.timeoffNewT = onDocumentCreated({ document: "schools/{sid}/timeoff/{id}", region: REGION }, (ev) => inTen(`schools/${ev.params.sid}/`, () => timeoffNew_(ev)));
+/* Time off decided: tell the person; if a manager decided, tell the owner too */
+const timeoffDec_ = async (ev) => {
+  const b = ev.data && ev.data.before && ev.data.before.exists ? ev.data.before.data() : null, a = ev.data && ev.data.after && ev.data.after.exists ? ev.data.after.data() : null;
+  if (!a || !b || b.st !== "pending" || !["approved", "denied"].includes(a.st)) return;
+  let r = {}; try { r = JSON.parse(a.j || "{}"); } catch (e) { return; }
+  const staffQ = await db.collection("staff").get(), staff = {}; staffQ.forEach((x) => { staff[x.id] = x.data(); });
+  const nm = (staff[r.uid] && staff[r.uid].name) || "Someone", by = r.decidedBy || (r.decU && staff[r.decU] && staff[r.decU].name) || "a manager", ok = a.st === "approved";
+  const fd = (x) => new Date(x + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }), when = r.from === r.to || !r.to ? fd(r.from) : `${fd(r.from)} – ${fd(r.to)}`;
+  if (r.uid && r.uid !== r.decU) await grDM(r.uid, `${ok ? "✅" : "❌"} Your time off (${r.type || "Time off"} · ${when}) was ${a.st} by ${by}.`);
+  const owners = Object.keys(staff).filter((u) => staff[u].role === "owner" && staff[u].status === "active");
+  if (r.decU && !owners.includes(r.decU)) for (const u of owners) await grDM(u, `${ok ? "✅" : "❌"} ${by} ${a.st} ${nm}'s time off\n${r.type || "Time off"} · ${when}` + (r.note ? `\nReason: ${r.note}` : ""));
+};
+exports.timeoffDec = onDocumentWritten({ document: "timeoff/{id}", region: REGION }, (ev) => inTen(null, () => timeoffDec_(ev)));
+exports.timeoffDecT = onDocumentWritten({ document: "schools/{sid}/timeoff/{id}", region: REGION }, (ev) => inTen(`schools/${ev.params.sid}/`, () => timeoffDec_(ev)));
+/* Onboarding: when a new team member has signed every welcome document, tell the owner and their team supervisor */
+const obSigned_ = async (ev) => {
+  const b = ev.data && ev.data.before && ev.data.before.exists ? ev.data.before.data() : null, a = ev.data && ev.data.after && ev.data.after.exists ? ev.data.after.data() : null;
+  if (!a || !a.ob || !a.signedAt || (b && b.signedAt)) return;
+  const q = await db.collection("stagr").where("em", "==", String(a.em || "")).get(); let all = true, fd = a.fd || null, n = 0;
+  q.forEach((d) => { const x = d.data(); if (!x.ob) return; n++; if (!x.signedAt) all = false; if (!fd && x.fd) fd = x.fd; });
+  if (!all || !n) return;
+  const staffQ = await db.collection("staff").get(), staff = {}; staffQ.forEach((d) => { staff[d.id] = d.data(); });
+  const nm = (staff[a.uid] && staff[a.uid].name) || a.signName || a.em, first = String(nm).split(" ")[0];
+  const day = fd && fd.d ? new Date(fd.d + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) : "";
+  const to = new Set(Object.keys(staff).filter((u) => staff[u].role === "owner" && staff[u].status === "active")); if (fd && fd.svu) to.add(fd.svu);
+  for (const u of to) {
+    const sup = fd && u === fd.svu;
+    await grDM(u, `🎉 ${nm} signed all ${n} welcome document${n > 1 ? "s" : ""} — officially on the team!` + (day ? `\n🗓 First day: ${day}${fd.h ? " · " + fd.h : ""}` : "") + (fd && fd.sv ? `\n🥋 Supervisor & trainer: ${fd.sv}` : "")
+      + (sup ? `\n\nYour onboarding tasks for ${first} are in Alpha One → Today: W-4 form${fd.jr ? ", school work permit" : ""}, locker and schedule.` : ""));
+  }
+};
+exports.obSigned = onDocumentWritten({ document: "stagr/{id}", region: REGION }, (ev) => inTen(null, () => obSigned_(ev)));
+exports.obSignedT = onDocumentWritten({ document: "schools/{sid}/stagr/{id}", region: REGION }, (ev) => inTen(`schools/${ev.params.sid}/`, () => obSigned_(ev)));
 exports.pushTask = onDocumentWritten({ document: "stasks/{id}", region: REGION }, (ev) => inTen(null, () => pushTask_(ev)));
 exports.pushTaskT = onDocumentWritten({ document: "schools/{sid}/stasks/{id}", region: REGION }, (ev) => inTen(`schools/${ev.params.sid}/`, () => pushTask_(ev)));
 

@@ -300,10 +300,10 @@ service cloud.firestore {
       allow read: if isOwner() || (isStaff() && (resource.data.uid == request.auth.uid || resource.data.get("em", "") == request.auth.token.email.lower()));
       allow delete: if isOwner();
       allow create: if isOwner()
-        && request.resource.data.keys().hasOnly(["uid", "em", "ob", "kind", "lvl", "inf", "title", "tplId", "body", "sig", "link", "sentAt", "by"])
+        && request.resource.data.keys().hasOnly(["uid", "em", "ob", "kind", "lvl", "inf", "title", "tplId", "body", "sig", "link", "sentAt", "by", "fd"])
         && request.resource.data.uid is string && request.resource.data.body is string && request.resource.data.body.size() < 400000;
       allow update: if (isOwner()
-          && request.resource.data.keys().hasOnly(["uid", "em", "ob", "kind", "lvl", "inf", "title", "tplId", "body", "sig", "link", "sentAt", "by", "signName", "signedAt", "sigImg", "cmt"])
+          && request.resource.data.keys().hasOnly(["uid", "em", "ob", "kind", "lvl", "inf", "title", "tplId", "body", "sig", "link", "sentAt", "by", "fd", "signName", "signedAt", "sigImg", "cmt"])
           && request.resource.data.get("sigImg", "").size() < 300000)
         || (isStaff() && (resource.data.uid == request.auth.uid || resource.data.get("em", "") == request.auth.token.email.lower()) && resource.data.get("signedAt", "") == ""
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["signName", "signedAt", "sigImg", "cmt", "uid"])
@@ -316,8 +316,8 @@ service cloud.firestore {
     // Staff schedule: everyone reads, only the owner changes it
     match /sched/{id} {
       allow read: if isStaff();
-      allow delete: if isOwner();
-      allow create, update: if isOwner() && okRecord();
+      allow delete: if isBoss();
+      allow create, update: if isBoss() && okRecord();  // owner + managers build the schedule
     }
 
     // Time off: staff send requests; only owner/manager can approve or deny (checked here, not just in the app)
