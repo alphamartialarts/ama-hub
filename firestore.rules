@@ -105,7 +105,8 @@ service cloud.firestore {
           );
         allow update: if
           (isStaffS() && request.auth.uid == uid
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["name", "vault", "vsalt", "phone"])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["name", "vault", "vsalt", "phone", "onb"])
+            && (request.resource.data.get("onb", {}) is map) && request.resource.data.get("onb", {}).size() <= 20
             && request.resource.data.get("phone", "") is string && request.resource.data.get("phone", "").size() <= 30)
           || (isOwnerS() && request.auth.uid != uid
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["role", "status", "ai", "acc", "vw"]))
@@ -339,16 +340,17 @@ service cloud.firestore {
 
       // Staff agreements: the owner sends; each staff member reads and signs only their own (sign once, nothing else changes)
       match /stagr/{id} {
-        allow read: if isOwnerS() || (isStaffS() && resource.data.uid == request.auth.uid);
+        allow read: if isOwnerS() || (isStaffS() && (resource.data.uid == request.auth.uid || resource.data.get("em", "") == request.auth.token.email.lower()));
         allow delete: if isOwnerS();
         allow create: if isOwnerS()
-          && request.resource.data.keys().hasOnly(["uid", "em", "kind", "lvl", "inf", "title", "tplId", "body", "sig", "link", "sentAt", "by"])
+          && request.resource.data.keys().hasOnly(["uid", "em", "ob", "kind", "lvl", "inf", "title", "tplId", "body", "sig", "link", "sentAt", "by"])
           && request.resource.data.uid is string && request.resource.data.body is string && request.resource.data.body.size() < 400000;
         allow update: if (isOwnerS()
-            && request.resource.data.keys().hasOnly(["uid", "em", "kind", "lvl", "inf", "title", "tplId", "body", "sig", "link", "sentAt", "by", "signName", "signedAt", "sigImg", "cmt"])
+            && request.resource.data.keys().hasOnly(["uid", "em", "ob", "kind", "lvl", "inf", "title", "tplId", "body", "sig", "link", "sentAt", "by", "signName", "signedAt", "sigImg", "cmt"])
             && request.resource.data.get("sigImg", "").size() < 300000)
-          || (isStaffS() && resource.data.uid == request.auth.uid && resource.data.get("signedAt", "") == ""
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["signName", "signedAt", "sigImg", "cmt"])
+          || (isStaffS() && (resource.data.uid == request.auth.uid || resource.data.get("em", "") == request.auth.token.email.lower()) && resource.data.get("signedAt", "") == ""
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["signName", "signedAt", "sigImg", "cmt", "uid"])
+            && request.resource.data.uid == request.auth.uid
             && request.resource.data.get("cmt", "").size() <= 1500
             && request.resource.data.signName is string && request.resource.data.signName.size() > 0 && request.resource.data.signName.size() <= 80
             && request.resource.data.signedAt is string && request.resource.data.sigImg is string && request.resource.data.sigImg.size() < 300000);
