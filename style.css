@@ -1689,3 +1689,6 @@ td.sced:not(:has(.scs)):not(:has(.scoff)):hover::after{opacity:1}
 .tgfin{border:2px solid var(--ok)}
 .tgfins{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.tgfins>div{display:flex;flex-direction:column;gap:6px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:10px}
 .tgimp{display:flex;flex-direction:column;gap:10px;margin-bottom:12px}.tgimpr{display:flex;flex-direction:column;gap:4px;border:1px solid var(--line);border-radius:10px;padding:10px}.tgimpr small{overflow-wrap:anywhere}
+.tgteam{font-size:15px;margin:14px 0 4px;padding-bottom:6px;border-bottom:2px solid var(--ink)}.tgteam:first-of-type{margin-top:4px}
+.tgrk{flex:none;width:26px;height:26px;border-radius:50%;background:var(--soft);display:grid;place-items:center;font-weight:700;font-size:12px;color:var(--mut)}
+.li .tgsel,.tgsel{flex:0 0 auto;width:220px;max-width:42vw}
