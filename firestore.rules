@@ -319,6 +319,24 @@ service cloud.firestore {
           && request.resource.data.get("dob", "").size() <= 200;
       }
 
+      // Training progress: one record per person per guide. The person, their trainers (listed in tr) and the owner can see it.
+      // The person writes their notes and checklist; trainers sign the steps; the owner can change anything.
+      match /trn/{id} {
+        allow read: if isOwnerS() || (isStaffS() && (resource.data.uid == request.auth.uid || request.auth.uid in resource.data.get("tr", [])));
+        allow delete: if isOwnerS();
+        allow create: if isStaffS()
+          && (isOwnerS() || request.resource.data.uid == request.auth.uid || request.auth.uid in request.resource.data.get("tr", []))
+          && request.resource.data.keys().hasOnly(["uid", "gid", "tr", "steps", "notes", "b", "fin1", "fin2", "fin3", "start", "at"])
+          && request.resource.data.tr is list && request.resource.data.tr.size() <= 40
+          && !("fin3" in request.resource.data.keys() && !isOwnerS());
+        allow update: if (isOwnerS()
+            && request.resource.data.keys().hasOnly(["uid", "gid", "tr", "steps", "notes", "b", "fin1", "fin2", "fin3", "start", "at"]))
+          || (isStaffS() && resource.data.uid == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["notes", "b", "fin1", "at"]))
+          || (isStaffS() && request.auth.uid in resource.data.get("tr", [])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["steps", "fin2", "at"]));
+      }
+
       // Staff agreements: the owner sends; each staff member reads and signs only their own (sign once, nothing else changes)
       match /stagr/{id} {
         allow read: if isOwnerS() || (isStaffS() && resource.data.uid == request.auth.uid);

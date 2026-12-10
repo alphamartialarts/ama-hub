@@ -1673,3 +1673,19 @@ td.sced:not(:has(.scs)):not(:has(.scoff)):hover::after{opacity:1}
 #sheet .pen{display:none}#sheet form:has([name=lvl] option[value=pen]:checked) .pen{display:grid}
 .agdoc table th{background:#f1f2f4;color:#111;font-weight:700}
 .wncmt{border:1px solid #e3e6ea;border-radius:10px;padding:10px 12px;margin:14px 0 0;background:#f8f9fb}.wncmt p{margin:4px 0 0}
+
+/* training guides */
+.tgt{border-top:1px solid var(--line)}.tgt:first-of-type{border-top:0}
+.tgth{display:flex;align-items:center;gap:10px;padding:11px 2px;cursor:pointer}.tgth b{flex:1;min-width:0;font-size:15px}
+.tgt.done .tgth b{color:var(--mut)}
+.tgdots{display:flex;gap:3px;flex:none}.tgdots i{width:9px;height:9px;border-radius:50%;background:var(--line)}.tgdots i.on{background:var(--ok)}
+.tgtb{padding:0 2px 12px}.tgtb p{margin:4px 0;line-height:1.45}
+.tgsts{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.tgst{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;min-width:92px;padding:7px 10px;border-radius:10px;border:1.5px dashed var(--line);color:var(--mut);font:600 13px/1.2 inherit;background:none}
+.tgst.on{border:1.5px solid var(--ok);background:light-dark(#eaf6ee,#16301f);color:light-dark(#1e6b3a,#8fe0a8);cursor:pointer}.tgst.on small{font-weight:500;font-size:11px;opacity:.85}
+.tgst.go{border:1.5px solid var(--blue);background:var(--blue);color:#fff;cursor:pointer}
+.tgnote{width:100%;min-height:70px;margin-top:4px}
+.tgb summary{cursor:pointer;list-style:none;display:flex;gap:8px;align-items:center}.tgb summary::-webkit-details-marker{display:none}.tgb .chk{margin-top:8px}
+.tgfin{border:2px solid var(--ok)}
+.tgfins{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.tgfins>div{display:flex;flex-direction:column;gap:6px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:10px}
+.tgimp{display:flex;flex-direction:column;gap:10px;margin-bottom:12px}.tgimpr{display:flex;flex-direction:column;gap:4px;border:1px solid var(--line);border-radius:10px;padding:10px}.tgimpr small{overflow-wrap:anywhere}

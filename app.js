@@ -2183,7 +2183,102 @@ IN.aoTDone=t=>{const u=tcMe(),v=t.checked;if(t.dataset.k==="a"){const s=byId(t.d
   else{const x=STK().find(y=>y.id===t.dataset.id);if(!x)return;x.done=x.done||{};if(v)x.done[u]=nowTs();else delete x.done[u]}save();const y=scrollY;render();scrollTo(0,y);if(CH.mini.open&&!CH.mini.k)chMiniRefresh();if(v)toast("Task done.")};
 P.aoPeek=()=>{AO.peek=true;render()};
 P.aoDay=d=>{AO.day=+d.n?addDays(AO.day||today(),+d.n):null;render()};
-P.aoTab=d=>{AO.tab=d.t;render();scrollTo(0,0)};
+P.aoTab=d=>{AO.tab=d.t;if(d.t==="train")TG.who=null;render();scrollTo(0,0)};
+/* =================== TRAINING GUIDES ===================
+   Guides (one per position) live with the manual (aone, everyone reads).
+   Progress lives in "trn" (one record per person per guide): the person, their trainers (same team, higher position) and the owner can see it.
+   Trainers sign each task: Watched → With help → Alone. The person writes their own notes. Final sign-off: trainee, trainer, owner. */
+const TG={who:null,open:null,imp:null};
+const TGF=["Daily","Weekly","Monthly","Quarterly","As needed"];
+const TG_BEFORE=[["login","Sign in to Kickly on your phone (add it to your home screen)"],["profile","Add your phone number and emergency contact in My account"],["hb","Read and sign the Employee Handbook (Alpha One → Today)"],["clock","Clock in and out in Alpha One"],["where","Find your daily checklist (Alpha One → Today) and the Manual (Alpha One → Manual & Kits)"]];
+const TG_ST=[["w","Watched"],["h","With help"],["a","Alone"]];
+const TGS=()=>AOD().filter(x=>x.k==="tguide");
+const tgFor=u=>{const st=aoStaff(u);return st?TGS().find(g=>g.pos===st.pos):null};
+const TRN=()=>D.trn||(D.trn={});
+const tgKey=(u,g)=>u+"~"+g.id;
+const tgRec=(u,g)=>TRN()[tgKey(u,g)]||null;
+const tgSlug=t=>String(t||"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,60)||"x";
+/* who can sign someone off: anyone active on the same team with a higher position (the owner always can) */
+function tgTrainers(u){const st=aoStaff(u),P=st&&aoPosL().find(p=>p.name===st.pos);if(!P)return [];
+  return TEAM().filter(m=>m.status==="active"&&m.id!==u&&!aoIsOwner(m.id)).map(m=>m.id).filter(x=>{const q=aoPosL().find(p=>p.name===aoStaff(x)?.pos);return q&&q.team===P.team&&(q.rank||0)>(P.rank||0)})}
+const tgCanSign=u=>u!==tcMe()&&(tcBoss()||tgTrainers(u).includes(tcMe()));
+const tgDone=(g,r)=>g.tasks.filter(t=>r&&r.steps&&r.steps[t.id]&&r.steps[t.id].a).length;
+const tgInit=n=>String(n||"").replace(/^(Master|Mr\.?|Ms\.?|Mrs\.?|Miss|Coach)\s+/i,"").split(/\s+/).map(w=>w[0]||"").join("").slice(0,3).toUpperCase();
+async function tgWrite(u,g,patch){const id=tgKey(u,g);let r=TRN()[id];const now=nowTs();
+  if(!r){r={uid:u,gid:g.id,tr:tgTrainers(u),steps:{},notes:{},b:{},start:today(),at:now};Object.assign(r,patch,{at:now});TRN()[id]=r;if(CLOUD&&FB)await FB.fs.setDoc(fdoc("trn",id),r);else save();return}
+  Object.assign(r,patch,{at:now});if(CLOUD&&FB)await FB.fs.updateDoc(fdoc("trn",id),{...patch,at:now});else save()}
+function trnWatch(u){const f=FB.fs,c=f.collection(FB.db,TEN+"trn"),on=sn=>{sn.docs.forEach(d=>TRN()[d.id]=d.data());const a=document.activeElement;if(view==="aone"&&AO.tab==="train"&&!(a&&/INPUT|TEXTAREA/.test(a.tagName)))render()};
+  if(CS.staff?.role==="owner")return f.onSnapshot(c,on,()=>{});const u1=f.onSnapshot(f.query(c,f.where("uid","==",u)),on,()=>{}),u2=f.onSnapshot(f.query(c,f.where("tr","array-contains",u)),on,()=>{});return ()=>{u1();u2()}}
+/* ---- views ---- */
+function tgView(){const me0=tcMe(),boss=tcBoss();
+  if(TG.who){const g=tgFor(TG.who);if(g)return tgGuide(TG.who,g);TG.who=null}
+  const mine=tgFor(me0),T=TEAM().filter(m=>m.status==="active"&&m.id!==me0&&tgFor(m.id)&&(boss||tgTrainers(m.id).includes(me0)));
+  const row=m=>{const g=tgFor(m.id),r=tgRec(m.id,g),n=tgDone(g,r),N=g.tasks.length,fin=r&&r.fin3;return `<div class="li rowb" role="button" tabindex="0" data-a="tgOpen" data-u="${m.id}"><div class="t"><b>${esc(m.name||m.email)}</b><small>${esc(g.pos)}${r&&r.fin1&&!fin?" · ✍︎ waiting for sign-off":""}</small><div class="aobar" style="margin-top:6px"><i style="width:${N?Math.round(n*100/N):0}%;background:${fin||n===N?"var(--ok)":"var(--blue)"}"></i></div></div><span class="mut sm" style="min-width:56px;text-align:right">${fin?'<span class="tag g">Done</span>':`${n} / ${N}`}</span></div>`};
+  return `${mine?`<div class="card"><div class="ch"><h2>My training</h2></div><div class="list">${row(TEAM().find(m=>m.id===me0)||{id:me0,name:"Me"})}</div></div>`:""}
+   ${T.length?`<div class="card"><div class="ch"><h2>${boss?"Everyone in training":"People you train"}</h2></div><div class="list">${T.sort((a,b)=>String(a.name).localeCompare(String(b.name))).map(row).join("")}</div></div>`:""}
+   ${!mine&&!T.length?`<div class="card"><p class="mut" style="margin:0">${TGS().length?"No training guide for your position yet.":"No training guides yet."}${boss?" Import them below.":""}</p></div>`:""}
+   ${boss?tgAdmin():""}`}
+function tgAdmin(){const G=TGS().slice().sort((a,b)=>String(a.pos).localeCompare(String(b.pos)));
+  return `<div class="card"><div class="ch"><h2>Training guides · ${G.length}</h2><button class="btn sm blu" data-a="tgImp">⇪ Import Word files</button></div>
+   ${G.length?`<div class="list">${G.map(g=>`<div class="li"><div class="t"><b>${esc(g.title)}</b><small>${g.tasks.length} tasks${g.tier?" · "+esc(g.tier):""}</small></div><select data-ch="tgPos" data-id="${g.id}" aria-label="Position" style="max-width:200px">${aoPosL().map(p=>`<option ${p.name===g.pos?"selected":""}>${esc(p.name)}</option>`).join("")}${aoPosL().some(p=>p.name===g.pos)?"":`<option selected>${esc(g.pos||"Choose a position")}</option>`}</select><button class="btn sm ghost" data-a="tgDel" data-id="${g.id}" aria-label="Delete guide" style="color:var(--red)">✕</button></div>`).join("")}</div>`:'<p class="mut sm" style="margin:0">Pick all your training guide .docx files at once. Each one is matched to a position.</p>'}</div>`}
+function tgGuide(u,g){const r=tgRec(u,g)||{steps:{},notes:{},b:{}},self=u===tcMe(),sign=tgCanSign(u),n=tgDone(g,r),N=g.tasks.length,nm=tcName(u),tr=tgTrainers(u).map(tcName);
+  const by=f=>TGF.concat([...new Set(g.tasks.map(t=>t.f))].filter(x=>!TGF.includes(x))).filter(x=>g.tasks.some(t=>t.f===x));
+  const stepBtn=(t,k,l,i)=>{const s=(r.steps[t.id]||{})[k],prev=i?((r.steps[t.id]||{})[TG_ST[i-1][0]]):true;
+    if(s)return `<button type="button" class="tgst on" ${sign?`data-a="tgUndo" data-t="${t.id}" data-s="${k}"`:"disabled"} title="${esc(s.n||"")} · ${esc(s.at||"")}">✓ ${l}<small>${esc(tgInit(s.n))} ${s.at?fmtD(s.at.slice(0,10),{month:"numeric",day:"numeric"}):""}</small></button>`;
+    return sign&&prev?`<button type="button" class="tgst go" data-a="tgSign" data-t="${t.id}" data-s="${k}">Sign: ${l}</button>`:`<span class="tgst">${l}</span>`};
+  const card=t=>{const st=r.steps[t.id]||{},lv=st.a?3:st.h?2:st.w?1:0,op=TG.open===t.id;
+    return `<div class="tgt ${lv===3?"done":""} ${op?"op":""}"><div class="tgth" role="button" tabindex="0" data-a="tgTask" data-t="${t.id}"><span class="tgdots">${[1,2,3].map(i=>`<i class="${lv>=i?"on":""}"></i>`).join("")}</span><b>${esc(t.t)}</b><span class="mut">${op?"▾":"›"}</span></div>
+     ${op?`<div class="tgtb">${t.done?`<p><span class="mut">Done when:</span> ${esc(t.done)}</p>`:""}${t.why?`<p><span class="mut">Why it matters:</span> ${esc(t.why)}</p>`:""}
+       <div class="tgsts">${TG_ST.map(([k,l],i)=>stepBtn(t,k,l,i)).join("")}</div>
+       <label class="mut sm">My notes · steps in my own words${self?"":` (${esc(nm.split(" ")[0])})`}<textarea class="tgnote" ${self?`data-in="tgNote" data-t="${t.id}" data-u="${u}"`:"readonly"} placeholder="${self?"Write the steps the way you do them…":"No notes yet."}">${esc((r.notes||{})[t.id]||"")}</textarea></label></div>`:""}</div>`};
+  const allDone=n===N&&N>0,F=k=>r[k]?`<span class="tag g">✓ ${esc(r[k].n||"")} · ${fmtD(r[k].at.slice(0,10),{month:"short",day:"numeric"})}</span>`:"";
+  return `<div class="row" style="margin-bottom:10px"><button class="btn sm" data-a="tgBack">‹ Training</button></div>
+   <div class="card"><div class="mut sm">${esc(nm)}${tr.length?" · trainers: "+esc(tr.join(", ")):""}</div><h2 style="margin:2px 0">${esc(g.title)}</h2>${g.tier?`<div class="mut sm">${esc(g.tier)}</div>`:""}
+    ${g.role?`<p style="margin:10px 0 4px">${esc(g.role)}</p>`:""}${g.best?`<p class="mut sm" style="margin:0"><b>Best for:</b> ${esc(g.best)}</p>`:""}
+    <div class="row" style="justify-content:space-between;margin:12px 0 4px"><b>${n} of ${N} tasks done alone</b><span class="mut sm">Watched → With help → Alone</span></div><div class="aobar"><i style="width:${N?Math.round(n*100/N):0}%;background:${allDone?"var(--ok)":"var(--blue)"}"></i></div></div>
+   <details class="card tgb" ${Object.keys(r.b||{}).length<TG_BEFORE.length&&self?"open":""}><summary><b>Before you start</b> <span class="mut sm">${Object.keys(r.b||{}).length} / ${TG_BEFORE.length}</span></summary>${TG_BEFORE.map(([k,l])=>`<label class="chk"><input type="checkbox" ${self?`data-ch="tgB" data-k="${k}"`:"disabled"} ${(r.b||{})[k]?"checked":""}> ${esc(l)}</label>`).join("")}</details>
+   ${by().map(f=>`<div class="card"><div class="ch"><h2>${esc(f)}</h2><span class="mut sm">${g.tasks.filter(t=>t.f===f&&(r.steps[t.id]||{}).a).length} / ${g.tasks.filter(t=>t.f===f).length}</span></div>${g.tasks.filter(t=>t.f===f).map(card).join("")}</div>`).join("")}
+   ${g.others&&g.others.length?`<div class="card"><div class="ch"><h2>Tasks you check for others</h2></div><ul style="margin:0;padding-left:20px">${g.others.map(o=>`<li>${esc(o)}</li>`).join("")}</ul></div>`:""}
+   <div class="card ${allDone?"tgfin":""}"><div class="ch"><h2>Final sign-off</h2></div><p style="margin:0 0 10px">“I can do every task on my checklist on my own, to the standard in this guide.”</p>
+    ${allDone?`<div class="tgfins"><div><b>Trainee</b>${F("fin1")||(self?'<button class="btn sm pri" data-a="tgFin" data-k="fin1">Sign</button>':'<span class="mut sm">Waiting</span>')}</div>
+     <div><b>Trainer</b>${F("fin2")||(!tgTrainers(u).length?'<span class="mut sm">No trainer above this position</span>':sign&&!tcBoss()?`<button class="btn sm pri" data-a="tgFin" data-k="fin2" ${r.fin1?"":"disabled"}>Sign</button>`:'<span class="mut sm">Waiting</span>')}</div>
+     <div><b>${esc(me()&&tcBoss()?me().name:"Owner")}</b>${F("fin3")||(tcBoss()?`<button class="btn sm pri" data-a="tgFin" data-k="fin3" ${r.fin1?"":"disabled"}>Sign</button>`:'<span class="mut sm">Waiting</span>')}</div></div>`:`<p class="mut sm" style="margin:0">Opens when all ${N} tasks are signed “Alone”.</p>`}</div>`}
+P.tgOpen=d=>{TG.who=d.u;TG.open=null;render();scrollTo(0,0)};P.tgBack=()=>{TG.who=null;render();scrollTo(0,0)};
+P.tgTask=d=>{TG.open=TG.open===d.t?null:d.t;const y=scrollY;render();scrollTo(0,y)};
+const tgCur=()=>{const u=TG.who,g=u&&tgFor(u);return [u,g]};
+P.tgSign=async d=>{const [u,g]=tgCur();if(!g||!tgCanSign(u))return;const r=tgRec(u,g)||{steps:{}},st=Object.assign({},(r.steps||{})[d.t]);st[d.s]={by:tcMe(),n:me()?.name||"",at:nowTs()};
+  try{await tgWrite(u,g,{steps:Object.assign({},r.steps||{},{[d.t]:st})});const y=scrollY;render();scrollTo(0,y);toast("Signed ✓")}catch(e){console.warn(e);toast("Couldn’t save. Try again.")}};
+P.tgUndo=async d=>{const [u,g]=tgCur();if(!g||!tgCanSign(u))return;const r=tgRec(u,g);if(!r)return;const st=Object.assign({},(r.steps||{})[d.t]),i=TG_ST.findIndex(x=>x[0]===d.s);
+  if(TG_ST.slice(i+1).some(([k])=>st[k]))return toast("Undo the later step first.");if(!confirm(`Take back “${TG_ST[i][1]}”?`))return;delete st[d.s];
+  try{await tgWrite(u,g,{steps:Object.assign({},r.steps,{[d.t]:st})});const y=scrollY;render();scrollTo(0,y)}catch(e){toast("Couldn’t save. Try again.")}};
+IN.tgNote=t=>{clearTimeout(TG.nt);const u=t.dataset.u,id=t.dataset.t,v=t.value.slice(0,3000);TG.nt=setTimeout(async()=>{const g=tgFor(u);if(!g)return;const r=tgRec(u,g)||{};try{await tgWrite(u,g,{notes:Object.assign({},r.notes||{},{[id]:v})})}catch(e){toast("Couldn’t save your notes. Check the internet.")}},700)};
+IN.tgB=async t=>{const [u,g]=tgCur();if(!g)return;const r=tgRec(u,g)||{},b=Object.assign({},r.b||{});if(t.checked)b[t.dataset.k]=today();else delete b[t.dataset.k];try{await tgWrite(u,g,{b});const y=scrollY;render();scrollTo(0,y)}catch(e){toast("Couldn’t save. Try again.")}};
+P.tgFin=async d=>{const [u,g]=tgCur();if(!g)return;try{await tgWrite(u,g,{[d.k]:{by:tcMe(),n:me()?.name||"",at:nowTs()}});render();toast(d.k==="fin3"?"Training complete 🎉":"Signed ✓")}catch(e){toast("Couldn’t save. Try again.")}};
+/* ---- import (owner): pick all the .docx files at once ---- */
+function tgParse(html){const box=document.createElement("div");box.innerHTML=html;const T=n=>(n.textContent||"").replace(/\s+/g," ").trim();
+  const t0=box.querySelector("table"),st=t0?[...t0.querySelectorAll("strong")].map(T).filter(Boolean):[],title=st.find(x=>!/^training guide$/i.test(x))||"";
+  const tier=t0?([...t0.querySelectorAll("p")].map(T).find(x=>/tier/i.test(x)&&!/^training guide$/i.test(x)&&x!==title)||""):"";
+  const P=[...box.children].filter(n=>n.tagName==="P"),ix=lab=>P.findIndex(p=>T(p).toLowerCase()===lab);
+  const role=ix("your role")>=0&&P[ix("your role")+1]?T(P[ix("your role")+1]):"",bf=P.find(p=>/^best for:/i.test(T(p))),best=bf?T(bf).replace(/^best for:\s*/i,""):"";
+  const others=[];const oi=ix("tasks you check for others");if(oi>=0)for(let i=oi+1;i<P.length;i++){const t=T(P[i]);if(/^•/.test(t))others.push(t.replace(/^•\s*/,""));else if(P[i].querySelector("strong")&&T(P[i].querySelector("strong"))===t)break}
+  const kk=t=>String(t).replace(/Connecteam/g,"Kickly");const tasks=[],seen={};
+  box.querySelectorAll("table").forEach(tb=>{if(!/Done when:/i.test(T(tb)))return;const r0=tb.querySelector("tr"),s=r0&&r0.querySelector("strong"),name=s?T(s):"";if(!name)return;const f=T(r0).replace(name,"").trim()||"Daily";let done="",why="";
+    tb.querySelectorAll("p").forEach(p=>{const t=T(p);if(/^done when:/i.test(t))done=t.replace(/^done when:\s*/i,"");if(/^why it matters:/i.test(t))why=t.replace(/^why it matters:\s*/i,"")});
+    let id=tgSlug(name);if(seen[id])id+="-"+(++seen[id]);else seen[id]=1;tasks.push({id,t:kk(name),f:f.replace(/^as needed$/i,"As needed"),done:kk(done),why:kk(why)})});
+  return {title:title.trim(),tier,role:kk(role),best,others:others.map(kk),tasks}}
+const tgMatch=t=>{const n=s=>String(s).toLowerCase().replace(/\b(90-day|day|the)\b/g,"").replace(/[^a-z]/g,"");const L=aoPosL();return (L.find(p=>n(p.name)===n(t))||L.find(p=>n(p.name).includes(n(t))||n(t).includes(n(p.name)))||{}).name||""};
+P.tgImp=()=>{sheet(`<h3 style="font-size:22px">Import training guides</h3><p class="mut sm" style="margin:0 0 10px">Pick all the training guide .docx files at once. Each task, its “Done when” and “Why it matters” come in; the blank lines, initials and signature lines are left out.</p>
+  <form class="form" data-form="tgImpGo"><label>Word files (.docx)<input type="file" name="f" multiple accept=".docx" required></label><div id="tgImpL"></div><p class="err" id="fErr"></p><button class="btn pri" style="width:100%">Read the files</button></form>`)};
+P.tgImpGo=async f=>{const err=m=>$("#fErr").textContent=m,btn=f.querySelector("button.pri");
+  if(TG.imp){const L=TG.imp;f.querySelectorAll("[name^=pos_]").forEach(s=>L[+s.name.slice(4)].pos=s.value);if(L.some(x=>!x.pos))return err("Pick a position for every guide.");
+    L.forEach(x=>{const id="tg_"+tgSlug(x.pos),old=AOD().find(y=>y.id===id),g=Object.assign({id,k:"tguide",pos:x.pos,at:nowTs()},x.g);if(old)Object.assign(old,g);else AOD().push(g)});save();TG.imp=null;closeSheet();render();toast(`${L.length} training guide${L.length>1?"s":""} saved.`);return}
+  const files=[...f.f.files];if(!files.length)return err("Choose the .docx files.");btn.disabled=true;btn.textContent="Reading…";
+  try{await mamLoad();const L=[];for(const file of files){const r=await window.mammoth.convertToHtml({arrayBuffer:await file.arrayBuffer()});const g=tgParse(r.value);if(g.tasks.length)L.push({name:file.name,g,pos:tgMatch(g.title)})}
+    if(!L.length)throw new Error("none");TG.imp=L;$("#tgImpL").innerHTML=`<div class="tgimp">${L.map((x,i)=>`<div class="tgimpr"><b>${esc(x.g.title)}</b><small class="mut">${x.g.tasks.length} tasks · ${esc(x.name)}</small><select name="pos_${i}" aria-label="Position"><option value="">Position…</option>${aoPosL().map(p=>`<option ${p.name===x.pos?"selected":""}>${esc(p.name)}</option>`).join("")}</select></div>`).join("")}</div>`;
+    f.f.closest("label").style.display="none";btn.disabled=false;btn.textContent=`Save ${L.length} guide${L.length>1?"s":""}`}
+  catch(e){console.warn(e);TG.imp=null;btn.disabled=false;btn.textContent="Read the files";err(e.message==="load"?"Couldn’t load the Word reader. Check the internet.":"Couldn’t find training tasks in these files.")}};
+IN.tgPos=t=>{const g=AOD().find(y=>y.id===t.dataset.id);if(!g)return;if(TGS().some(y=>y.id!==g.id&&y.pos===t.value)&&!confirm(`Another guide is already set for ${t.value}. Use this one too?`)){render();return}g.pos=t.value;save();toast("Saved.")};
+P.tgDel=d=>{const i=AOD().findIndex(y=>y.id===d.id);if(i<0||!confirm(`Delete the guide “${AOD()[i].title}”? Progress records stay.`))return;const [x]=AOD().splice(i,1);save();render();toast("Deleted.",()=>{AOD().splice(i,0,x);save();render()})};
 P.aoWho=d=>{const u=d.u,day=AO.day||today(),st=aoStaff(u);sheet(`<h3 style="font-size:22px;margin:0">${esc(tcName(u))}</h3><p class="mut" style="margin:2px 0 12px">${esc(st.pos)}${st.lv?" "+esc(st.lv):""} · ${fmtD(day,{weekday:"long",month:"short",day:"numeric"})}</p>
   <div class="aowl">${aoList(u,"daily",day,true)}${aoCovCards(u,day,true)}${["weekly","monthly","quarterly"].map(f=>aoList(u,f,day,true)).join("")}${aoTaskCard(u,day,true)}</div><button class="btn" style="width:100%;margin-top:10px" data-a="closeSheet">Close</button>`)};
 P.closeSheet=()=>closeSheet();
@@ -2347,8 +2442,8 @@ P.aoImp=()=>{const f=document.createElement("input");f.type="file";f.accept=".js
   D.ao=[...keep,...add];save();render();toast(`Imported ${j.positions.length} positions, ${j.items.length} checklist items and ${j.docs.length} manual pages.`)};r.readAsText(x)};f.click()};
 V.manual=()=>{if(can("aone")){AO.tab="manual";setTimeout(()=>location.hash="#aone",0)}return ["Manual & Kits",aoManual(),""]};
 V.aone=()=>{const boss=isBoss();if(window.__aoTab){AO.tab=window.__aoTab;window.__aoTab=null}if(AOD().some(x=>x.k==="staff"&&aoIsOwner(x.uid))&&tcBoss()){D.ao=AOD().filter(x=>!(x.k==="staff"&&aoIsOwner(x.uid)));save()}if(AO.tab==="schedule"){const t=AO.tab;AO.tab=null;setTimeout(()=>location.hash="#"+t,0)}if(AO.tab==="kpi"||(AO.tab==="manual"&&!can("manual"))||(AO.tab==="meet"&&!mtgOk())||(AO.tab==="growth"&&!grOk()))AO.tab=null;if(!AO.tab)AO.tab=boss&&!aoStaff(tcMe())?"team":"today";if((!boss&&(AO.tab==="team"||AO.tab==="setup"))||(AO.tab==="owner"&&!tcBoss()))AO.tab="today";
-  const tabs=[["today","Today"],...(boss?[["team","Team today"]]:[]),...(mtgOk()?[["meet","Meetings"]]:[]),...(can("manual")?[["manual","📘 Manual & Kits"]]:[]),...(grOk()?[["growth","📈 Event Report"]]:[]),...(tcBoss()?[["owner","Owner 🔒"]]:[]),...(boss?[["setup","Setup"]]:[])];
-  const body=AO.tab==="meet"?aoMeet():AO.tab==="growth"?grBody():AO.tab==="today"&&SV.open?svForm():AO.tab==="schedule"?V.schedule()[1]:AO.tab==="owner"?owOwner():AO.tab==="team"?aoTeam():AO.tab==="manual"?aoManual():AO.tab==="setup"?aoSetup():aoToday();
+  const tabs=[["today","Today"],...(boss?[["team","Team today"]]:[]),...(mtgOk()?[["meet","Meetings"]]:[]),...(!isKiosk()&&me()?[["train","🎓 Training"]]:[]),...(can("manual")?[["manual","📘 Manual & Kits"]]:[]),...(grOk()?[["growth","📈 Event Report"]]:[]),...(tcBoss()?[["owner","Owner 🔒"]]:[]),...(boss?[["setup","Setup"]]:[])];
+  const body=AO.tab==="train"?tgView():AO.tab==="meet"?aoMeet():AO.tab==="growth"?grBody():AO.tab==="today"&&SV.open?svForm():AO.tab==="schedule"?V.schedule()[1]:AO.tab==="owner"?owOwner():AO.tab==="team"?aoTeam():AO.tab==="manual"?aoManual():AO.tab==="setup"?aoSetup():aoToday();
   return [SCHL().hub,`<div class="ptabs" role="tablist" ${tabs.length<2?"hidden":""}>${tabs.map(([k,l])=>`<button role="tab" data-a="aoTab" data-t="${k}" aria-selected="${k===AO.tab}">${l}</button>`).join("")}</div>${body}`,tcBoss()?`<a class="btn" href="#timeclock">⏱ Timesheets</a>`:""]};
 /* clock in → open checklist; clock out → remind about unfinished items */
 const AOMSG=["Get the job done 💪 You’ve got this.","We finish what we start.","Almost there — finish strong!","Leaders close the loop. Just a few more."];
@@ -5672,7 +5767,7 @@ async function loadUser(user){stopListen();D=emptyD();CS.ready=false;pubReset();
       const mine=CS.staffDocs[user.uid];if(!mine||mine.status!=="active"){if(CS.ready){toast("Your account was turned off.");P.logout()}return}CS.staff=Object.assign({id:user.uid},mine);teamMirror();CS.loaded.add("staff");remoteChanged();cloudStep()},()=>{CS.loaded.add("staff");cloudStep()}));
   if(isBossRole())CS.unsub.push(FB.fs.onSnapshot(FB.fs.collection(FB.db,TEN+"invites"),s=>{s.docChanges().forEach(x=>{if(x.type==="removed")delete CS.invites[x.doc.id];else CS.invites[x.doc.id]=x.doc.data()});teamMirror();remoteChanged()},()=>{}));
   for(const [k,c] of Object.entries(CC)){if(((c==="payments"||c==="invoices")&&!isBossRole()&&!(CS.staff&&accOf(CS.staff).p.billing))||((c==="aopriv"||c==="evsub")&&CS.staff?.role!=="owner")||!colOkC(c)){CS.loaded.add(c);continue}CS.unsub.push(listenCol(k,c))}
-  CS.unsub.push(FB.fs.onSnapshot(FB.fs.collection(FB.db,TEN+"signdone"),signDoneSnap,()=>{}));CS.unsub.push(stagrWatch(user.uid));CS.unsub.push(stinfoWatch(user.uid));MAGS.p.clear();CS.unsub.push(magWatch(user.uid));CS.unsub.push(upWatch(user.uid));CS.unsub.push(pphWatch())}
+  CS.unsub.push(FB.fs.onSnapshot(FB.fs.collection(FB.db,TEN+"signdone"),signDoneSnap,()=>{}));CS.unsub.push(stagrWatch(user.uid));CS.unsub.push(stinfoWatch(user.uid));CS.unsub.push(trnWatch(user.uid));MAGS.p.clear();CS.unsub.push(magWatch(user.uid));CS.unsub.push(upWatch(user.uid));CS.unsub.push(pphWatch())}
 function loadPublic(){if(CS.pubListening)return;CS.pubListening=1;CS.pubUn=[];["forms","pages","bookcfg"].forEach(c=>{const k=c==="bookcfg"?"bcfg":c;CS.pubUn.push(FB.fs.onSnapshot(FB.fs.collection(FB.db,TEN+c),snap=>{const arr=D[k]||(D[k]=[]),base=CS.base[c]||(CS.base[c]={});snap.docChanges().forEach(x=>{const j=x.doc.data().j;base[x.doc.id]=j;try{const r=JSON.parse(j),i=arr.findIndex(y=>y.id===r.id);if(i>=0)arr[i]=r;else arr.push(r)}catch(e){}});CS.loaded.add(c);if(pubReady()&&isPubH(location.hash.slice(1))){document.body.classList.remove("gate");pubRender()}},()=>{CS.loaded.add(c);if(pubReady()&&isPubH(location.hash.slice(1))){document.body.classList.remove("gate");pubRender()}}))})}
 function pubReset(){(CS.pubUn||[]).forEach(u=>{try{u()}catch(e){}});CS.pubUn=[];CS.pubListening=0;["forms","pages","bookcfg"].forEach(c=>CS.loaded&&CS.loaded.delete(c))}
 const fbErr=e=>({"auth/invalid-credential":"Wrong email or password.","auth/wrong-password":"Wrong password.","auth/user-not-found":"We couldn’t find an account with that email.","auth/email-already-in-use":"This email already has an account — sign in instead.","auth/weak-password":"Use at least 8 characters.","auth/too-many-requests":"Too many tries. Wait a minute and try again.","auth/network-request-failed":"No internet connection.","auth/invalid-email":"Please enter a valid email."}[e&&e.code]||"Something went wrong. Please try again.");
