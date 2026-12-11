@@ -1727,3 +1727,4 @@ body.ldragging,body.ldragging *{cursor:grabbing!important}
 .bx{display:flex;gap:4px;justify-content:flex-end;flex-wrap:wrap}
 @media(max-width:600px){.btr .bx{justify-content:flex-start}}
 .tkfil{display:flex;gap:6px;flex-wrap:wrap;padding:4px 12px 8px}.tkfil button{border:1px solid var(--line);background:var(--card);border-radius:99px;padding:5px 12px;font:600 13px Inter,sans-serif;color:var(--mut);cursor:pointer}.tkfil button[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}.tkfil button span{opacity:.7;margin-left:2px}
+.tkccl{display:flex;flex-wrap:wrap;gap:2px 14px}.tkcc legend small{font-weight:500}

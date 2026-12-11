@@ -190,12 +190,13 @@ const pushTask_ = async (ev) => { await sch();
   const a = ev.data && ev.data.after && ev.data.after.exists ? ev.data.after.data() : null; if (!a) return;
   const b = ev.data.before && ev.data.before.exists ? ev.data.before.data() : null;
   let t, pt = null; try { t = JSON.parse(a.j); if (b) pt = JSON.parse(b.j); } catch (e) { return; }
-  if (!t || !t.to || (pt && pt.to === t.to)) return;
+  const ccNew = ((t && t.cc) || []).filter((u) => !(pt && (pt.cc || []).includes(u)));
+  if (!t || !t.to || (pt && pt.to === t.to && !ccNew.length)) return;
   if (t.quiet) return; /* Growth Checklist Timeline checkpoints: made in batches of 12, so no push each (the daily task alert covers them) */
   /* The task's own "by" (the name of the person who made it) is the sender. The doc's "by" is only whoever's app last saved it,
      which can be someone else (that is how a task Master Woo made showed up as "from Master Buck"). */
   const from = String(t.by || "").trim() || (a.by ? await nameOf(a.by) : "") || (await sch()).hub;
-  let who = [t.to];
+  let who = pt && pt.to === t.to ? ccNew : [t.to, ...(t.cc || [])];
   if (t.to === "all") { const q = await db.collection("staff").where("status", "==", "active").get(); who = q.docs.map((d) => d.id); }
   who = who.filter((u) => u && u !== a.by && u !== t.bu);
   if (t.by) { const nm = await Promise.all(who.map((u) => nameOf(u))); who = who.filter((u, i) => nm[i] !== t.by); } /* never tell the maker about their own task */
@@ -1371,7 +1372,7 @@ const growthRun_ = async () => { await sch(); const G = GR_;
     if (+t.slice(0, 4) === c.y && +t.slice(8, 10) >= 15) { const M = G.month(c, L, t), need = Math.ceil(M.G / 2 - 1e-9);
       if (M.C >= from && M.H < need && await grOnce(`d15_${t.slice(0, 7)}`)) await grDM(owner, `📉 Day-15 checkpoint: ${M.H} leads so far this month — need ${need} (half of ${M.G}).\nStart Plan B T1 (Lead Blitz) today.`); }
     /* 5) each person: Growth tasks due today or overdue */
-    const by = {}; open.filter((x) => x.due && x.due <= t).forEach((x) => { (by[x.to] = by[x.to] || []).push(x); });
+    const by = {}; open.filter((x) => x.due && x.due <= t).forEach((x) => { [x.to, ...(x.cc || [])].forEach((u) => { (by[u] = by[u] || []).push(x); }); });
     for (const u of Object.keys(by)) { if (!active(u) || !(await grOnce(`day_${u}_${t}`))) continue; const X = by[u].sort((a, b) => a.due.localeCompare(b.due));
       const D = grDigest(first(u), X, t, ev, evName, stepTxt); await grDM(u, D.text, { gd: D.gd }); }
   }
