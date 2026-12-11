@@ -594,6 +594,34 @@ const payCharge_ = async (req) => { await sch();
 };
 exports.payCharge = onCall({ region: REGION, secrets: PAYSEC }, (req) => tenCall(req, () => payCharge_(req), false));
 
+/* Refunds: the owner, or staff whose position is at or above the refund position (default: Senior Admin Specialist) on that team */
+async function canRefund(uid) {
+  if (!uid) return false; const sd = await db.doc(`staff/${uid}`).get(); if (!sd.exists) return false; const v = sd.data(); if (v.status !== "active") return false;
+  if (v.role === "owner") return true;
+  const cfg = await cfgOf(), ao = await readCol("aone"), P = ao.filter((x) => x && x.k === "pos"), me = ao.find((x) => x && x.k === "staff" && x.uid === uid);
+  const t = P.find((x) => x.name === cfg.rfPos) || P.find((x) => /senior/i.test(x.name || "") && /admin/i.test(x.name || "")); if (!t) return false;
+  const mine = me && P.find((x) => x.name === me.pos); return !!(mine && mine.team === t.team && (+mine.rank || 0) >= (+t.rank || 0));
+}
+const payRefund_ = async (req) => { await sch(); const uid = req.auth && req.auth.uid;
+  if (!(await canRefund(uid))) throw new HttpsError("permission-denied", "Only the owner and Senior Admin Specialists (and above) can give refunds.");
+  const d = req.data || {}, pid = String(d.pid || ""), why = String(d.why || "").trim().slice(0, 300), cents = Math.round((+d.amount || 0) * 100);
+  if (!pid || cents < 1) throw new HttpsError("invalid-argument", "Enter the refund amount.");
+  if (!why) throw new HttpsError("invalid-argument", "Write the reason for the refund.");
+  const ref = db.doc(`payments/${pid}`), snap = await ref.get(); if (!snap.exists) throw new HttpsError("not-found", "Payment not found.");
+  const p = JSON.parse(snap.data().j || "{}"); if (!p.stripe) throw new HttpsError("failed-precondition", "This payment wasn’t made online — record the refund instead.");
+  const left = Math.round((+p.amount || 0) * 100) - Math.round((+p.rf || 0) * 100); if (cents > left) throw new HttpsError("invalid-argument", `You can refund up to ${money(left / 100)}.`);
+  const st = await needStripe(), who = ((await db.doc(`staff/${uid}`).get()).data() || {}).name || "Staff";
+  let r; try { r = await st.refunds.create({ payment_intent: p.stripe, amount: cents, reason: "requested_by_customer", metadata: { sid: String(p.sid || ""), pid, by: who.slice(0, 80), why: why.slice(0, 200) } }, { idempotencyKey: "rf_" + pid + "_" + String(d.key || "") }); }
+  catch (e) { throw new HttpsError("aborted", (e && e.message) || "Stripe couldn’t make the refund."); }
+  const amt = cents / 100, date = todayLA();
+  await payWrite({ id: "rf_" + r.id, sid: p.sid, amount: -amt, date, method: "Refund · " + (p.method || "Stripe"), note: "Refund: " + why, refOf: pid, by: who, stripeRf: r.id, rfStatus: r.status });
+  p.rf = Math.round(((+p.rf || 0) + amt) * 100) / 100; await ref.set({ j: JSON.stringify(p), by: "stripe", at: Date.now() });
+  try { const ss = await db.doc(`students/${p.sid}`).get(), sj = ss.exists ? JSON.parse(ss.data().j || "{}") : {}, to = String(sj.email || "").trim();
+    if (to) await mailOut("refund_" + r.id, to, `Refund of ${money(amt)} · ${SC.name}`, `<p>Hi${sj.parent ? " " + esc(String(sj.parent).split(" ")[0]) : ""},</p><p>We’ve refunded <b>${money(amt)}</b> to your ${esc(p.method || "payment method")} for ${esc(sj.first || "your student")}.</p><p>Reason: ${esc(why)}</p><p>It usually shows on your statement in 5–10 business days.</p><p>Thank you,<br>${esc(SC.name)}</p>`); } catch (e) { console.warn("refund mail", e); }
+  return { ok: true, status: r.status, amount: amt };
+};
+exports.payRefund = onCall({ region: REGION, secrets: PAYSEC }, (req) => tenCall(req, () => payRefund_(req), false));
+
 /* monthly tuition autopay (only students with Autopay on, from the start month, on the billing day) */
 const payRun_ = async () => { await sch();
   const cfg = await cfgOf(), pay = cfg.pay || {}; if (!pay.on) return;

@@ -1723,3 +1723,6 @@ body.ldragging,body.ldragging *{cursor:grabbing!important}
 .obfd{background:var(--soft);border-radius:12px;padding:10px 14px;margin:4px 0 12px;line-height:1.7;font-size:15px}
 .scwhy{font-size:13.5px;background:var(--soft);border-radius:8px;padding:5px 9px;margin:4px 0;white-space:pre-line}
 .scrq .t{display:grid;gap:2px}
+.btr.brf .ba{color:var(--red)}.rfnote{font-size:13.5px;background:var(--soft);border-radius:10px;padding:9px 12px;margin:0}
+.bx{display:flex;gap:4px;justify-content:flex-end;flex-wrap:wrap}
+@media(max-width:600px){.btr .bx{justify-content:flex-start}}
