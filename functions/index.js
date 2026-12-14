@@ -984,7 +984,10 @@ const chSched_ = async () => { await sch();
     try { s = await db.runTransaction(async (tx) => { const x = await tx.get(d.ref); if (!x.exists) throw new Error("gone"); tx.delete(d.ref); return x.data(); }); } catch (e) { continue; }
     try {
       const st = await db.doc(`staff/${s.by}`).get(); if (!st.exists || st.data().status !== "active") continue;
-      const sd = st.data(), boss = sd.role === "owner" || sd.role === "manager", text = String(s.x || "").slice(0, 20000); if (!text) continue;
+      const sd = st.data(), boss = sd.role === "owner" || sd.role === "manager", text = String(s.x || "").slice(0, 20000);
+      // attachments uploaded when it was scheduled (already in Storage) go out with the message
+      const att = (Array.isArray(s.a) ? s.a : []).slice(0, 10).filter((z) => z && typeof z.u === "string" && /^https:\/\//.test(z.u)).map((z) => ({ n: String(z.n || "file").slice(0, 200), s: +z.s || 0, ty: String(z.ty || "").slice(0, 100), u: z.u, th: typeof z.th === "string" ? z.th : "", w: +z.w || 0, h: +z.h || 0 }));
+      if (!text && !(s.kind === "msg" && att.length)) continue;
       const k = String(s.k || ""), t = Date.now(), mid = "m" + t.toString(36) + Math.random().toString(36).slice(2, 6);
       if (s.kind === "msg") {
         if (k.startsWith("c_")) {
@@ -992,10 +995,10 @@ const chSched_ = async () => { await sch();
           const cd = c.data(), mem = Array.isArray(cd.mem) ? cd.mem : [];
           if (mem.length && !mem.includes(s.by) && sd.role !== "owner") continue;
           if (cd.ann === true && !boss) continue;
-          await cref.collection("msgs").doc(mid).set({ u: s.by, t, x: text, mt: Array.isArray(s.mt) ? s.mt : [], ...blank });
+          await cref.collection("msgs").doc(mid).set({ u: s.by, t, x: text, mt: Array.isArray(s.mt) ? s.mt : [], ...blank, a: att });
         } else if (k.startsWith("d_")) {
           const cref = db.doc(`dmconv/${k.slice(2)}`), c = await cref.get(); if (!c.exists || !(c.data().mm || {})[s.by]) continue;
-          await cref.collection("msgs").doc(mid).set({ u: s.by, t, x: text, mt: Array.isArray(s.mt) ? s.mt : [], ...blank });
+          await cref.collection("msgs").doc(mid).set({ u: s.by, t, x: text, mt: Array.isArray(s.mt) ? s.mt : [], ...blank, a: att });
           await cref.update({ last: t });
         }
       } else if (s.kind === "rem") {
