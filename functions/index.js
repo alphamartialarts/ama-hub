@@ -1093,7 +1093,7 @@ exports.smsTrial = onSchedule({ schedule: "every 15 minutes", timeZone: "America
 
 /* ================= Family portal phone notifications (free) =================
    Parents turn them on in the portal (ppush/{uid}: tokens + fam). Staff who can use Communication send a short notice. */
-async function famPush(fids, title, body) {
+async function famPush(fids, title, body, u) {
   const ids = [...new Set((fids || []).filter((x) => typeof x === "string" && x))], toks = [], owner = {}, famsHit = new Set();
   for (let i = 0; i < ids.length; i += 30) {
     const q = await db.collection("ppush").where("fam", "in", ids.slice(i, i + 30)).get();
@@ -1102,7 +1102,7 @@ async function famPush(fids, title, body) {
   let sent = 0; const bad = {};
   for (let i = 0; i < toks.length; i += 500) {
     const part = toks.slice(i, i + 500);
-    const r = await admin.messaging().sendEachForMulticast({ tokens: part, data: { title: String(title).slice(0, 80), body: String(body).slice(0, 300), u: "portal.html", k: "fam" }, webpush: { headers: { Urgency: "high", TTL: "86400" } } });
+    const r = await admin.messaging().sendEachForMulticast({ tokens: part, data: { title: String(title).slice(0, 80), body: String(body).slice(0, 300), u: u || "portal.html", k: "fam" }, webpush: { headers: { Urgency: "high", TTL: "86400" } } });
     r.responses.forEach((x, j) => { if (x.success) sent++; else if (/registration-token-not-registered|invalid-registration-token|invalid-argument/.test((x.error && x.error.code) || "")) (bad[owner[part[j]]] = bad[owner[part[j]]] || []).push(part[j]); });
   }
   await Promise.all(Object.entries(bad).map(([u, ts]) => db.doc(`ppush/${u}`).update({ tokens: admin.firestore.FieldValue.arrayRemove(...ts) }).catch(() => {})));
@@ -1113,9 +1113,19 @@ const famNotify_ = async (req) => { await sch();
   const sd = await db.doc(`staff/${uid}`).get(), s = sd.exists ? sd.data() : null;
   const ok = s && s.status === "active" && (s.role === "owner" || s.role === "manager" || (s.acc && !s.acc.jr && s.acc.role === s.role && Array.isArray(s.acc.v) && s.acc.v.includes("messages")));
   if (!ok) throw new HttpsError("permission-denied", "No access to send family notices.");
-  const d = req.data || {}, title = String(d.title || SC.name).trim(), body = String(d.body || "").trim();
-  if (!body) throw new HttpsError("invalid-argument", "Type the notice.");
-  return await famPush(Array.isArray(d.fids) ? d.fids.slice(0, 2000) : [], title, body);
+  const d = req.data || {}, title = String(d.title || SC.name).trim(), body = String(d.body || "").trim(), sub = String(d.sub || "").trim().slice(0, 200);
+  if (!body && !sub) throw new HttpsError("invalid-argument", "Type the notice.");
+  const fids = [...new Set((Array.isArray(d.fids) ? d.fids.slice(0, 2000) : []).filter((x) => typeof x === "string" && x && x.length < 80))];
+  /* Family Portal → Announcements: one record per email/notice, readable only by the families it went to */
+  if (fids.length) {
+    const mid = /^[\w-]{1,60}$/.test(String(d.mid || "")) ? String(d.mid) : "";
+    const at = Number(d.at) > 0 && Number(d.at) <= Date.now() + 864e5 ? Number(d.at) : Date.now();
+    const fu = /^https:\/\/firebasestorage\.googleapis\.com\//.test(String(d.fu || "")) ? String(d.fu).slice(0, 1500) : "";
+    const rec = { fams: fids, t: title.slice(0, 80), n: body.slice(0, 300), s: sub, h: String(d.html || "").slice(0, 60000), f: fu ? String(d.file || "").slice(0, 200) : "", fu, at, by: uid };
+    try { await (mid ? db.doc(`pnote/${mid}`).set(rec) : db.collection("pnote").add(rec)); } catch (e) { console.warn("pnote", e.message); }
+  }
+  if (!body || d.rec) return { fams: 0, devices: 0, saved: fids.length };
+  return Object.assign(await famPush(fids, title, body, "portal.html#news"), { saved: fids.length });
 };
 exports.famNotify = onCall({ region: REGION }, (req) => tenCall(req, () => famNotify_(req), false));
 

@@ -47,15 +47,15 @@ async function signedIn(u){ST.user=u;if(ST.inv){app().innerHTML=shell('<div clas
   let l=null;try{const s=await FB.fs.getDoc(doc("plink",u.uid));l=s.exists()?s.data():null}catch(e){}
   if(!l){app().innerHTML=shell(`<h1>Not linked to a family yet</h1><p>You’re signed in as <b>${esc(u.email||"")}</b>, but this account isn’t connected to an ${esc(PS.short)} family. Please use the invite link ${esc(PS.short)} emailed you, or ask the front desk.</p><button class="pbtn" data-a="out">Sign out</button>`);return}
   ST.link=l;ST.tab="home";ST.kid=0;setTimeout(pnInit,1500);try{FB.fs.updateDoc(doc("plink",u.uid),{last:Date.now()})}catch(e){}
-  vStart(l.fam);if(ST.un)ST.un();ST.un=FB.fs.onSnapshot(doc("fam",l.fam),s=>{try{ST.fam=s.exists()?JSON.parse(s.data().j):null}catch(e){ST.fam=null}draw()},()=>{app().innerHTML=shell(`<h1>Can’t open your family</h1><p>Please ask ${esc(PS.short)} to send a new invite.</p><button class="pbtn" data-a="out">Sign out</button>`)})}
+  if(location.hash==="#news"){ST.tab="news";ST.nSeen0=null}vStart(l.fam);nStart(l.fam);if(ST.un)ST.un();ST.un=FB.fs.onSnapshot(doc("fam",l.fam),s=>{try{ST.fam=s.exists()?JSON.parse(s.data().j):null}catch(e){ST.fam=null}draw()},()=>{app().innerHTML=shell(`<h1>Can’t open your family</h1><p>Please ask ${esc(PS.short)} to send a new invite.</p><button class="pbtn" data-a="out">Sign out</button>`)})}
 function inviteErr(e){console.warn(e);const b=document.querySelector("#sf .pbtn");if(b){b.disabled=false;b.textContent=b.dataset.l||"Create my account"}const x=$("#er");if(x)x.textContent=e.msg||errMsg(e);else{inviteView(ST.inv.tk).then(()=>{const y=$("#er");if(y)y.textContent=e.msg||errMsg(e)})}}
 /* ---------- main app ---------- */
 const TABS=[["home","🏠","Home"],["videos","🎬","Videos"],["progress","📈","Progress"],["schedule","📅","Schedule"],["more","⋯","More"]];
 function draw(){const F=ST.fam;if(!F){app().innerHTML=shell(`<h1>Almost ready</h1><p>${esc(PS.short)} is setting up your family page. Please check back in a few minutes.</p><button class="pbtn" data-a="out">Sign out</button>`);return}
   const K=F.kids||[];if(ST.kid>=K.length)ST.kid=0;const k=K[ST.kid];
-  const body=ST.tab==="videos"?(ST.vid?player(k,K):videos(k,K,F)):ST.tab==="home"?home(F):ST.tab==="progress"?progress(k,K):ST.tab==="schedule"?schedule(F):more(F);
+  const body=ST.tab==="news"?newsView(F):ST.tab==="videos"?(ST.vid?player(k,K):videos(k,K,F)):ST.tab==="home"?home(F):ST.tab==="progress"?progress(k,K):ST.tab==="schedule"?schedule(F):more(F);
   const first=((F.parents||{})[(ST.user.email||"").toLowerCase()]||(ST.user.displayName||"").split(" ")[0]||"");
-  app().innerHTML=`<div class="top"><img src="${esc(PS.logo)}" alt=""><div><b>${ST.tab==="home"?`Hi${first?", "+esc(first):""} 👋`:ST.vid?`<a href="#" data-a="vback" class="back">‹ Videos</a>`:esc(TABS.find(t=>t[0]===ST.tab)[2])}</b><small>${esc(F.name||"")}</small></div></div><main class="main">${body}</main>
+  app().innerHTML=`<div class="top"><img src="${esc(PS.logo)}" alt=""><div><b>${ST.tab==="news"?`<a href="#" data-a="tab" data-t="home" class="back">‹ Announcements</a>`:ST.tab==="home"?`Hi${first?", "+esc(first):""} 👋`:ST.vid?`<a href="#" data-a="vback" class="back">‹ Videos</a>`:esc(TABS.find(t=>t[0]===ST.tab)[2])}</b><small>${esc(F.name||"")}</small></div>${bellBtn()}</div><main class="main">${body}</main>
   <nav class="tabs">${TABS.map(([id,ic,l])=>`<button data-a="tab" data-t="${id}" class="${ST.tab===id?"on":""}"><b>${ic}</b>${l}</button>`).join("")}</nav>`;scrollTo(0,0)}
 const kidTabs=K=>K.length>1?`<div class="kids">${K.map((x,i)=>`<button data-a="kid" data-i="${i}" class="${i===ST.kid?"on":""}">${esc(x.first)}</button>`).join("")}</div>`:"";
 function todo(F){const out=[];(F.kids||[]).forEach(k=>{(k.agr||[]).filter(a=>a.u).forEach(a=>out.push(`<a class="todo" href="${esc(a.u)}">✍️ <b>Sign:</b> ${esc(a.t)} (${esc(k.first)}) →</a>`));(k.inv||[]).forEach(i=>out.push(`<div class="todo">💳 <b>${money(i.left)} due</b> · ${esc(i.t)} (${esc(k.first)}) · due ${fmt(i.due)}</div>`))});return out.join("")}
@@ -82,7 +82,7 @@ function pnBox(){if(!pnCan()||pnOn())return "";try{if(localStorage.getItem("alph
   if(Notification.permission==="denied")return "";
   return `<div class="card pn"><b>🔔 Get ${esc(PS.short)} updates on your phone — free</b><p class="mut">Class changes, reminders and news, right on your lock screen.</p><button class="pbtn" data-a="pnOn">Turn on notifications</button><button class="lnk" data-a="pnNo">Not now</button></div>`}
 function home(F){
-  return `${pnBox()}${todo(F)}${newsBox(F)}${focusBox(F,1)}${(F.kids||[]).map(kidCard).join("")}<h3>This week</h3><div class="card">${weekList(F,6)}</div>`}
+  return `${pnBox()}${todo(F)}${annBox(F)}${newsBox(F)}${focusBox(F,1)}${(F.kids||[]).map(kidCard).join("")}<h3>This week</h3><div class="card">${weekList(F,6)}</div>`}
 function progress(k,K){if(!k)return "";const m={};(k.att||[]).forEach(d=>{const x=d.slice(0,7);(m[x]||(m[x]=[])).push(d)});const all=Object.keys(m).sort().reverse(),mons=ST.attAll?all:all.slice(0,3);
   const yr=new Date().getFullYear()+"",thisYr=(k.att||[]).filter(d=>d.slice(0,4)===yr).length,sinceN=k.since?(k.att||[]).filter(d=>d>=k.since).length:0;
   const mon=x=>`<div class="mon"><b>${pD(x+"-01").toLocaleDateString("en-US",{month:"long",year:x.slice(0,4)!==yr?"numeric":undefined})}</b> <span class="mut small">${m[x].length} class${m[x].length>1?"es":""}</span><div class="dots">${m[x].slice().reverse().map(d=>`<span>${+d.slice(8)}</span>`).join("")}</div></div>`;
@@ -127,6 +127,40 @@ function more(F){const K=F.kids||[];
   <h3>📄 Agreements</h3><div class="card">${agr||'<p class="mut small" style="margin:0">No agreements yet.</p>'}</div>
   <h3>📞 Contact ${esc(PS.short)}</h3><div class="card"><a class="li lk" href="tel:${esc(PS.phone.replace(/[^\d+]/g,""))}"><span>Call ${esc(PS.phone)}</span><span>›</span></a><a class="li lk" href="mailto:${esc(PS.email)}"><span>Email ${esc(PS.email)}</span><span>›</span></a><div class="li"><span class="mut small">${esc([PS.street,PS.city].filter(Boolean).join(", "))}</span></div></div>
   <h3>👤 Account</h3><div class="card"><div class="li"><span class="small">Signed in as <b>${esc(ST.user.email||"")}</b></span></div><a class="li lk" href="#" data-a="reset"><span>Change password</span><span>›</span></a><a class="li lk" href="#" data-a="out"><span style="color:#b42318">Sign out</span><span>›</span></a></div>`}
+/* ---------- announcements: every email and phone notice the school sent this family (pnote, written by Kickly's server) ---------- */
+const nKey=()=>"alphaFam.nseen."+TEN+((ST.link&&ST.link.fam)||"");
+const nSeen=()=>{try{return +localStorage.getItem(nKey())||0}catch(e){return 0}};
+const nNew=()=>(ST.notes||[]).filter(n=>n.at>nSeen()).length;
+function nMarkSeen(){if(ST.nSeen0==null)ST.nSeen0=nSeen();const top=Math.max(0,...(ST.notes||[]).map(n=>n.at));try{if(top>ST.nSeen0)localStorage.setItem(nKey(),String(top))}catch(e){}}
+function nStart(fam){if(ST.nun)return;ST.nun=live(FB.fs.query(FB.fs.collection(FB.db,TEN+"pnote"),FB.fs.where("fams","array-contains",fam)),d=>{const v=d.data();return {id:d.id,at:+v.at||0,s:v.s||"",n:v.n||"",h:v.h||"",f:v.f||"",fu:v.fu||"",t:v.t||""}},
+  L=>{ST.notes=L.sort((a,b)=>b.at-a.at).slice(0,150);if(!ST.fam)return;if(ST.tab==="news"){nMarkSeen();const y=scrollY;draw();scrollTo(0,y)}else if(ST.tab==="home"){const y=scrollY;draw();scrollTo(0,y)}else bellUpd()})}
+function bellBtn(){const n=nNew();return `<button class="bell${ST.tab==="news"?" on":""}" data-a="tab" data-t="news" aria-label="Announcements${n?` (${n} new)`:""}"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22Zm7-6V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-1.7 1.7A1 1 0 0 0 4 19.4h16a1 1 0 0 0 .7-1.7Z"/></svg>${n?`<i>${n>9?"9+":n}</i>`:""}</button>`}
+function bellUpd(){const b=document.querySelector(".top .bell");if(b)b.outerHTML=bellBtn()}
+/* fill the per-family words the email used ({parent_name}, {first_name}) */
+function nTok(t,F){const kids=(F.kids||[]).map(k=>k.first).filter(Boolean),fn=kids.length>1?kids.slice(0,-1).join(", ")+" & "+kids[kids.length-1]:kids[0]||"your child";
+  const pn=((F.parents||{})[(ST.user.email||"").toLowerCase()])||(ST.user.displayName||"").split(" ")[0]||"there";
+  return String(t||"").replace(/\{first_name\}/g,esc(fn)).replace(/\{parent_name\}/g,esc(pn)).replace(/\{(\w+)\}/g,"")}
+/* the email body is HTML from the school: keep simple formatting, drop anything active */
+function nSafe(h){const box=new DOMParser().parseFromString("<div>"+h+"</div>","text/html").body.firstChild;if(!box)return "";
+  const OK=/^(P|BR|B|STRONG|I|EM|U|S|UL|OL|LI|A|H1|H2|H3|H4|DIV|SPAN|BLOCKQUOTE|IMG|HR|TABLE|THEAD|TBODY|TR|TD|TH|SMALL|SUP|SUB|FONT|CENTER)$/,DROP=/^(SCRIPT|STYLE|IFRAME|OBJECT|EMBED|FORM|INPUT|BUTTON|TEXTAREA|SELECT|LINK|META|SVG|MATH|VIDEO|AUDIO|NOSCRIPT|TEMPLATE)$/;
+  [...box.querySelectorAll("*")].forEach(el=>{if(!el.isConnected)return;if(DROP.test(el.tagName))return el.remove();if(!OK.test(el.tagName))return el.replaceWith(...el.childNodes);
+    [...el.attributes].forEach(a=>{const n=a.name.toLowerCase(),v=a.value.trim();const keep=(el.tagName==="A"&&n==="href"&&/^(https?:|mailto:|tel:)/i.test(v))||(el.tagName==="IMG"&&n==="src"&&/^(https:|data:image\/(png|jpe?g|gif|webp);)/i.test(v))||(el.tagName==="IMG"&&n==="alt")||((el.tagName==="TD"||el.tagName==="TH")&&n==="colspan")||(n==="style"&&!/url\(|expression|position|behavior/i.test(v));if(!keep)el.removeAttribute(a.name)});
+    if(el.tagName==="A"){el.setAttribute("target","_blank");el.setAttribute("rel","noopener")}});return box.innerHTML}
+const nTxt=(n,F)=>{if(n.n)return n.n;const d=document.createElement("div");d.innerHTML=nSafe(nTok(n.h,F));return (d.textContent||"").replace(/\s+/g," ").trim()};
+function nWhen(at,long){const d=new Date(at),t=d.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}),day=ymd(d),y=ymd(new Date(Date.now()-864e5));
+  if(day===today())return "Today · "+t;if(day===y)return "Yesterday"+(long?" · "+t:"");return d.toLocaleDateString("en-US",{weekday:long?"short":undefined,month:"short",day:"numeric",year:d.getFullYear()!==new Date().getFullYear()?"numeric":undefined})+(long?" · "+t:"")}
+const nIc=n=>{const x=(n.s+" "+n.n).toLowerCase();return /test|belt/.test(x)?"🥋":/cancel|closed|closure|no class|weather/.test(x)?"⚠️":/camp|outing|party|night out|event|seminar|tournament|invite/.test(x)?"🎉":/tuition|payment|invoice|bill|fee/.test(x)?"💳":/schedule|change|time/.test(x)?"🗓️":"📣"};
+function annBox(F){const L=ST.notes||[];if(!L.length)return "";const seen=nSeen(),nw=L.filter(n=>n.at>seen).length,top=L.slice(0,2);
+  return `<div class="ann"><div class="annhd"><b>📣 Announcements</b>${nw?`<span class="tag r">${nw} new</span>`:""}<button class="lnk" data-a="tab" data-t="news">See all ›</button></div>
+  ${top.map(n=>`<button class="annrow" data-a="nGo" data-id="${esc(n.id)}"><span class="nic">${nIc(n)}</span><span class="nmid"><b>${n.at>seen?'<i class="ndot"></i>':""}${esc(nTok(n.s||n.t,F)||"Notice")}</b><small>${esc(nTxt(n,F).slice(0,110))}</small></span><span class="nwhen">${nWhen(n.at)}</span></button>`).join("")}</div>`}
+function newsView(F){const L=ST.notes;if(L==null)return '<p class="mut small" style="text-align:center;margin:30px 0">Loading…</p>';
+  if(!L.length)return `<div class="card nempty"><div class="nbig">📣</div><b>No announcements yet</b><p class="mut small">Emails and notices from ${esc(PS.short)} will show up here, so you can always find them again.</p></div>`;
+  const seen=ST.nSeen0!=null?ST.nSeen0:nSeen(),O=ST.nOpen||(ST.nOpen=new Set()),G=[];let cur=null;
+  L.forEach(n=>{const d=new Date(n.at),k=n.at>seen?"New":d.getFullYear()+"-"+d.getMonth();if(!cur||cur.k!==k){cur={k,l:k==="New"?"New":d.toLocaleDateString("en-US",{month:"long",year:d.getFullYear()!==new Date().getFullYear()?"numeric":undefined}),L:[]};G.push(cur)}cur.L.push(n)});
+  return `<p class="mut small nhint">Every email and notice from ${esc(PS.short)}, newest first. Tap one to read it.</p>${G.map(g=>`<h3 class="nmon">${esc(g.l)}${g.k==="New"?` <span class="tag r">${g.L.length}</span>`:""}</h3>${g.L.map(n=>{const op=O.has(n.id),nw=n.at>seen;
+    return `<div class="card ncard${op?" open":""}${nw?" new":""}" id="n_${esc(n.id)}"><button class="nhead" data-a="nOpen" data-id="${esc(n.id)}" aria-expanded="${op}"><span class="nic">${nIc(n)}</span><span class="nmid"><b>${esc(nTok(n.s||n.t,F)||"Notice")}</b><small>${nWhen(n.at,1)}${n.fu?" · 📎":""}</small></span><span class="nchev">›</span></button>
+    ${op?`<div class="nbody">${n.n&&n.s?`<div class="nsms">🔔 ${esc(n.n)}</div>`:""}${n.h?`<div class="nhtml">${nSafe(nTok(n.h,F))}</div>`:n.s?"":`<p>${esc(n.n)}</p>`}${n.fu?`<a class="nfile" href="${esc(n.fu)}" target="_blank" rel="noopener">📎 ${esc(n.f||"Attachment")}</a>`:""}</div>`:`<p class="nprev">${esc(nTxt(n,F).slice(0,160))}</p>`}</div>`}).join("")}`).join("")}
+  <p class="mut small" style="text-align:center;margin:14px 0 4px">Questions? <a href="tel:${esc(PS.phone.replace(/[^\d+]/g,""))}">Call ${esc(PS.phone)}</a></p>`}
 /* ---------- videos ---------- */
 const VTOP={poomsae:"Poomsae (forms)",oss:"One-step sparring",sparring:"Sparring",ht:"Hand techniques",sd:"Self-defense",td:"Target drills",kicks:"Kicks",falling:"Falling techniques",review:"Review & testing",other:"Other"};
 const VWEEK={1:["oss","sparring"],2:["ht","sd"],3:["poomsae","td"],4:["oss","sparring"],5:["ht","sd"],6:["poomsae","td"],7:["falling"],8:["review"]};
@@ -180,7 +214,9 @@ async function kidPhoto(kid,file){if(!file||!/^image\//.test(file.type||"image/"
   catch(x){console.warn(x);alert("Couldn’t update the photo. Please try another picture.")}finally{URL.revokeObjectURL(url)}}
 document.addEventListener("change",e=>{const t=e.target;if(t&&t.dataset&&t.dataset.kph){const f=t.files&&t.files[0];t.value="";if(f)kidPhoto(t.dataset.kph,f)}});
 document.addEventListener("click",async e=>{const b=e.target.closest("[data-a]");if(!b)return;const a=b.dataset.a;
-  if(a==="tab"){ST.tab=b.dataset.t;ST.vid=null;draw()}
+  if(a==="tab"){if(b.tagName==="A")e.preventDefault();ST.tab=b.dataset.t;ST.vid=null;ST.nSeen0=null;if(ST.tab==="news")nMarkSeen();else if(location.hash==="#news")history.replaceState(null,"",location.pathname+location.search);draw()}
+  else if(a==="nOpen"){const id=b.dataset.id,O=ST.nOpen||(ST.nOpen=new Set());O.has(id)?O.delete(id):O.add(id);const y=scrollY;draw();scrollTo(0,y)}
+  else if(a==="nGo"){e.preventDefault();ST.tab="news";ST.nSeen0=null;(ST.nOpen||(ST.nOpen=new Set())).add(b.dataset.id);nMarkSeen();draw();const c=document.getElementById("n_"+b.dataset.id);if(c)c.scrollIntoView({block:"start"})}
   else if(a==="pnNo"){try{localStorage.setItem("alphaFam.pushNo","1")}catch(x){}draw()}
   else if(a==="pnOn"){b.disabled=true;b.textContent="Turning on…";try{const p=await Notification.requestPermission();if(p!=="granted"){alert("Notifications are blocked. You can allow them for this site in your phone’s settings.");draw();return}
     await pnReg();localStorage.setItem("alphaFam.push","1");draw();alert("Notifications are on! 🎉")}catch(x){console.warn(x);b.disabled=false;b.textContent="Turn on notifications";alert("Couldn’t turn on notifications on this device.")}}
@@ -192,7 +228,7 @@ document.addEventListener("click",async e=>{const b=e.target.closest("[data-a]")
   else if(a==="paySet"){b.disabled=true;b.textContent="Opening…";try{const base=window.AMA_FB_BASE||`https://www.gstatic.com/firebasejs/${FBV}/`;const fn=await import(base+"firebase-functions.js");const r=await fn.httpsCallable(fn.getFunctions(FB.ap,"us-central1"),"portalPayLink")({});location.href=r.data.url}catch(e){b.disabled=false;b.textContent="💳 Set up or update payment method";alert("Couldn’t open the payment page. Please call (925) 895-9337.")}}
   else if(a==="sy"){ST.sy=b.dataset.y;const y=scrollY;draw();scrollTo(0,y)}
   else if(a==="sd"){ST.sd=b.dataset.d;const y=scrollY;draw();scrollTo(0,y)}
-  else if(a==="out"||a==="toLogin"){e.preventDefault();if(ST.un)ST.un();ST.un=null;[ST.vun,ST.pun].forEach(u=>{try{u&&u()}catch(x){}});ST.vun=ST.pun=null;ST.vids=[];ST.prac=[];ST.vid=null;ST.fam=null;ST.inv=null;history.replaceState(null,"",location.pathname);await FB.au.signOut(FB.auth);loginView()}
+  else if(a==="out"||a==="toLogin"){e.preventDefault();if(ST.un)ST.un();ST.un=null;[ST.vun,ST.pun,ST.nun].forEach(u=>{try{u&&u()}catch(x){}});ST.vun=ST.pun=ST.nun=null;ST.notes=null;ST.vids=[];ST.prac=[];ST.vid=null;ST.fam=null;ST.inv=null;history.replaceState(null,"",location.pathname);await FB.au.signOut(FB.auth);loginView()}
   else if(a==="google"){e.preventDefault();const er=$("#er");b.classList.add("busy");try{const p=new FB.au.GoogleAuthProvider();if(ST.inv)p.setCustomParameters({login_hint:ST.inv.email});await FB.au.signInWithPopup(FB.auth,p)}catch(x){if(ST.inv&&x&&x.msg)return inviteErr(x);if(er)er.textContent=errMsg(x)}b.classList.remove("busy")}
   else if(a==="forgot"||a==="reset"){e.preventDefault();const em=a==="reset"?ST.user.email:(document.querySelector('#lf [name=e]')||{}).value;if(!em){$("#er").textContent="Type your email above first.";return}
     try{await FB.au.sendPasswordResetEmail(FB.auth,em)}catch(x){}const m=`If ${em} has an account, a reset link is on its way. Check your email.`;if($("#er"))$("#er").textContent=m;else alert(m)}});
@@ -200,6 +236,7 @@ document.addEventListener("submit",async e=>{const f=e.target;e.preventDefault()
   if(f.id==="lf"){busy(true);try{await FB.au.signInWithEmailAndPassword(FB.auth,f.e.value.trim(),f.p.value)}catch(x){er.textContent=errMsg(x);busy(false)}}
   if(f.id==="sf"){const p=f.p.value;if(p.length<8)return er.textContent="Use at least 8 characters.";if(p!==f.p2.value)return er.textContent="The two passwords don’t match.";busy(true);
     try{await FB.au.createUserWithEmailAndPassword(FB.auth,ST.inv.email,p)}catch(x){if(x&&x.code==="auth/email-already-in-use"){try{await FB.au.signInWithEmailAndPassword(FB.auth,ST.inv.email,p);return}catch(y){er.textContent="This email already has an account. Enter that password, or use “Forgot password?” on the sign-in page.";busy(false);return}}er.textContent=errMsg(x);busy(false)}}});
+addEventListener("hashchange",()=>{if(location.hash==="#news"&&ST.fam&&ST.tab!=="news"){ST.tab="news";ST.vid=null;nMarkSeen();draw()}});
 /* ---------- start ---------- */
 (async()=>{try{await fb()}catch(e){app().innerHTML=shell("<h1>Can’t connect</h1><p>Check the internet and reload.</p>");return}
   const m=location.hash.match(/^#i=([\w-]+)/);if(m){await new Promise(r=>{const un=FB.au.onAuthStateChanged(FB.auth,()=>{un();r()})});await inviteView(m[1])}

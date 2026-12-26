@@ -490,6 +490,13 @@ service cloud.firestore {
       allow read, delete: if false;
     }
     // Family portal phone notifications: each parent saves their own device, for their own family; only the server reads them
+    // Family Portal → Announcements: written only by Kickly's server (famNotify); a family reads the ones sent to it
+    match /pnote/{id} {
+      allow read: if isStaff()
+        || (request.auth != null && exists(/databases/$(database)/documents/plink/$(request.auth.uid))
+            && get(/databases/$(database)/documents/plink/$(request.auth.uid)).data.fam in resource.data.fams);
+      allow write: if false;
+    }
     match /ppush/{uid} {
       allow create, update: if request.auth != null && request.auth.uid == uid
         && exists(/databases/$(database)/documents/plink/$(uid))

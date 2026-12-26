@@ -4868,13 +4868,19 @@ const ownerMails=()=>TEAM().filter(m=>m.role==="owner"&&m.status==="active").map
 const staffMailOf=u=>(TEAM().find(m=>m.id===u)||{}).email;
 P.mailTest=async()=>{const to=(CS.user&&CS.user.email)||"";if(!to)return toast("Sign in first.");try{await FB.fs.setDoc(fdoc("outbox","test_"+Date.now()),{...OBX(),to,replyTo:D.cfg.replyTo||((SCHL().email)),message:{subject:"Kickly test email",html:mailHTML({body:"<p>It works! 🎉 Kickly can send email now.</p>"})},by:CS.user.uid,at:nowTs()});toast("Test email sent to "+to+". Check your inbox (and spam) in a minute.")}catch(e){toast("Couldn’t send — check the Firebase rules for “outbox”.")}};
 async function mailUpload(f,id){const base=window.AMA_FB_BASE||`https://www.gstatic.com/firebasejs/${FBV}/`;const st=await import(base+"firebase-storage.js");const r=st.ref(st.getStorage(FB.app),TEN+`mail/${id}/${f.name.replace(/[^\w.\- ]+/g,"_")}`);await st.uploadBytes(r,f,{contentType:f.type||"application/octet-stream"});return st.getDownloadURL(r)}
-async function famNotice(m){if(!CLOUD||!m||!m.sms)return null;const fids=[...new Set(recips_for(m).people.map(p=>p.pfam).filter(Boolean))];if(!fids.length)return {fams:0,devices:0};
-  try{return await fnCall("famNotify",{fids,title:((SCHL().name)),body:m.sms})}catch(e){console.warn("famNotify",e);return null}}
+/* phone notice + a copy in each family's Portal → Announcements (the portal fills in {parent_name} / {first_name} itself) */
+const famNoteArg=m=>({fids:[...new Set(recips_for(m).people.map(p=>p.pfam).filter(Boolean))],title:SCHL().name,body:m.sms||"",sub:schFill(m.sub||"",true),html:schFill(cleanHTML(m.body||""),true),file:m.file||"",fu:m.fileUrl||"",mid:m.id,at:Date.parse(m.at)||Date.now()});
+async function famNotice(m){if(!CLOUD||!m)return null;const a=famNoteArg(m);if(!a.fids.length)return m.sms?{fams:0,devices:0}:null;
+  try{const r=await fnCall("famNotify",a);return m.sms?r:null}catch(e){console.warn("famNotify",e);return null}}
+/* once per device: copy the last 90 days of sent emails into the Family Portal so families see past announcements too */
+async function famNoteBackfill(){try{if(!CLOUD||!CS.ready||CS.staff?.role!=="owner"||localStorage.getItem("kickly.pnbf1."+TEN))return;localStorage.setItem("kickly.pnbf1."+TEN,"1");
+  const since=Date.now()-90*864e5;for(const m of (D.mail||[]).filter(x=>x.status==="sent"&&(Date.parse(x.at)||0)>=since).slice(0,60)){const a=famNoteArg(m);if(!a.fids.length)continue;a.rec=1;try{await fnCall("famNotify",a)}catch(e){console.warn("pnote backfill",e);localStorage.removeItem("kickly.pnbf1."+TEN);return}}}catch(e){}}
+setTimeout(()=>{try{famNoteBackfill()}catch(e){}},20000);setInterval(()=>{try{famNoteBackfill()}catch(e){}},120000);
 P.mGo=async()=>{const st=M.later?"sched":"sent",fo=M.fileObj;mSave(st);const m=D.mail[0];closeSheet();mClear();
   if(fo&&mailLive()){toast("Uploading attachment…");try{m.fileUrl=await mailUpload(fo,m.id);m.file=fo.name;save()}catch(e){console.error("Attachment upload failed",e);toast("Couldn’t upload the attachment ("+(e&&(e.code||e.message)||"error")+"). The email was not sent — it’s saved as a draft.");m.status="draft";save();return mHist()}}
   if(!mailLive())return toast(st==="sent"?"Saved to History (email sending isn’t connected yet).":"Scheduled — it will send once email is connected.");
   if(st==="sched")return toast("Scheduled. It sends when any staff device has Kickly open at that time.");
-  toast("Sending…");const r=await mailSend(m);m.n=r.ok;const pn=await famNotice(m);if(pn)m.pn=pn.fams;save();mHist();toast((r.fail?`Sent to ${r.ok} families · ${r.fail} failed. Try again for the rest.`:`Sent to ${r.ok} famil${r.ok===1?"y":"ies"}.`)+(pn?` 🔔 Phone notice reached ${pn.fams} famil${pn.fams===1?"y":"ies"} with the app.`:m.sms?" (Phone notice couldn’t be sent.)":""))};
+  toast("Sending…");const r=await mailSend(m);m.n=r.ok;const pn=await famNotice(m);if(pn)m.pn=pn.fams;save();mHist();toast((r.fail?`Sent to ${r.ok} families · ${r.fail} failed. Try again for the rest.`:`Sent to ${r.ok} famil${r.ok===1?"y":"ies"}.`)+(pn?` 🔔 Phone notice reached ${pn.fams} famil${pn.fams===1?"y":"ies"} with the app.`:m.sms?" (Phone notice couldn’t be sent.)":"")+(CLOUD?" 📣 Also in the Family Portal.":""))};
 P.mDraft=()=>{mSave("draft");toast("Draft saved.")};
 /* ---------- announcement templates ---------- */
 const MTPL_SEED=[
