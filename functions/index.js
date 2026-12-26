@@ -1392,3 +1392,37 @@ const growthRun_ = async () => { await sch(); const G = GR_;
     await grDM(owner, lines.join("\n\n")); }
 };
 exports.growthRun = onSchedule({ schedule: "every 1 hours", timeZone: "America/Los_Angeles", region: REGION, timeoutSeconds: 300 }, () => inTen(HOMET, () => growthRun_()));
+
+/* ===== Owner's daily numbers (Alpha only): the 8 dashboard KPIs for yesterday, the day before and the month so far.
+   Numbers only, no names. Runs hourly but mails once per day; the address is DAILY_TO in functions/.env (no address = off).
+   The sums follow kpCalc() in app.js: keep the two in step. */
+const kpiDay_ = (D, today) => {
+  const staff = new Set((D.programs || []).filter((p) => p && p.staff).map((p) => p.name));
+  const last = {}; (D.A || []).forEach((x) => { if (x.sid && x.ts && (!last[x.sid] || x.ts > last[x.sid])) last[x.sid] = x.ts; });
+  const stat = (s) => s.status || "active";
+  const off = (s) => { if (stat(s) === "active") return ""; if (s.offAt) return s.offAt;
+    const g = (s.log || []).filter((x) => /Status changed to/.test(x.ev)).pop(); if (g) return g.at.slice(0, 10);
+    const lv = [last[s.id] || "", s.lastSeen || ""].sort().pop(); return (lv || s.since || s.joined || "").slice(0, 10); };
+  const S = D.S.filter((s) => !staff.has(s.prog));
+  return (a, b) => { const inR = (x) => !!x && x >= a && x <= b;
+    const tri = D.L.filter((l) => inR((l.trial || "").slice(0, 10))), past = tri.filter((l) => l.trial.slice(0, 10) <= today);
+    const showed = past.filter((l) => ["Trial Done", "Enrolled"].includes(l.status) || (l.stAt && l.stAt["Trial Done"]) || (l.visits || []).length).length;
+    return { active: S.filter((s) => (s.joined || "") <= b && (stat(s) === "active" || off(s) > b)).length, newStudents: S.filter((s) => inR(s.joined)).length,
+      drops: D.S.filter((s) => stat(s) === "inactive" && inR(off(s))).length, leads: D.L.filter((l) => inR(l.created)).length,
+      booked: tri.length, showed, rate: past.length ? Math.round(showed / past.length * 100) : null,
+      revenue: Math.round(D.P.filter((p) => inR(p.date)).reduce((x, p) => x + (+p.amount || 0), 0) * 100) / 100 }; };
+};
+const kpiDaily_ = async () => {
+  const to = String(process.env.DAILY_TO || "").trim(); if (!to) return;
+  const today = ymdOf(laNow()), y = addD(today, -1), py = addD(today, -2), key = `kpid_${y}`;
+  if ((await db.doc(`autolog/${key}`).get()).exists) return;
+  await sch();
+  const c = await cfgOf(), [S, L, P, A] = await Promise.all(["students", "leads", "payments", "attendance"].map(readCol)), ok = (x) => x.filter(Boolean);
+  const K = kpiDay_({ S: ok(S), L: ok(L), P: ok(P), A: ok(A), programs: c.programs || (c.cfg && c.cfg.programs) || [] }, today);
+  const d = K(y, y), p = K(py, py), m = K(y.slice(0, 8) + "01", y), usd = (n) => "$" + n.toLocaleString("en-US", { maximumFractionDigits: 2 }), pc = (n) => (n == null ? "-" : n + "%"), same = (n) => String(n);
+  const rows = [["Active students", "active", same], ["New students", "newStudents", same], ["Cancels / drops", "drops", same], ["New leads", "leads", same], ["Trials booked", "booked", same], ["Trials showed", "showed", same], ["Show-up rate", "rate", pc], ["Revenue", "revenue", usd]];
+  const td = 'style="padding:7px 10px;border-bottom:1px solid #e6e8ec;text-align:right"', tl = td.replace("right", "left");
+  await mailOut(key, to, `Kickly Daily KPI ${y}`, `<p style="margin:0 0 10px"><b>Daily KPI for ${y}</b> (compared with ${py})</p><table style="border-collapse:collapse;width:100%;font-size:14px"><tr><th ${tl}>KPI</th><th ${td}>Day</th><th ${td}>Day before</th><th ${td}>Month so far</th></tr>${rows.map(([l, k, f]) => `<tr><td ${tl}>${l}</td><td ${td}><b>${f(d[k])}</b></td><td ${td}>${f(p[k])}</td><td ${td}>${f(m[k])}</td></tr>`).join("")}</table><p style="margin:12px 0 0;font-size:12px;color:#666">KPI-LINE date=${y}; ${rows.map(([, k]) => `${k}=${d[k] == null ? "-" : d[k]}|${p[k] == null ? "-" : p[k]}|${m[k] == null ? "-" : m[k]}`).join("; ")}</p>`);
+  await once(key);
+};
+exports.kpiDaily = onSchedule({ schedule: "every 1 hours", timeZone: "America/Los_Angeles", region: REGION, timeoutSeconds: 120, memory: "512MiB" }, () => inTen(HOMET, () => kpiDaily_()));
