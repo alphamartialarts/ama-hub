@@ -3070,7 +3070,7 @@ function mtEditor(quiet){const m=mtById(MT.edit);if(!m)return;MT.sig=JSON.string
     <div class="owgrid"><label>Week of<input type="date" class="inp" data-in="mtV" data-id="${m.id}" data-k="weekOf" value="${esc(d.weekOf||"")}"></label></div>
     <div class="ch" style="margin-top:12px"><h3 class="pmon" style="margin:0">2. KPIs</h3><button class="btn sm blu" data-a="mtKpi" data-id="${m.id}">↻ Fill from Kickly</button></div>
     <div class="mtkpi ed">${WKPI.filter(([x])=>boss||!["rev","exp"].includes(x)).map(([x,l])=>`<label><span>${l}</span><input class="inp" inputmode="decimal" data-in="mtK" data-id="${m.id}" data-k="${x}" value="${esc(k[x]||"")}"></label>`).join("")}</div>`+
-    WSEC.map(([s,l,h])=>`<h3 class="pmon">${l}${h?` <small class="mut">· ${h}</small>`:""}</h3>${(d[s]||[]).map(r=>mtRowIn(m,s,r,WCOLS[s])).join("")}<button class="btn sm ghost mtadd" data-a="mtAdd" data-id="${m.id}" data-k="${s}">+ Add</button>`).join("")+
+    WSEC.map(([s,l,h])=>`<h3 class="pmon">${l}${h?` <small class="mut">· ${h}</small>`:""}</h3>${(d[s]||[]).filter(r=>s!=="old"||r.status!=="Resolved").map(r=>mtRowIn(m,s,r,WCOLS[s])).join("")}${s==="old"?mtResBox(m):""}<button class="btn sm ghost mtadd" data-a="mtAdd" data-id="${m.id}" data-k="${s}">+ Add</button>`).join("")+
     `<div class="owgrid"><label>★ The One Priority<textarea data-in="mtV" data-id="${m.id}" data-k="one">${esc(d.one||"")}</textarea></label><label>❓ Help needed<textarea data-in="mtV" data-id="${m.id}" data-k="help">${esc(d.help||"")}</textarea></label></div>
     <label class="mut sm">📝 Notes for Owner (only the owner sees these on the saved report)<textarea data-in="mtV" data-id="${m.id}" data-k="owner">${esc(d.owner||"")}</textarea></label>
     <label class="mut sm">8. Meeting summary<textarea data-in="mtV" data-id="${m.id}" data-k="summary" style="min-height:100px">${esc(d.summary||"")}</textarea></label>
@@ -3100,7 +3100,14 @@ const mtFit=el=>{el.style.height="auto";el.style.height=(el.scrollHeight+2)+"px"
 /* Event Report: long answers grow with their text instead of scrolling inside a small box */
 document.addEventListener("input",e=>{const t=e.target;if(t&&t.matches&&t.matches(".grform textarea,textarea.grkt"))mtFit(t)});
 const mtRowOf=(m,k,rid)=>(m.form==="round"?m.data.lists[k]:m.data[k]).find(r=>r.rid===rid);
-IN.mtF=t=>{const m=mtById(t.dataset.id),r=m&&mtRowOf(m,t.dataset.k,t.dataset.r);if(!r)return;r[t.dataset.c]=t.type==="checkbox"?t.checked:t.value;r.u=Date.now();if(t.classList.contains("mtt"))mtFit(t);mtPres(t,1);mtSave(m)};
+IN.mtF=t=>{const m=mtById(t.dataset.id),r=m&&mtRowOf(m,t.dataset.k,t.dataset.r);if(!r)return;const was=r[t.dataset.c];r[t.dataset.c]=t.type==="checkbox"?t.checked:t.value;r.u=Date.now();if(t.classList.contains("mtt"))mtFit(t);mtPres(t,1);mtSave(m);
+  if(m.form==="workbook"&&t.dataset.k==="old"&&t.dataset.c==="status"&&r.status==="Resolved"&&was!=="Resolved"){const gone=mtResolveLater(m,r);mtEditor();toast("✓ Resolved — it won’t carry over to the next meeting.",()=>{r.status=was||"Ongoing";r.u=Date.now();gone.forEach(([x,o,i])=>{x.data.old.splice(Math.min(i,x.data.old.length),0,o);if(x._del)delete x._del[o.rid];mtSave(x)});mtSave(m);if(MT.edit)mtEditor()})}};
+/* Old Business: resolved items fold away, and drop out of any later weekly report that already carried them */
+function mtResolveLater(m,r){const key=String(r.task||"").trim().toLowerCase(),gone=[];if(!key)return gone;
+  MTG().filter(x=>x.form==="workbook"&&x.date>m.date&&x.id!==m.id).forEach(x=>{const A=(x.data&&x.data.old)||[];for(let i=A.length-1;i>=0;i--){const o=A[i];if(o.status!=="Resolved"&&String(o.task||"").trim().toLowerCase()===key){A.splice(i,1);(x._del=x._del||{})[o.rid]=Date.now();gone.push([x,o,i])}}if(gone.some(g=>g[0]===x))mtSave(x)});return gone}
+function mtResBox(m){const R=(m.data.old||[]).filter(r=>r.status==="Resolved"&&r.task);if(!R.length)return "";
+  return `<details class="mtres"><summary>✓ Resolved this week <b>${R.length}</b> <small class="mut">· won’t carry over</small></summary>${R.map(r=>`<div class="mtresr"><span><s>${esc(r.task)}</s>${r.how?`<small>${esc(r.how)}</small>`:""}</span><button class="btn sm ghost" data-a="mtReopen" data-id="${m.id}" data-r="${r.rid}">↩ Reopen</button></div>`).join("")}</details>`}
+P.mtReopen=d=>{const m=mtById(d.id),r=m&&mtRowOf(m,"old",d.r);if(!r)return;r.status="Ongoing";r.u=Date.now();mtSave(m);mtEditor()};
 IN.mtV=t=>{const m=mtById(t.dataset.id);m.data[t.dataset.k]=t.value;mtStamp(m,"d."+t.dataset.k);mtPres(t,1);mtSave(m)};
 IN.mtK=t=>{const m=mtById(t.dataset.id);(m.data.kpi=m.data.kpi||{})[t.dataset.k]=t.value.trim();mtStamp(m,"k."+t.dataset.k);mtPres(t,1);mtSave(m)};
 IN.mtM=t=>{const m=mtById(t.dataset.id);m[t.dataset.k]=t.value;mtStamp(m,"m."+t.dataset.k);mtPres(t,1);mtSave(m)};

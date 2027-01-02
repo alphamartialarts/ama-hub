@@ -1731,3 +1731,11 @@ body.ldragging,body.ldragging *{cursor:grabbing!important}
 .chscfiles{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0}.chscfiles span{display:inline-flex;align-items:center;gap:4px;background:var(--soft);border-radius:99px;padding:4px 6px 4px 10px;font-size:13px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.chscfiles button{border:0;background:none;color:var(--mut);cursor:pointer;font-size:12px;padding:0 4px}
 .sgrpl{display:flex;flex-wrap:wrap;gap:4px 16px}.grpbar{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center}.grpbar input[type=search]{min-height:44px}.grpl{display:grid;gap:2px;max-height:50vh;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:4px}.grpr{display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:9px;cursor:pointer}.grpr:hover{background:var(--soft)}.grpr input{width:20px;height:20px;flex:none}.grpr span{display:flex;flex-direction:column;line-height:1.25}.grpr small{color:var(--mut);font-size:12px}
 .grpimp{margin-top:10px;border:1px solid var(--line);border-radius:12px;padding:8px 12px}.grpimp summary{cursor:pointer;font-weight:600}.grpimp textarea{width:100%}
+.mtres{margin:4px 0 8px;border:1px dashed var(--line,#ddd);border-radius:12px;padding:8px 12px}
+.mtres summary{cursor:pointer;font-size:13px;font-weight:600;color:#1f8a4c}.mtres summary b{background:#e6f6ec;border-radius:99px;padding:1px 8px;margin-left:2px}
+.mtresr{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid var(--line,#eee);font-size:13.5px}.mtresr:first-of-type{margin-top:8px}
+.mtresr span{flex:1;min-width:0;display:grid}.mtresr s{color:var(--mut,#888)}.mtresr small{color:var(--mut,#888)}
+/* report tables: column names and totals stay in view while scrolling */
+.rtbl .tscroll{max-height:min(68vh,620px);overflow:auto;overscroll-behavior:contain}
+.rtbl thead th{position:sticky;top:0;z-index:2;background:var(--card);box-shadow:inset 0 -1px 0 var(--line)}
+.rtbl tfoot td{position:sticky;bottom:0;z-index:2;background:var(--card);box-shadow:inset 0 1px 0 var(--line)}
