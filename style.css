@@ -1739,3 +1739,4 @@ body.ldragging,body.ldragging *{cursor:grabbing!important}
 .rtbl .tscroll{max-height:min(68vh,620px);overflow:auto;overscroll-behavior:contain}
 .rtbl thead th{position:sticky;top:0;z-index:2;background:var(--card);box-shadow:inset 0 -1px 0 var(--line)}
 .rtbl tfoot td{position:sticky;bottom:0;z-index:2;background:var(--card);box-shadow:inset 0 1px 0 var(--line)}
+.rwyr{display:flex;align-items:center;gap:10px;margin-left:auto}.rwyr .rsel{padding:5px 28px 5px 10px;font-size:13px}
